@@ -502,9 +502,9 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .ccard:hover { border-color: var(--ink); }
 .plrow { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--panel); border-radius: 8px; padding: 10px 12px; }
 .plrow .pld { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
-.plitem { display: grid; grid-template-columns: 150px 110px repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
-.plitem .plidea { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
-.plitem .plidea input { flex: 1; min-width: 0; }
+.plitem { display: grid; grid-template-columns: 150px 110px repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.plitem .plhead, .plitem .plwide { grid-column: 1 / -1; }
+.plitem .plhead { display: flex; justify-content: space-between; align-items: center; }
 .nico { display: none; width: 20px; height: 20px; }
 @media (max-width: 640px) {
   .plitem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1167,18 +1167,17 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 <!-- CAMPAIGN PLAN DIALOG -->
 <dialog id="pldlg" aria-labelledby="pl-title">
   <form class="dlg" id="plform" novalidate>
-    <div class="dlg-head"><div><div class="label">Concept and content calendar</div><h2 id="pl-title">Content plan</h2></div><button class="xbtn" type="button" id="pl-x" aria-label="Close">×</button></div>
+    <div class="dlg-head"><div><div class="label">Content plan</div><h2 id="pl-title">Content plan</h2></div><button class="xbtn" type="button" id="pl-x" aria-label="Close">×</button></div>
     <div class="dlg-body">
       <p class="notice" id="pl-note" hidden style="margin:0">This content plan is already approved. Saving changes sends it back for approval. Briefs already made stay as they are.</p>
-      <fieldset><legend>Concept</legend>
-        <div class="field"><label for="pl-theme">Theme</label><input id="pl-theme" maxlength="120" placeholder="e.g. Christmas: Hope has a name"></div>
-        <div class="field"><label for="pl-msg">Key message</label><textarea id="pl-msg" rows="3" placeholder="What should people feel, know or do after seeing this campaign?"></textarea></div>
-        <div class="field"><label for="pl-look">Look and feel</label><textarea id="pl-look" rows="3" placeholder="Colours, fonts, mood, music, filming style…"></textarea></div>
-        <div class="field"><label for="pl-refs">Reference links <small>one per line: Pinterest, IG, TikTok, Canva…</small></label><textarea id="pl-refs" rows="3" inputmode="url" placeholder="https://…"></textarea></div>
+      <fieldset><legend>The campaign</legend>
+        <div class="field"><label for="pl-obj">Objective</label><textarea id="pl-obj" rows="2" placeholder="What do we want this campaign to achieve? e.g. Get people to invite a friend to the Christmas service"></textarea></div>
+        <div class="field"><label for="pl-look">Description / brief</label><textarea id="pl-look" rows="4" placeholder="The idea behind the campaign: the story, mood, colours, fonts, music, filming style…"></textarea></div>
+        <div class="field"><label for="pl-refs">Reference links for the whole campaign <small>one per line: Pinterest, IG, TikTok, Canva…</small></label><textarea id="pl-refs" rows="3" inputmode="url" placeholder="https://…"></textarea></div>
         <div class="field"><span class="lbl">Moodboard and files <small>optional</small></span><div class="files" id="pl-files"></div><div><label class="btn sm line" for="pl-file" style="cursor:pointer">Add files</label><input type="file" id="pl-file" multiple hidden></div></div>
       </fieldset>
-      <fieldset><legend>Content calendar</legend>
-        <p class="hint" style="margin:0">Every post you're planning for this campaign. No full briefs yet: a date, type and one-line idea is enough. Once the content plan is approved, each one becomes a brief in one tap.</p>
+      <fieldset><legend>The posts</legend>
+        <div class="field"><label for="pl-count">How many posts are you planning?</label><div class="inline"><input type="number" id="pl-count" min="0" max="60" inputmode="numeric" style="width:90px"><span class="hint" style="margin:0">Fill in each post below. After the content plan is approved, you'll turn each post into a full brief for your team.</span></div></div>
         <div id="pl-items" class="stack"></div>
         <div><button class="btn sm line" type="button" id="pl-add">+ Add a post</button></div>
       </fieldset>
@@ -4117,7 +4116,7 @@ const FV = () => (window.firebase && firebase.firestore && firebase.firestore.Fi
 const arrAdd = (cur, item) => { const f = FV(); return f ? f.arrayUnion(item) : [...(cur || []), item]; };
 const sid = () => Math.random().toString(36).slice(2, 10);
 // campaign plans
-const cPlan = (c) => ({ status: "Draft", theme: "", message: "", look: "", refs: [], files: [], items: [], v: 0, ...((c && c.plan) || {}) });
+const cPlan = (c) => ({ status: "Draft", objective: "", look: "", refs: [], files: [], items: [], v: 0, ...((c && c.plan) || {}) });
 const cPStatus = (c) => (P_STATUSES.includes(cPlan(c).status) ? cPlan(c).status : "Draft");
 const cIsPic = (c) => inList(c.pics, sMe());
 const cCanPlan = (c) => !!sMe() && (sApprover() || cIsPic(c));
@@ -4164,7 +4163,7 @@ function planRow(c, why) {
   return el("div", { class: "row", role: "button", tabindex: "0", onclick: () => campLink(c), onkeydown: (e) => { if (e.key === "Enter") campLink(c); } }, [
     el("div", {}, [el("div", { class: "rt", text: `${c.name} content plan` }), el("div", { class: "rmeta" }, [
       why ? el("span", { class: "strong", style: "color:var(--ink)", text: why }) : null,
-      el("span", { class: "chipt", text: "Concept + content calendar" }),
+      el("span", { class: "chipt", text: "Content plan" }),
       el("span", { text: plural(n, "planned post") }), el("span", { text: `PICs: ${(c.pics || []).join(", ") || "none"}` }),
     ])]),
     el("div", { class: "rright" }, [el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), el("span", { class: "arrow", text: "›" })]),
@@ -4212,7 +4211,7 @@ function renderSHome() {
     const ps = cPStatus(c);
     if (sApprover() && ps === "In review") plans.push(planRow(c, "Waiting for your approval"));
     else if (cIsPic(c)) {
-      if (ps === "Draft") plans.push(planRow(c, "Write your concept and content calendar, then send it for approval"));
+      if (ps === "Draft") plans.push(planRow(c, "Write your content plan, then send it for approval"));
       else if (ps === "Changes needed") plans.push(planRow(c, "Sent back: see the comments"));
       else if (ps === "In review") plans.push(planRow(c, "Sent for approval"));
       else { const n = (cPlan(c).items || []).filter((it) => !itemBriefed(it)).length; if (n) plans.push(planRow(c, `Approved: ${plural(n, "planned post")} still need${n === 1 ? "s" : ""} a brief`)); }
@@ -4392,28 +4391,27 @@ function renderSCamps() {
   const planKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", text: "Content plan" }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), pl.v ? el("span", { class: "chipt", text: `V${pl.v}` }) : null]),
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [
-      cCanPlan(c) && (sApprover() || ps !== "In review") ? el("button", { class: "btn sm line", type: "button", text: pl.theme || items.length ? "Edit content plan" : "Write the content plan", onclick: () => openPlan(c) }) : null,
-      canSubmit && (items.length || pl.theme) ? el("button", { class: "btn sm", type: "button", text: "Send for approval", onclick: () => submitPlan(c) }) : null,
+      cCanPlan(c) && (sApprover() || ps !== "In review") ? el("button", { class: "btn sm line", type: "button", text: pl.objective || pl.look || items.length ? "Edit content plan" : "Write the content plan", onclick: () => openPlan(c) }) : null,
+      canSubmit && items.length ? el("button", { class: "btn sm", type: "button", text: "Send for approval", onclick: () => submitPlan(c) }) : null,
     ]),
   ])];
-  if (pl.theme || pl.message || pl.look || (pl.refs || []).length || (pl.files || []).length) {
+  if (pl.objective || pl.look || (pl.refs || []).length || (pl.files || []).length) {
     planKids.push(el("div", { class: "stack" }, [
-      pl.theme ? el("div", { class: "field" }, [el("span", { class: "label", text: "Theme" }), el("div", { class: "strong", style: "font-size:1.05rem", text: pl.theme })]) : null,
-      pl.message ? el("div", { class: "field" }, [el("span", { class: "label", text: "Key message" }), el("p", { style: "margin:0; white-space:pre-wrap", text: pl.message })]) : null,
-      pl.look ? el("div", { class: "field" }, [el("span", { class: "label", text: "Look and feel" }), el("p", { style: "margin:0; white-space:pre-wrap", text: pl.look })]) : null,
+      pl.objective ? el("div", { class: "field" }, [el("span", { class: "label", text: "Objective" }), el("p", { class: "strong", style: "margin:0; white-space:pre-wrap", text: pl.objective })]) : null,
+      pl.look ? el("div", { class: "field" }, [el("span", { class: "label", text: "Description / brief" }), el("p", { style: "margin:0; white-space:pre-wrap", text: pl.look })]) : null,
       (pl.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...pl.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
       (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
     ]));
-  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (concept and content calendar), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the concept yet." }));
-  planKids.push(el("span", { class: "label", style: "margin-top:6px", text: `Content calendar · ${plural(items.length, "post")}` }));
+  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (the objective, a description and the posts you're planning), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the content plan yet." }));
+  planKids.push(el("span", { class: "label", style: "margin-top:6px", text: `Planned posts · ${items.length}` }));
   planKids.push(items.length ? el("div", { class: "files" }, items.map((it) => {
     const post = it.postId && sposts.find((p) => p.id === it.postId);
     const right = post ? el("button", { class: "btn sm line", type: "button", text: `${S_LABEL[sStatus(post)]} ›`, onclick: () => openPost(post) })
-      : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: it.idea || "", brief: it.idea || "", format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", fromItem: it.id }) })
+      : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: it.idea || "", brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", fromItem: it.id }) })
       : el("span", { class: "muted small", text: "Planned" });
     return el("div", { class: "plrow" }, [
       el("div", { class: "pld" }, [el("b", { text: it.date ? fmtDate(it.date, false) : "No date" }), it.time ? el("span", { class: "muted small", text: it.time }) : null]),
-      el("div", { style: "min-width:0" }, [el("div", { style: "overflow-wrap:anywhere", text: it.idea || "(no idea written)" }), el("div", { class: "muted small", text: [it.format, acctShort(it.account), it.platform].filter(Boolean).join(" · ") })]),
+      el("div", { style: "min-width:0" }, [el("div", { style: "overflow-wrap:anywhere; white-space:pre-wrap", text: it.idea || "(no description yet)" }), el("div", { class: "muted small", text: [it.format, acctShort(it.account), it.platform].filter(Boolean).join(" · ") }), it.ref ? el("a", { class: "sref small", href: it.ref, target: "_blank", rel: "noopener noreferrer", text: it.ref }) : null]),
       right,
     ]);
   })) : el("p", { class: "muted small", style: "margin:0", text: "No posts planned yet." }));
@@ -4430,7 +4428,7 @@ function renderSCamps() {
     ]));
   }
   if (sMe()) {
-    const cm = el("textarea", { id: "pc-cm", rows: "3", placeholder: sApprover() ? "Feedback on the concept or the calendar. Be specific and kind." : "Write a comment" }); cm.value = keepCm;
+    const cm = el("textarea", { id: "pc-cm", rows: "3", placeholder: sApprover() ? "Feedback on the content plan or one of the posts. Be specific and kind." : "Write a comment" }); cm.value = keepCm;
     const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:auto; max-width:100%" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
     const decide = sApprover() && ps === "In review";
     fb.push(cm, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
@@ -4479,7 +4477,7 @@ function openPlan(c) {
   plC = c; const pl = cPlan(c);
   plW = { refs: [...(pl.refs || [])], files: [...(pl.files || [])], items: (pl.items || []).map((i) => ({ ...i })) };
   $("pl-title").textContent = `${c.name} content plan`;
-  $("pl-theme").value = pl.theme || ""; $("pl-msg").value = pl.message || ""; $("pl-look").value = pl.look || ""; $("pl-refs").value = (pl.refs || []).join("\n");
+  $("pl-obj").value = pl.objective || ""; $("pl-look").value = pl.look || ""; $("pl-refs").value = (pl.refs || []).join("\n");
   $("pl-err").textContent = "";
   const reapprove = !sApprover() && cPStatus(c) === "Approved";
   $("pl-note").hidden = !reapprove;
@@ -4493,28 +4491,38 @@ function openPlan(c) {
 }
 function drawPlItems() {
   const opt = (vals, cur, short) => vals.map((v) => { const o = el("option", { value: v, text: short ? short(v) : v }); if (v === cur) o.selected = true; return o; });
+  $("pl-count").value = String(plW.items.length);
   $("pl-items").replaceChildren(...(plW.items.length ? plW.items.map((it, i) => {
     const bind = (n, f) => { n.addEventListener("input", () => (it[f] = n.value)); n.addEventListener("change", () => (it[f] = n.value)); return n; };
     const briefed = itemBriefed(it);
+    const desc = bind(el("textarea", { rows: "2", placeholder: "Describe the post, e.g. Countdown reel: 7 days to the Christmas service, with clips from last year", "aria-label": `Post ${i + 1} description`, "data-idea": it.id }), "idea"); desc.value = it.idea || "";
     return el("div", { class: "plitem" }, [
-      bind(el("input", { type: "date", value: it.date || "", "aria-label": "Post date" }), "date"),
-      bind(el("input", { type: "time", value: it.time || "", "aria-label": "Post time (optional)" }), "time"),
-      bind(el("select", { "aria-label": "Type" }, opt(S_FORMATS, it.format || "Reel")), "format"),
-      bind(el("select", { "aria-label": "Account" }, opt(S_ACCOUNTS, it.account || S_ACCOUNTS[0], acctShort)), "account"),
-      bind(el("select", { "aria-label": "Platform" }, opt(S_PLATFORMS, it.platform || "Instagram")), "platform"),
-      el("div", { class: "plidea" }, [
-        bind(el("input", { maxlength: "200", value: it.idea || "", placeholder: "One-line idea, e.g. Countdown reel: 7 days to Christmas service", "aria-label": "Idea", "data-idea": it.id }), "idea"),
-        briefed ? el("span", { class: "muted small", style: "white-space:nowrap", text: "Has a brief" }) : el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { plW.items.splice(i, 1); drawPlItems(); } }),
-      ]),
+      el("div", { class: "plhead" }, [el("b", { text: `Post ${i + 1}` }),
+        briefed ? el("span", { class: "muted small", text: "Has a brief" }) : el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { plW.items.splice(i, 1); drawPlItems(); } })]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Post date" }), bind(el("input", { type: "date", value: it.date || "" }), "date")]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Time" }), bind(el("input", { type: "time", value: it.time || "" }), "time")]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Type" }), bind(el("select", {}, opt(S_FORMATS, it.format || "Reel")), "format")]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Account" }), bind(el("select", {}, opt(S_ACCOUNTS, it.account || S_ACCOUNTS[0], acctShort)), "account")]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Platform" }), bind(el("select", {}, opt(S_PLATFORMS, it.platform || "Instagram")), "platform")]),
+      el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "What is it?" }), desc]),
+      el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "Reference link" }), bind(el("input", { type: "url", inputmode: "url", value: it.ref || "", placeholder: "https://www.instagram.com/reel/…" }), "ref")]),
     ]);
-  }) : [el("p", { class: "hint", style: "margin:0", text: "No posts planned yet. Add the first one." })]));
+  }) : [el("p", { class: "hint", style: "margin:0", text: "Type how many posts you're planning above, or add them one by one." })]));
 }
+const blankItem = () => { const last = plW.items[plW.items.length - 1]; return { id: sid(), date: "", time: "", format: "Reel", account: last ? last.account : S_ACCOUNTS[0], platform: last ? last.platform : "Instagram", idea: "", ref: "" }; };
+const itemEmpty = (it) => !it.date && !(it.idea || "").trim() && !(it.ref || "").trim() && !it.postId;
 $("pl-add").onclick = () => {
-  const last = plW.items[plW.items.length - 1];
-  const it = { id: sid(), date: "", time: "", format: "Reel", account: last ? last.account : S_ACCOUNTS[0], platform: last ? last.platform : "Instagram", idea: "" };
-  plW.items.push(it); drawPlItems();
+  const it = blankItem(); plW.items.push(it); drawPlItems();
   const n = document.querySelector(`#pl-items [data-idea="${it.id}"]`); if (n) n.focus();
 };
+$("pl-count").addEventListener("change", () => {
+  const want = Math.max(0, Math.min(60, parseInt($("pl-count").value, 10) || 0));
+  while (plW.items.length < want) plW.items.push(blankItem());
+  let kept = false;
+  while (plW.items.length > want) { const i = [...plW.items].reverse().findIndex(itemEmpty); if (i < 0) { kept = true; break; } plW.items.splice(plW.items.length - 1 - i, 1); }
+  $("pl-err").textContent = kept ? "Some posts already have details, so they weren't removed. Use Remove on the ones you don't need." : "";
+  drawPlItems();
+});
 function drawPlFiles() {
   $("pl-files").replaceChildren(...plW.files.map((f, i) => el("div", { class: "file" }, [
     el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }),
@@ -4537,13 +4545,15 @@ async function savePlan(submit) {
   const refs = $("pl-refs").value.split(/\s*\n\s*/).map((s) => s.trim()).filter(Boolean);
   const bad = refs.find((r) => !validUrl(r));
   if (bad) { $("pl-err").textContent = `This reference isn't a full link: ${bad}. Links start with https://`; return; }
-  const items = plW.items.filter((it) => it.date || norm(it.idea)).map((it) => ({ id: it.id, date: it.date || "", time: it.time || "", format: it.format || "Reel", account: it.account || S_ACCOUNTS[0], platform: it.platform || "Instagram", idea: norm(it.idea), ...(it.postId ? { postId: it.postId } : {}) }))
+  const badRef = plW.items.find((it) => (it.ref || "").trim() && !validUrl(it.ref.trim()));
+  if (badRef) { $("pl-err").textContent = `Post ${plW.items.indexOf(badRef) + 1}: the reference isn't a full link. Links start with https://`; return; }
+  const items = plW.items.filter((it) => it.date || (it.idea || "").trim() || (it.ref || "").trim() || it.postId).map((it) => ({ id: it.id, date: it.date || "", time: it.time || "", format: it.format || "Reel", account: it.account || S_ACCOUNTS[0], platform: it.platform || "Instagram", idea: (it.idea || "").trim(), ref: (it.ref || "").trim(), ...(it.postId ? { postId: it.postId } : {}) }))
     .sort((x, y) => String(x.date || "9").localeCompare(String(y.date || "9")));
   if (submit && !items.length) { $("pl-err").textContent = "Add at least one post to the content calendar first."; return; }
   const at = new Date().toISOString();
   let status = cPStatus(c);
   if (!sApprover() && status === "Approved") status = "Draft";
-  const plan = { ...cur, theme: norm($("pl-theme").value), message: $("pl-msg").value.trim(), look: $("pl-look").value.trim(), refs, files: plW.files, items, status, updatedBy: sMe() || "" };
+  const plan = { ...cur, objective: $("pl-obj").value.trim(), look: $("pl-look").value.trim(), refs, files: plW.files, items, status, updatedBy: sMe() || "" };
   const fields = { plan };
   if (submit) { plan.status = "In review"; plan.v = (cur.v || 0) + 1; plan.submittedAt = at; plan.submittedBy = sMe() || ""; fields.planComments = arrAdd(c.planComments, { id: sid(), kind: "submitted", by: sMe() || "", at, text: "", v: plan.v }); }
   if (!(await campUpdate(c, fields, submit ? "Content plan sent for approval" : "Content plan saved"))) return;
@@ -4931,7 +4941,7 @@ async function saveCampaign(c) {
     if (id) await db.doc("socialCampaigns/" + id).update(data);
     else { const ref = db.collection("socialCampaigns").doc(); id = ref.id; await ref.set({ ...data, archived: false, plan: { status: "Draft", v: 0, items: [] }, createdBy: sMe() || "", createdAt: iso }); }
     const camp = { id, name: data.name || c.name };
-    cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the content plan: your concept and content calendar.`);
+    cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the content plan: the objective, a description and the posts you're planning.`);
     cNotify("campaign", camp, data.team.filter((n) => !inList(c.team, n)), `You're on the ${camp.name} team.`);
     scdlg.close(); toast("Campaign saved");
     if (!c.id) campLink(camp);
