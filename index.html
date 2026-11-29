@@ -483,6 +483,11 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .sprog { height: 6px; border-radius: 999px; background: var(--panel); overflow: hidden; }
 .sprog > i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
 @media (max-width: 640px) { .socal .day { min-height: 70px; } }
+.spacebar { border-bottom: 1px solid var(--line); background: var(--panel); }
+.spacebar-in { max-width: 1320px; margin: 0 auto; display: flex; gap: 4px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.spacebar a { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 9px 12px 7px; border-bottom: 2px solid transparent; }
+.spacebar a:hover { color: var(--ink); }
+.spacebar a[aria-current="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 .spost.planned { border-style: dashed; border-left: 3px dashed var(--muted); background: transparent; color: var(--muted); }
 .socal.week .day { min-height: 260px; }
 #v-sposts > *, #v-scal > *, #v-shome > *, #v-scamps > *, #scamps-out > * { min-width: 0; }
@@ -513,7 +518,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   body.sspace .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   body.sspace .top-in { grid-template-areas: "logo right"; }
   body.sspace .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
-  #space button { padding: 5px 7px; }
+  #sviewas button { padding: 5px 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .row, .chip, nav.main a { transition: background-color .15s, color .15s, border-color .15s; }
@@ -521,6 +526,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 </style>
 
 <header class="top">
+  <div class="spacebar" id="spacebar" hidden><nav class="spacebar-in" aria-label="Dashboard"><a href="#home" data-space="video">Videos</a><a href="#shome" data-space="social">Social media</a></nav></div>
   <div class="top-in">
     <a class="logo-link" href="#home" aria-label="LifeGen home"><img class="logo" src="lifegen-logo-white.png" alt="LifeGen"></a>
     <nav class="main" aria-label="Sections">
@@ -535,14 +541,16 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <a href="#scal" data-view="scal" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg><span>Calendar</span></a>
       <a href="#sposts" data-view="sposts" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='4' width='5' height='16' rx='1'/><rect x='10' y='4' width='5' height='11' rx='1'/><rect x='17' y='4' width='4' height='7' rx='1'/></svg><span>Posts</span></a>
       <a href="#scamps" data-view="scamps" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 21V4M4 4h13l-2 4 2 4H4'/></svg><span>Campaigns</span></a>
+      <a href="#steam" data-view="steam" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.5 3.1 5.2"/></svg><span>Team</span></a>
       <a href="#sbrand" data-view="sbrand" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'/></svg><span>Brand &amp; SOP</span></a>
       <a href="#team" data-view="team">Team</a>
       <a href="#brand" data-view="brand">Brand &amp; SOP</a>
     </nav>
     <div class="right">
-      <div class="seg" id="space" role="group" aria-label="Videos or social media" hidden>
-        <button type="button" data-space="video" aria-pressed="true">Videos</button>
-        <button type="button" data-space="social" aria-pressed="false">Social media</button>
+      <div class="seg" id="sviewas" role="group" aria-label="View the social side as" hidden>
+        <button type="button" data-as="head" aria-pressed="true" title="Media heads, admins and cores see the same">Head / core</button>
+        <button type="button" data-as="pic" aria-pressed="false">PIC</button>
+        <button type="button" data-as="member" aria-pressed="false">Member</button>
       </div>
       <div class="seg" id="viewas" role="group" aria-label="View as" hidden>
         <button type="button" data-as="admin" aria-pressed="true">Admin</button>
@@ -688,17 +696,18 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   </section>
 
   <!-- SOCIAL MEDIA SPACE -->
+  <div class="demobar" id="sviewbar" hidden style="margin-bottom:20px"><span id="sviewbar-text"></span><button class="btn sm quiet" type="button" id="sviewbar-off">Back to Head / core</button></div>
   <section class="view" id="v-shome" hidden>
     <div class="pagehead">
       <div><div class="eyebrow label">Social media team</div><h1 class="hero" id="sh-hello">Hello</h1></div>
-      <div class="headactions"><button class="btn line" type="button" id="sh-team" hidden>Social team</button><button class="btn" type="button" data-snew hidden>+ New post</button></div>
+      <div class="headactions"><button class="btn" type="button" data-snew hidden>+ New post</button></div>
     </div>
     <div class="stats" id="sh-stats"></div>
     <div id="sh-out" class="view" style="gap:36px"></div>
   </section>
   <section class="view" id="v-scal" hidden>
     <div class="pagehead">
-      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Calendar</h2><p class="muted" style="margin:8px 0 0">What's posting when. Faded items are planned ideas from campaign plans that don't have a brief yet.</p></div>
+      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Calendar</h2><p class="muted" style="margin:8px 0 0">What's posting when. Faded items are planned ideas from content plans that don't have a brief yet.</p></div>
       <div class="headactions"><button class="btn" type="button" data-snew hidden>+ New post</button></div>
     </div>
     <div class="filters" style="justify-content:space-between">
@@ -719,6 +728,13 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <select id="spb-person" aria-label="Filter by person"></select>
     </div>
     <div id="sposts-out"></div>
+  </section>
+  <section class="view" id="v-steam" hidden>
+    <div class="pagehead">
+      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Team</h2><p class="muted" style="margin:8px 0 0">Who's on the social team, their role, whether they've signed in, and what they're working on.</p></div>
+      <div class="headactions"><button class="btn" type="button" id="steam-manage">Manage members</button></div>
+    </div>
+    <div class="panel"><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Google account</th><th>PIC of</th><th>Campaign teams</th><th class="num">Open</th><th class="num">Posted</th></tr></thead><tbody id="steam-rows"></tbody></table></div></div>
   </section>
   <section class="view" id="v-scamps" hidden><div id="scamps-out" class="view" style="gap:22px"></div></section>
 </main>
@@ -1151,9 +1167,9 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 <!-- CAMPAIGN PLAN DIALOG -->
 <dialog id="pldlg" aria-labelledby="pl-title">
   <form class="dlg" id="plform" novalidate>
-    <div class="dlg-head"><div><div class="label">Concept and content calendar</div><h2 id="pl-title">Plan</h2></div><button class="xbtn" type="button" id="pl-x" aria-label="Close">×</button></div>
+    <div class="dlg-head"><div><div class="label">Concept and content calendar</div><h2 id="pl-title">Content plan</h2></div><button class="xbtn" type="button" id="pl-x" aria-label="Close">×</button></div>
     <div class="dlg-body">
-      <p class="notice" id="pl-note" hidden style="margin:0">This plan is already approved. Saving changes sends it back for approval. Briefs already made stay as they are.</p>
+      <p class="notice" id="pl-note" hidden style="margin:0">This content plan is already approved. Saving changes sends it back for approval. Briefs already made stay as they are.</p>
       <fieldset><legend>Concept</legend>
         <div class="field"><label for="pl-theme">Theme</label><input id="pl-theme" maxlength="120" placeholder="e.g. Christmas: Hope has a name"></div>
         <div class="field"><label for="pl-msg">Key message</label><textarea id="pl-msg" rows="3" placeholder="What should people feel, know or do after seeing this campaign?"></textarea></div>
@@ -1162,7 +1178,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
         <div class="field"><span class="lbl">Moodboard and files <small>optional</small></span><div class="files" id="pl-files"></div><div><label class="btn sm line" for="pl-file" style="cursor:pointer">Add files</label><input type="file" id="pl-file" multiple hidden></div></div>
       </fieldset>
       <fieldset><legend>Content calendar</legend>
-        <p class="hint" style="margin:0">Every post you're planning for this campaign. No full briefs yet: a date, type and one-line idea is enough. Once the plan is approved, each one becomes a brief in one tap.</p>
+        <p class="hint" style="margin:0">Every post you're planning for this campaign. No full briefs yet: a date, type and one-line idea is enough. Once the content plan is approved, each one becomes a brief in one tap.</p>
         <div id="pl-items" class="stack"></div>
         <div><button class="btn sm line" type="button" id="pl-add">+ Add a post</button></div>
       </fieldset>
@@ -1421,7 +1437,7 @@ new MutationObserver(syncThemeIcon).observe(document.documentElement, { attribut
 syncThemeIcon();
 
 /* ================= routing ================= */
-const VIEWS = ["home", "lyrics", "recaps", "presentations", "openings", "overtures", "others", "team", "brand", "shome", "scal", "sposts", "scamps", "sbrand"];
+const VIEWS = ["home", "lyrics", "recaps", "presentations", "openings", "overtures", "others", "team", "brand", "shome", "scal", "sposts", "scamps", "steam", "sbrand"];
 let currentView = "home", pendingVideo = null;
 // A link like lifegenvideo.my/#video/<id> opens that video straight away.
 function openPendingVideo() {
@@ -1448,7 +1464,7 @@ function route() {
   $("v-cat").hidden = !catView;
   $("v-team").hidden = currentView !== "team";
   $("v-brand").hidden = currentView !== "brand" && currentView !== "sbrand";
-  for (const v of ["shome", "scal", "sposts", "scamps"]) $("v-" + v).hidden = currentView !== v;
+  for (const v of ["shome", "scal", "sposts", "scamps", "steam"]) $("v-" + v).hidden = currentView !== v;
   document.querySelectorAll("nav.main a").forEach((a) => (a.dataset.view === currentView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   render();
 }
@@ -1501,18 +1517,23 @@ function render() {
   const admin = asAdmin(), viewer = isViewer();
   const sv = isSocialView(currentView);
   document.body.classList.toggle("sspace", sv);
-  $("space").hidden = socialOnly || !realAdmin();
-  document.querySelectorAll("#space button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.space === "social") === sv)));
+  $("spacebar").hidden = socialOnly || !realAdmin();
+  document.querySelectorAll("#spacebar a").forEach((a) => a.setAttribute("aria-current", String((a.dataset.space === "social") === sv)));
+  $("sviewas").hidden = !sv || socialOnly || !realAdmin();
+  document.querySelectorAll("#sviewas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === (sPreview() ? sViewAs : "head"))));
+  $("sviewbar").hidden = !sv || !sPreview();
+  if (sPreview()) $("sviewbar-text").innerHTML = `<b>Viewing as ${sViewAs === "pic" ? "a PIC" : "a member"}${sPeople().some((p) => key(p.name) === key(sMe())) ? " (" + esc(sMe()) + ")" : ""}.</b> You see what they see. Nothing you do here is saved.`;
   $("viewas").hidden = !realAdmin() || sv;
   $("demo-btn").hidden = !realAdmin() || sv; $("demo-btn").setAttribute("aria-pressed", String(demoMode && realAdmin())); $("demo-btn").textContent = demoMode && realAdmin() ? "Demo ✓" : "Demo";
   $("demobar").hidden = !(demoMode && realAdmin()) || sv;
   document.querySelectorAll("#viewas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === (viewer ? "viewer" : admin ? "admin" : "contributor"))));
   document.querySelector('nav.main a[data-view="team"]').hidden = viewer;
   document.querySelector('nav.main a[data-view="brand"]').hidden = viewer;
-  document.querySelectorAll("nav.main a").forEach((a) => { if (a.dataset.space === "social") a.hidden = !sv; else if (sv) a.hidden = true; else if (a.dataset.view !== "team" && a.dataset.view !== "brand") a.hidden = false; });
+  document.querySelectorAll("nav.main a").forEach((a) => { if (a.dataset.space === "social") a.hidden = !sv || (a.dataset.view === "steam" && !sApprover()); else if (sv) a.hidden = true; else if (a.dataset.view !== "team" && a.dataset.view !== "brand") a.hidden = false; });
   document.querySelector(".logo-link").setAttribute("href", sv ? "#shome" : "#home");
   if (socialOnly && !sv) { location.hash = "#shome"; return; }
   if (!socialOnly && sv && connected && !realAdmin()) { location.hash = "#home"; return; }
+  if (currentView === "steam" && connected && !sApprover()) { location.hash = "#shome"; return; }
   if (viewer && (currentView === "team" || currentView === "brand")) { location.hash = "#home"; return; }
   document.querySelector(".bellwrap").hidden = viewer;
   $("avatar").hidden = !writeAccess;   // view-only people can't save a name
@@ -1541,6 +1562,7 @@ function render() {
   else if (currentView === "scal") renderSCal();
   else if (currentView === "sposts") renderSPosts();
   else if (currentView === "scamps") renderSCamps();
+  else if (currentView === "steam") renderSTeam();
 }
 
 function weekLabel() {
@@ -3900,7 +3922,6 @@ $("tform").addEventListener("submit", async (e) => {
 
 /* ================= SOP dialog ================= */
 const sdlg = $("sdlg");
-document.querySelectorAll("#space button").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.space === "social" ? "#shome" : "#home"; }));
 $("btn-sop").onclick = () => { $("s-text").value = ((sopWhich === "sop-social" ? sopSocial : sop) || {}).markdown || ""; $("s-err").textContent = ""; sdlg.showModal(); };
 $("s-x").onclick = $("s-cancel").onclick = () => sdlg.close();
 $("sform").addEventListener("submit", async (e) => {
@@ -4045,10 +4066,10 @@ const S_LABEL = { Brief: "Not started", "In progress": "In progress", "In review
 const S_PILL = { Brief: "p-idle", "In progress": "p-prog", "In review": "p-review", "Changes needed": "p-changes", Approved: "p-ok", Posted: "p-due" };
 const S_COLOR = { Brief: "var(--idle)", "In progress": "var(--info)", "In review": "var(--review)", "Changes needed": "var(--late)", Approved: "var(--ok)", Posted: "var(--line)" };
 const S_OPEN = ["Brief", "In progress", "Changes needed"];
-const S_VIEWS = ["shome", "scal", "sposts", "scamps", "sbrand"];
+const S_VIEWS = ["shome", "scal", "sposts", "scamps", "steam", "sbrand"];
 const isSocialView = (v) => S_VIEWS.includes(v);
 const P_STATUSES = ["Draft", "In review", "Changes needed", "Approved"];
-const P_LABEL = { Draft: "Plan not submitted yet", "In review": "Plan awaiting approval", "Changes needed": "Plan sent back", Approved: "Plan approved" };
+const P_LABEL = { Draft: "Content plan not sent yet", "In review": "Content plan awaiting approval", "Changes needed": "Content plan sent back", Approved: "Content plan approved" };
 const P_PILL = { Draft: "p-idle", "In review": "p-review", "Changes needed": "p-changes", Approved: "p-ok" };
 let calMode = "month", calAnchor = null, scOpen = null, pendingPost = null, soDirty = false;
 const calF = { camp: "", acct: "", planned: true }, boardF = { q: "", camp: "", type: "", person: "" };
@@ -4059,8 +4080,25 @@ const sPeople = () => (Array.isArray(socialCfg.people) ? socialCfg.people : []);
 const sTeamNames = () => sPeople().map((p) => p.name);
 const inList = (list, n) => !!n && (list || []).some((x) => key(x) === key(n));
 function sRole(name) { if (inList(sHeads(), name)) return "head"; const p = sPeople().find((x) => key(x.name) === key(name)); return p ? p.role || "member" : ""; }
-const sMe = () => myName();
-const sApprover = () => !!sMe() && (realAdmin() || sRole(sMe()) === "core");
+// Heads can preview the social side as a core, a PIC or a member (View as). Previews never save anything.
+let sViewAs = "head";
+try { sViewAs = localStorage.getItem("lg-sviewas") || "head"; } catch {}
+function sPreviewName() {
+  if (socialOnly || !realAdmin() || !["pic", "member"].includes(sViewAs)) return "";
+  const people = sPeople(), pics = new Set(scamps.filter((c) => !c.archived).flatMap((c) => c.pics || []).map(key));
+  if (sViewAs === "pic") return (people.find((p) => pics.has(key(p.name))) || {}).name || "A PIC";
+  return (people.find((p) => p.role !== "core" && !pics.has(key(p.name))) || {}).name || "A member";
+}
+const sPreview = () => !!sPreviewName();
+const sMe = () => sPreviewName() || myName();
+const sHead = () => realAdmin() && !sPreview();
+const sApprover = () => !!sMe() && !sPreview() && (realAdmin() || sRole(sMe()) === "core");
+function sBlock() { if (!sPreview()) return false; toast("Preview only. Switch back to Head / core to make changes."); return true; }
+document.querySelectorAll("#sviewas button").forEach((b) => b.addEventListener("click", () => {
+  sViewAs = b.dataset.as; try { localStorage.setItem("lg-sviewas", sViewAs); } catch {}
+  render(); toast(sViewAs === "head" ? "Viewing as a head / core" : `Viewing as ${sViewAs === "pic" ? "a PIC" : "a member"}: ${sMe()}`);
+}));
+$("sviewbar-off").onclick = () => { sViewAs = "head"; try { localStorage.setItem("lg-sviewas", "head"); } catch {} render(); };
 const sCamp = (id) => (id && scamps.find((c) => c.id === id)) || null;
 const sPics = (p) => { const c = sCamp(p.campaignId); return (c ? c.pics : p.pics) || []; };
 const sIsPic = (p) => inList(sPics(p), sMe());
@@ -4124,7 +4162,7 @@ function sRow(p, why, action) {
 function planRow(c, why) {
   const ps = cPStatus(c), n = (cPlan(c).items || []).length;
   return el("div", { class: "row", role: "button", tabindex: "0", onclick: () => campLink(c), onkeydown: (e) => { if (e.key === "Enter") campLink(c); } }, [
-    el("div", {}, [el("div", { class: "rt", text: `${c.name} plan` }), el("div", { class: "rmeta" }, [
+    el("div", {}, [el("div", { class: "rt", text: `${c.name} content plan` }), el("div", { class: "rmeta" }, [
       why ? el("span", { class: "strong", style: "color:var(--ink)", text: why }) : null,
       el("span", { class: "chipt", text: "Concept + content calendar" }),
       el("span", { text: plural(n, "planned post") }), el("span", { text: `PICs: ${(c.pics || []).join(", ") || "none"}` }),
@@ -4158,7 +4196,6 @@ document.querySelectorAll("[data-snew]").forEach((b) => (b.onclick = () => openP
 function renderSHome() {
   const nm = sMe();
   $("sh-hello").textContent = nm ? `Hi ${nm.split(" ")[0]}` : "Hello";
-  $("sh-team").hidden = !realAdmin();
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
   const month = todayISO().slice(0, 7);
   const cnt = (f) => sposts.filter(f).length;
@@ -4193,7 +4230,7 @@ function renderSHome() {
     ...plannedItems().filter((it) => inWeek(it.date)).map((it) => ({ d: it.date + (it.time || ""), n: ideaRow(it) })),
   ].sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.n);
   $("sh-out").replaceChildren(...[
-    plans.length ? sSection("Campaign plans", plans) : null,
+    plans.length ? sSection("Content plans", plans) : null,
     sSection("My to-dos", todo, "Nothing assigned to you right now."),
     review.length ? sSection("Waiting for review", review) : null,
     ready.length ? sSection("Ready to post", ready) : null,
@@ -4326,7 +4363,7 @@ function renderSCamps() {
     const live = liveCamps(), old = scamps.filter((c) => c.archived);
     $("scamps-out").replaceChildren(
       el("div", { class: "pagehead" }, [
-        el("div", {}, [el("div", { class: "eyebrow label", text: "Social media team" }), el("h2", { class: "h2", text: "Campaigns" }), el("p", { class: "muted", style: "margin:8px 0 0", text: "Each campaign starts with a plan: the PICs' concept and content calendar. Once it's approved, the planned posts become briefs." })]),
+        el("div", {}, [el("div", { class: "eyebrow label", text: "Social media team" }), el("h2", { class: "h2", text: "Campaigns" }), el("p", { class: "muted", style: "margin:8px 0 0", text: "Each campaign starts with its content plan: the PICs' concept and content calendar. Once it's approved, the planned posts become briefs." })]),
         el("div", { class: "headactions" }, [sApprover() ? el("button", { class: "btn", type: "button", text: "+ New campaign", onclick: () => openCampEdit({}) }) : null]),
       ]),
       live.length ? el("div", { class: "cgrid" }, live.map(card)) : el("p", { class: "emptyline", text: connected ? "No campaigns yet." : "Loading…" }),
@@ -4353,9 +4390,9 @@ function renderSCamps() {
   // the plan
   const canSubmit = cCanPlan(c) && (ps === "Draft" || ps === "Changes needed");
   const planKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
-    el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", text: "Campaign plan" }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), pl.v ? el("span", { class: "chipt", text: `V${pl.v}` }) : null]),
+    el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", text: "Content plan" }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), pl.v ? el("span", { class: "chipt", text: `V${pl.v}` }) : null]),
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [
-      cCanPlan(c) && (sApprover() || ps !== "In review") ? el("button", { class: "btn sm line", type: "button", text: pl.theme || items.length ? "Edit plan" : "Write the plan", onclick: () => openPlan(c) }) : null,
+      cCanPlan(c) && (sApprover() || ps !== "In review") ? el("button", { class: "btn sm line", type: "button", text: pl.theme || items.length ? "Edit content plan" : "Write the content plan", onclick: () => openPlan(c) }) : null,
       canSubmit && (items.length || pl.theme) ? el("button", { class: "btn sm", type: "button", text: "Send for approval", onclick: () => submitPlan(c) }) : null,
     ]),
   ])];
@@ -4367,7 +4404,7 @@ function renderSCamps() {
       (pl.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...pl.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
       (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
     ]));
-  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your concept and content calendar, then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the concept yet." }));
+  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (concept and content calendar), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the concept yet." }));
   planKids.push(el("span", { class: "label", style: "margin-top:6px", text: `Content calendar · ${plural(items.length, "post")}` }));
   planKids.push(items.length ? el("div", { class: "files" }, items.map((it) => {
     const post = it.postId && sposts.find((p) => p.id === it.postId);
@@ -4383,10 +4420,10 @@ function renderSCamps() {
   kids.push(el("div", { class: "sbox" }, planKids));
   // plan comments
   const cms = Array.isArray(c.planComments) ? c.planComments : [];
-  const fb = [el("span", { class: "label", text: `Plan comments${cms.length ? " · " + cms.length : ""}` })];
+  const fb = [el("span", { class: "label", text: `Content plan comments${cms.length ? " · " + cms.length : ""}` })];
   for (const m of cms) {
     const it = m.itemId && (pl.items || []).find((x) => x.id === m.itemId);
-    const tag = m.kind === "approved" ? "Approved the plan" : m.kind === "changes" ? "Sent the plan back" : m.kind === "submitted" ? "Sent for approval" : "";
+    const tag = m.kind === "approved" ? "Approved the content plan" : m.kind === "changes" ? "Sent the content plan back" : m.kind === "submitted" ? "Sent for approval" : "";
     fb.push(el("div", { class: "scomment" + (m.kind === "approved" ? " ok" : m.kind === "changes" ? " chg" : "") }, [
       el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, it ? el("span", { class: "chipt", text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "").slice(0, 40)}` }) : null, el("span", { text: fmtDate(m.at) })]),
       m.text ? el("p", { text: m.text }) : null,
@@ -4394,21 +4431,22 @@ function renderSCamps() {
   }
   if (sMe()) {
     const cm = el("textarea", { id: "pc-cm", rows: "3", placeholder: sApprover() ? "Feedback on the concept or the calendar. Be specific and kind." : "Write a comment" }); cm.value = keepCm;
-    const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:auto; max-width:100%" }, [el("option", { value: "", text: "Whole plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
+    const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:auto; max-width:100%" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
     const decide = sApprover() && ps === "In review";
     fb.push(cm, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
       itemSel,
       el("button", { class: "btn sm line", type: "button", text: "Comment", onclick: () => planComment(c, "note") }),
       decide ? el("button", { class: "btn sm late", type: "button", text: "Send back", onclick: () => planComment(c, "changes") }) : null,
-      decide ? el("button", { class: "btn sm ok", type: "button", text: "Approve plan", onclick: () => planComment(c, "approved") }) : null,
+      decide ? el("button", { class: "btn sm ok", type: "button", text: "Approve content plan", onclick: () => planComment(c, "approved") }) : null,
     ]));
   }
   kids.push(el("div", { class: "sbox" }, fb));
   const posts = sposts.filter((p) => p.campaignId === c.id).sort(sSort);
-  kids.push(sSection("Briefs in this campaign", posts.map((p) => sRow(p, "")), ps === "Approved" ? "No briefs yet. Use Make brief on the planned posts above." : "Briefs open up once the plan is approved."));
+  kids.push(sSection("Briefs in this campaign", posts.map((p) => sRow(p, "")), ps === "Approved" ? "No briefs yet. Use Make brief on the planned posts above." : "Briefs open up once the content plan is approved."));
   $("scamps-out").replaceChildren(...kids);
 }
 async function campUpdate(c, fields, msg) {
+  if (sBlock()) return false;
   try { await db.doc("socialCampaigns/" + c.id).update({ ...fields, updatedAt: new Date().toISOString() }); if (msg) toast(msg); return true; }
   catch { toast("Couldn't save. Check your connection and try again."); return false; }
 }
@@ -4416,8 +4454,8 @@ async function submitPlan(c) {
   const pl = cPlan(c);
   if (!(pl.items || []).length) { toast("Add at least one post to the content calendar first."); return; }
   const v = (pl.v || 0) + 1, at = new Date().toISOString();
-  const ok = await campUpdate(c, { "plan.status": "In review", "plan.v": v, "plan.submittedAt": at, "plan.submittedBy": sMe() || "", planComments: arrAdd(c.planComments, { id: sid(), kind: "submitted", by: sMe() || "", at, text: "", v }) }, "Plan sent for approval");
-  if (ok) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} sent the ${c.name} plan for approval`);
+  const ok = await campUpdate(c, { "plan.status": "In review", "plan.v": v, "plan.submittedAt": at, "plan.submittedBy": sMe() || "", planComments: arrAdd(c.planComments, { id: sid(), kind: "submitted", by: sMe() || "", at, text: "", v }) }, "Content plan sent for approval");
+  if (ok) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} sent the ${c.name} content plan for approval`);
 }
 async function planComment(c, kind) {
   const text = ($("pc-cm").value || "").trim(), itemId = $("pc-item") ? $("pc-item").value : "";
@@ -4426,12 +4464,12 @@ async function planComment(c, kind) {
   const m = { id: sid(), kind, by: sMe() || "", at, text, v: pl.v || 0, ...(itemId ? { itemId } : {}) };
   const extra = kind === "approved" ? { "plan.status": "Approved", "plan.approvedBy": sMe() || "", "plan.approvedAt": at } : kind === "changes" ? { "plan.status": "Changes needed" } : {};
   $("pc-cm").blur(); soDirty = false;
-  if (!(await campUpdate(c, { planComments: arrAdd(c.planComments, m), ...extra }, kind === "approved" ? "Plan approved" : kind === "changes" ? "Plan sent back" : "Comment added"))) return;
+  if (!(await campUpdate(c, { planComments: arrAdd(c.planComments, m), ...extra }, kind === "approved" ? "Plan approved" : kind === "changes" ? "Content plan sent back" : "Comment added"))) return;
   if ($("pc-cm")) $("pc-cm").value = "";
   render();
-  if (kind === "approved") cNotify("plan-approved", c, c.pics, `The ${c.name} plan is approved ✅ You can now turn the planned posts into briefs.`);
-  else if (kind === "changes") cNotify("plan-changes", c, c.pics, `${sMe()} sent the ${c.name} plan back with comments`);
-  else cNotify("plan-comment", c, cIsPic(c) ? [...sCores(), ...sHeads()] : c.pics, `${sMe()} commented on the ${c.name} plan: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`);
+  if (kind === "approved") cNotify("plan-approved", c, c.pics, `The ${c.name} content plan is approved ✅ You can now turn the planned posts into briefs.`);
+  else if (kind === "changes") cNotify("plan-changes", c, c.pics, `${sMe()} sent the ${c.name} content plan back with comments`);
+  else cNotify("plan-comment", c, cIsPic(c) ? [...sCores(), ...sHeads()] : c.pics, `${sMe()} commented on the ${c.name} content plan: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`);
 }
 
 /* ---------- plan dialog ---------- */
@@ -4440,7 +4478,7 @@ let plC = null, plW = null;
 function openPlan(c) {
   plC = c; const pl = cPlan(c);
   plW = { refs: [...(pl.refs || [])], files: [...(pl.files || [])], items: (pl.items || []).map((i) => ({ ...i })) };
-  $("pl-title").textContent = `${c.name} plan`;
+  $("pl-title").textContent = `${c.name} content plan`;
   $("pl-theme").value = pl.theme || ""; $("pl-msg").value = pl.message || ""; $("pl-look").value = pl.look || ""; $("pl-refs").value = (pl.refs || []).join("\n");
   $("pl-err").textContent = "";
   const reapprove = !sApprover() && cPStatus(c) === "Approved";
@@ -4485,6 +4523,7 @@ function drawPlFiles() {
 }
 $("pl-file").addEventListener("change", async (e) => {
   const files = [...e.target.files]; e.target.value = "";
+  if (sBlock()) return;
   if (!assets) return;
   for (const f of files) {
     try { const r = await assets.upload(f, (pc) => ($("pl-err").textContent = `Uploading ${f.name}… ${pc}%`)); plW.files.push({ id: r.id, name: f.name, contentType: r.contentType, size: r.sizeBytes }); drawPlFiles(); }
@@ -4493,6 +4532,7 @@ $("pl-file").addEventListener("change", async (e) => {
   $("pl-err").textContent = "";
 });
 async function savePlan(submit) {
+  if (sBlock()) return;
   const c = plC, cur = cPlan(c);
   const refs = $("pl-refs").value.split(/\s*\n\s*/).map((s) => s.trim()).filter(Boolean);
   const bad = refs.find((r) => !validUrl(r));
@@ -4506,9 +4546,9 @@ async function savePlan(submit) {
   const plan = { ...cur, theme: norm($("pl-theme").value), message: $("pl-msg").value.trim(), look: $("pl-look").value.trim(), refs, files: plW.files, items, status, updatedBy: sMe() || "" };
   const fields = { plan };
   if (submit) { plan.status = "In review"; plan.v = (cur.v || 0) + 1; plan.submittedAt = at; plan.submittedBy = sMe() || ""; fields.planComments = arrAdd(c.planComments, { id: sid(), kind: "submitted", by: sMe() || "", at, text: "", v: plan.v }); }
-  if (!(await campUpdate(c, fields, submit ? "Plan sent for approval" : "Plan saved"))) return;
+  if (!(await campUpdate(c, fields, submit ? "Content plan sent for approval" : "Content plan saved"))) return;
   pldlg.close();
-  if (submit) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} sent the ${c.name} plan for approval`);
+  if (submit) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} sent the ${c.name} content plan for approval`);
 }
 $("pl-x").onclick = () => pldlg.close();
 $("plform").addEventListener("submit", (e) => e.preventDefault());
@@ -4579,6 +4619,7 @@ function drawBFiles() {
 }
 $("sp-bfile").addEventListener("change", async (e) => {
   const files = [...e.target.files]; e.target.value = "";
+  if (sBlock()) return;
   if (!assets) return;
   for (const f of files) {
     $("sp-err").textContent = `Uploading ${f.name}…`;
@@ -4588,13 +4629,14 @@ $("sp-bfile").addEventListener("change", async (e) => {
   $("sp-err").textContent = "";
 });
 async function savePostForm() {
+  if (sBlock()) return;
   const title = norm($("sp-name").value);
   if (!title) { $("sp-err").textContent = "Give the post a title."; return; }
   const refs = $("sp-refs").value.split(/\s*\n\s*/).map((s) => s.trim()).filter(Boolean);
   const bad = refs.find((r) => !validUrl(r));
   if (bad) { $("sp-err").textContent = `This reference isn't a full link: ${bad}. Links start with https://`; return; }
   const campaignId = $("sp-camp").value || "";
-  if (!sApprover() && !campaignId) { $("sp-err").textContent = "Pick your campaign. Briefs open up once its plan is approved."; return; }
+  if (!sApprover() && !campaignId) { $("sp-err").textContent = "Pick your campaign. Briefs open up once its content plan is approved."; return; }
   const iso = new Date().toISOString();
   const data = {
     title, campaignId, format: $("sp-format").value, account: $("sp-account").value, platforms: [...spSel.plat],
@@ -4626,6 +4668,7 @@ async function savePostForm() {
   spBusy = false;
 }
 async function spUpdate(fields, okMsg) {
+  if (sBlock()) return false;
   try { await db.doc("socialPosts/" + spPost.id).update({ ...fields, updatedAt: new Date().toISOString() }); if (okMsg) toast(okMsg); return true; }
   catch { $("sp-err").textContent = "Couldn't save. Check your connection and try again."; return false; }
 }
@@ -4765,6 +4808,7 @@ function drawPost() {
   const canDelete = sApprover() || (sIsPic(p) && key(p.createdBy) === key(sMe()));
   foot.replaceChildren(
     canDelete ? el("button", { class: "btn quiet", type: "button", text: "Delete post", onclick: async (e) => {
+      if (sBlock()) return;
       if (!armed) { armed = true; e.target.textContent = "Click again to delete"; setTimeout(() => { armed = false; if (e.target.isConnected) e.target.textContent = "Delete post"; }, 4000); return; }
       const ids = [...sVersions(p).flatMap((v) => (v.files || []).map((f) => f.id)), ...(p.briefFiles || []).map((f) => f.id)];
       try { await db.doc("socialPosts/" + p.id).delete(); spdlg.close(); toast("Post deleted"); for (const id of ids) { try { await assets.delete(id); } catch {} } }
@@ -4774,6 +4818,7 @@ function drawPost() {
   );
 }
 async function uploadDraft(files, n) {
+  if (sBlock()) return;
   if (!assets || spBusy) return;
   const p = spPost; spBusy = true; $("sp-err").textContent = "";
   const prog = $("sp-prog"); if (prog) prog.hidden = false;
@@ -4797,6 +4842,7 @@ async function uploadDraft(files, n) {
   const bar = $("sp-prog"); if (bar) bar.hidden = true;
 }
 async function addComment(kind) {
+  if (sBlock()) return;
   const p = spPost, text = ($("sp-cm").value || "").trim();
   if (kind === "note" && !text) { $("sp-err").textContent = "Write your comment first."; return; }
   if (kind === "changes" && !text && !(p.comments || []).some((m) => m.kind === "note" && m.v === (sVersions(p).slice(-1)[0] || {}).v)) { $("sp-err").textContent = "Say what needs changing first."; return; }
@@ -4815,6 +4861,29 @@ async function addComment(kind) {
 $("sp-x").onclick = () => spdlg.close();
 $("spform").addEventListener("submit", (e) => e.preventDefault());
 
+
+/* ---------- Team (heads only) ---------- */
+let sLoginsLoaded = false;
+function renderSTeam() {
+  $("steam-manage").hidden = !sHead();
+  if (!sLoginsLoaded && db) { sLoginsLoaded = true; db.collection("logins").get().then((snap) => { logins = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); render(); }).catch(() => {}); }
+  const rows = [...sHeads().map((n) => ({ name: n, role: "head" })), ...sPeople()];
+  const roleText = { head: "Head", core: "Core", member: "Member" }, rolePill = { head: "p-prog", core: "p-review", member: "p-idle" };
+  $("steam-rows").replaceChildren(...rows.map((r) => {
+    const live = liveCamps(), picOf = live.filter((c) => inList(c.pics, r.name)).map((c) => c.name), onTeam = live.filter((c) => inList(c.team, r.name)).map((c) => c.name);
+    const mine = sposts.filter((p) => inList(p.assignees, r.name));
+    const seen = r.email ? seenText(r.email) : null;
+    return el("tr", {}, [
+      el("td", { class: "strong" }, [miniAvatar(r.name), r.name]),
+      el("td", {}, el("span", { class: `pill ${rolePill[r.role] || "p-idle"}`, text: roleText[r.role] || "Member" })),
+      el("td", {}, r.role === "head" ? el("span", { class: "muted small", text: "Media head" }) : [el("div", { class: "small", style: "overflow-wrap:anywhere", text: r.email || "No email yet" }), el("div", { class: "small", style: seen ? "color:var(--ok)" : "color:var(--muted)", text: seen || (r.email ? "not signed in yet" : "can't sign in") })]),
+      el("td", { class: picOf.length ? "" : "muted", text: picOf.join(", ") || "–" }),
+      el("td", { class: onTeam.length ? "" : "muted", text: onTeam.join(", ") || "–" }),
+      el("td", { class: "num", text: String(mine.filter((p) => S_OPEN.includes(sStatus(p)) || sStatus(p) === "In review").length) }),
+      el("td", { class: "num", text: String(mine.filter((p) => sStatus(p) === "Posted").length) }),
+    ]);
+  }));
+}
 
 /* ---------- campaign details (name, dates, PICs, team) ---------- */
 const scdlg = $("scdlg");
@@ -4850,6 +4919,7 @@ function drawCampEdit() {
   );
 }
 async function saveCampaign(c) {
+  if (sBlock()) return;
   const full = sApprover();
   const name = norm($("sc-name").value);
   if (full && !name) { $("sc-err").textContent = "Give the campaign a name."; return; }
@@ -4861,7 +4931,7 @@ async function saveCampaign(c) {
     if (id) await db.doc("socialCampaigns/" + id).update(data);
     else { const ref = db.collection("socialCampaigns").doc(); id = ref.id; await ref.set({ ...data, archived: false, plan: { status: "Draft", v: 0, items: [] }, createdBy: sMe() || "", createdAt: iso }); }
     const camp = { id, name: data.name || c.name };
-    cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the plan: your concept and content calendar.`);
+    cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the content plan: your concept and content calendar.`);
     cNotify("campaign", camp, data.team.filter((n) => !inList(c.team, n)), `You're on the ${camp.name} team.`);
     scdlg.close(); toast("Campaign saved");
     if (!c.id) campLink(camp);
@@ -4882,7 +4952,8 @@ function drawStRows() {
     ]),
   ])) : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet." })]));
 }
-$("sh-team").onclick = () => { stRows = sPeople().map((p) => ({ ...p })); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); };
+function openSocialTeam() { if (sBlock()) return; stRows = sPeople().map((p) => ({ ...p })); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); }
+$("steam-manage").onclick = openSocialTeam;
 $("st-add").onclick = () => {
   const name = norm($("st-name").value), email = $("st-email").value.trim().toLowerCase();
   if (!name) { $("st-err").textContent = "Type their name."; return; }
