@@ -52,6 +52,8 @@ exports.telegramAlert = onDocumentCreated(
     // alerts stay in the dashboard bell but are never sent later, so turning it back
     // on doesn't flood the group.
     // Demo videos (used for training) never go to Telegram.
+    // Social media team alerts are bell only for the Christmas pilot.
+    if (n.social) { await snap.ref.update({ skipped: "social (bell only)" }); return; }
     if (n.videoId) { const vd = await db.doc("videos/" + n.videoId).get(); if (vd.exists && vd.data().demo) { await snap.ref.update({ skipped: "demo video" }); return; } }
     const sw = await db.doc("settings/telegram").get();
     if (!(sw.exists && sw.data().on === true)) { await snap.ref.update({ held: true }); return; }

@@ -444,6 +444,45 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   .summary { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .summary dd { margin-bottom: 8px; }
 }
+
+/* Social content tab */
+.socal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.socal .dow { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding: 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); }
+.socal .day { min-height: 110px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: grid; align-content: start; gap: 4px; min-width: 0; }
+.socal .day.out { background: var(--panel); }
+.socal .day.out .dn { opacity: 0.45; }
+.socal .day.today .dn { background: var(--ink); color: var(--bg); border-radius: 999px; padding: 0 7px; }
+.socal .dn { font-size: 0.75rem; font-weight: 700; justify-self: start; font-variant-numeric: tabular-nums; }
+.spost { font: inherit; font-size: 0.74rem; text-align: left; cursor: pointer; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--sc, var(--idle)); border-radius: 6px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; width: 100%; }
+.spost:hover { border-color: var(--ink); border-left-color: var(--sc, var(--idle)); }
+.spost .tm { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.calhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.calhead h3 { font-weight: 800; font-size: 1.15rem; }
+.agenda { display: grid; gap: 14px; }
+.agenda .aday { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px; align-items: start; }
+.agenda .adate { font-weight: 800; font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.agenda .adate small { display: block; font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-top: 3px; }
+.agenda .aposts { display: grid; gap: 6px; }
+.agenda .spost { font-size: 0.86rem; padding: 8px 10px; white-space: normal; }
+.smedia { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.smedia.one { grid-template-columns: minmax(0, 1fr); }
+.smedia figure { margin: 0; position: relative; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: grid; place-items: center; min-height: 120px; }
+.smedia.one figure { max-height: 70vh; }
+.smedia img, .smedia video { display: block; width: 100%; height: 100%; max-height: 70vh; object-fit: contain; }
+.smedia figcaption { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.smedia .fdl { position: absolute; bottom: 6px; right: 6px; }
+.scomment { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--panel); }
+.scomment.ok { background: var(--ok-soft); }
+.scomment.chg { background: var(--late-soft); }
+.scomment .who { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted); }
+.scomment .who b { color: var(--ink); }
+.scomment p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.sbox { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.sbox > .label { margin-bottom: 2px; }
+.sref { overflow-wrap: anywhere; color: var(--ink); }
+.sprog { height: 6px; border-radius: 999px; background: var(--panel); overflow: hidden; }
+.sprog > i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+@media (max-width: 640px) { .socal .day { min-height: 70px; } }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .row, .chip, nav.main a { transition: background-color .15s, color .15s, border-color .15s; }
 }
@@ -460,6 +499,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <a href="#openings" data-view="openings">Opening videos</a>
       <a href="#overtures" data-view="overtures">Overtures</a>
       <a href="#others" data-view="others">Social &amp; YouTube</a>
+      <a href="#social" data-view="social" hidden>Social content</a>
       <a href="#team" data-view="team">Team</a>
       <a href="#brand" data-view="brand">Brand &amp; SOP</a>
     </nav>
@@ -583,7 +623,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
           <div class="stack" id="logos"></div>
           <p class="hint" id="dl-hint">White for dark backgrounds, black for light ones. All have transparent backgrounds.</p>
         </div>
-        <div class="panel stack">
+        <div class="panel stack" id="drive-panel">
           <div class="label">Final videos folder</div>
           <p class="muted small" id="drive-text" style="margin:0">No Google Drive folder linked yet.</p>
           <a class="btn sm line" id="drive-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open LifeGen Final Video Storage ↗</a>
@@ -600,11 +640,32 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <div class="panel">
         <div class="filters" style="justify-content:space-between; margin-bottom:6px">
           <div class="label" id="sop-meta">Editing &amp; brand SOP</div>
-          <button class="btn sm line" type="button" id="btn-sop" hidden>Edit SOP</button>
+          <span class="inline"><span class="seg" id="sop-pick" role="group" aria-label="Which SOP" hidden><button type="button" data-sop="sop" aria-pressed="true">Editors</button><button type="button" data-sop="sop-social" aria-pressed="false">Social media</button></span><button class="btn sm line" type="button" id="btn-sop" hidden>Edit SOP</button></span>
         </div>
         <article class="sop" id="sop"><p class="muted">The SOP will appear here once it loads.</p></article>
       </div>
     </div>
+  </section>
+
+  <!-- SOCIAL CONTENT -->
+  <section class="view" id="v-social" hidden>
+    <div class="pagehead">
+      <div><div class="eyebrow label">Social media team</div><h2 class="h2" id="so-hello">Social content</h2><p class="muted" style="margin:8px 0 0" id="so-sub">Briefs, drafts, feedback and the posting calendar, all in one place.</p></div>
+      <div class="headactions">
+        <button class="btn line" type="button" id="so-team-btn" hidden>Social team</button>
+        <button class="btn line" type="button" id="so-camp-btn">Campaigns</button>
+        <button class="btn" type="button" id="so-new" hidden>+ New post</button>
+      </div>
+    </div>
+    <div id="so-foryou" class="sec" hidden></div>
+    <div class="filters" style="justify-content:space-between">
+      <span class="seg" id="so-mode" role="group" aria-label="Calendar or list"><button type="button" data-mode="cal" aria-pressed="true">Calendar</button><button type="button" data-mode="list" aria-pressed="false">List</button></span>
+      <span class="filters">
+        <select id="so-fcamp" aria-label="Filter by campaign"></select>
+        <select id="so-fwho" aria-label="Whose posts"><option value="">Everyone's posts</option><option value="mine">Only mine</option></select>
+      </span>
+    </div>
+    <div id="so-out"></div>
   </section>
 </main>
 
@@ -1000,6 +1061,62 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   </form>
 </dialog>
 
+<!-- SOCIAL POST DIALOG -->
+<dialog id="spdlg" aria-labelledby="sp-title">
+  <form class="dlg" id="spform" novalidate>
+    <div class="dlg-head"><div><div class="label" id="sp-eyebrow">Social post</div><h2 id="sp-title">New post</h2><div class="inline" id="sp-pills" style="flex-wrap:wrap; margin-top:8px"></div></div><button class="xbtn" type="button" id="sp-x" aria-label="Close">×</button></div>
+    <div class="dlg-body" id="sp-body">
+      <div id="sp-view" class="stack" hidden></div>
+      <fieldset id="sp-form" hidden>
+        <legend>Brief</legend>
+        <div class="field"><label for="sp-name">Title</label><input id="sp-name" maxlength="120" placeholder="e.g. Christmas service invite reel"></div>
+        <div class="grid2">
+          <div class="field"><label for="sp-camp">Campaign / project</label><select id="sp-camp"></select></div>
+          <div class="field"><label for="sp-format">Type</label><select id="sp-format"></select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="sp-account">Account</label><select id="sp-account"></select></div>
+          <div class="field"><span class="lbl">Platforms</span><div class="chips" id="sp-plat" role="group" aria-label="Platforms"></div></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label for="sp-due">Draft due <small>for review</small></label><input type="date" id="sp-due"></div>
+          <div class="field"><label for="sp-pdate">Post date</label><input type="date" id="sp-pdate"></div>
+          <div class="field"><label for="sp-ptime">Post time <small>optional</small></label><input type="time" id="sp-ptime"></div>
+        </div>
+        <div class="field" id="sp-pics-wrap"><span class="lbl">PICs <small>(the campaign's PICs are used when a campaign is picked)</small></span><div class="chips" id="sp-pics" role="group" aria-label="PICs"></div></div>
+        <div class="field"><span class="lbl">Assigned to</span><div class="chips" id="sp-assign" role="group" aria-label="Assigned to"></div><p class="hint" id="sp-assign-hint" style="margin:0"></p></div>
+        <div class="field"><label for="sp-brief">Brief</label><textarea id="sp-brief" rows="5" placeholder="What it's for, key message, must-haves, caption ideas, who's in it…"></textarea></div>
+        <div class="field"><label for="sp-refs">Reference links <small>one per line: IG / TikTok / Pinterest / YouTube</small></label><textarea id="sp-refs" rows="3" inputmode="url" placeholder="https://www.instagram.com/reel/…"></textarea></div>
+        <div class="field"><span class="lbl">Reference files <small>optional: photos, moodboard, script</small></span><div class="files" id="sp-bfiles"></div><div><label class="btn sm line" for="sp-bfile" style="cursor:pointer">Add files</label><input type="file" id="sp-bfile" multiple hidden></div></div>
+      </fieldset>
+    </div>
+    <div class="dlg-foot"><span class="err" id="sp-err"></span><div class="inline" id="sp-foot"></div></div>
+  </form>
+</dialog>
+
+<!-- SOCIAL CAMPAIGN DIALOG -->
+<dialog id="scdlg" aria-labelledby="sc-title">
+  <form class="dlg" id="scform" novalidate>
+    <div class="dlg-head"><div><div class="label">Social media team</div><h2 id="sc-title">Campaigns</h2></div><button class="xbtn" type="button" id="sc-x" aria-label="Close">×</button></div>
+    <div class="dlg-body" id="sc-body"></div>
+    <div class="dlg-foot"><span class="err" id="sc-err"></span><div class="inline" id="sc-foot"></div></div>
+  </form>
+</dialog>
+
+<!-- SOCIAL TEAM DIALOG -->
+<dialog id="stdlg" aria-labelledby="st-title">
+  <form class="dlg" id="stform" novalidate>
+    <div class="dlg-head"><div><div class="label">Media heads</div><h2 id="st-title">Social team</h2></div><button class="xbtn" type="button" id="st-x" aria-label="Close">×</button></div>
+    <div class="dlg-body">
+      <p class="muted" style="margin:0">Everyone here can sign in with their Google account and sees only the Social content tab and Brand &amp; SOP. Cores can approve posts and set up campaigns; members are picked as PICs or team members per campaign. Media heads (Maxine, Mie Chelle, Li Jin) are always heads.</p>
+      <div class="files" id="st-rows"></div>
+      <div class="inline" style="flex-wrap:wrap"><input id="st-name" maxlength="60" placeholder="Name" aria-label="Name" style="flex:1 1 120px"><input id="st-email" type="email" maxlength="120" placeholder="name@gmail.com" aria-label="Google email" style="flex:2 1 180px"><select id="st-role" aria-label="Role" style="width:auto"><option value="member">Member</option><option value="core">Core</option></select><button class="btn sm line" type="button" id="st-add">Add</button></div>
+    </div>
+    <div class="dlg-foot"><span class="err" id="st-err"></span><div class="inline"><button class="btn quiet" type="button" id="st-cancel">Cancel</button><button class="btn" type="submit">Save</button></div></div>
+  </form>
+</dialog>
+
+
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/fix-webm-duration@1.0.5/fix-webm-duration.js"></script>
@@ -1064,6 +1181,8 @@ let db = null, user = null, assets = null, downloads = null;
 let uid = null, me = null, isOwner = false, canWrite = true, writeAccess = true, connected = false;
 let videos = [], allVideos = [], members = {}, settings = { team: DEFAULT_TEAM, driveFolder: "" }, sop = null, brand = { files: [] };
 let viewAs = "admin";
+// Social media team: people signed in with the "social" role only see the Social content tab and Brand & SOP.
+let socialOnly = false, sposts = [], scamps = [], socialCfg = { people: [] }, sopSocial = null, sopWhich = "sop";
 try { viewAs = localStorage.getItem("lg-viewas") || "admin"; } catch {}
 // Demo mode (admins only): the dashboard shows just the practice DEMO videos. Otherwise they're hidden.
 let demoMode = false;
@@ -1225,7 +1344,7 @@ new MutationObserver(syncThemeIcon).observe(document.documentElement, { attribut
 syncThemeIcon();
 
 /* ================= routing ================= */
-const VIEWS = ["home", "lyrics", "recaps", "presentations", "openings", "overtures", "others", "team", "brand"];
+const VIEWS = ["home", "lyrics", "recaps", "presentations", "openings", "overtures", "others", "social", "team", "brand"];
 let currentView = "home", pendingVideo = null;
 // A link like lifegenvideo.my/#video/<id> opens that video straight away.
 function openPendingVideo() {
@@ -1241,6 +1360,7 @@ function setVideoAddress(id) {
 const videoLink = (v) => `${location.origin}${location.pathname}#video/${v.id}`;
 function route() {
   let h = location.hash.slice(1);
+  if (h.startsWith("post/")) { const pid = h.slice(5); if (!(spdlg.open && spPost && spPost.id === pid)) { pendingPost = pid; setTimeout(openPendingPost, 0); } h = currentView === "social" || currentView === "home" ? "social" : currentView; }
   if (h.startsWith("video/")) { if (!(dlg.open && editing && editing.id === h.slice(6))) { pendingVideo = h.slice(6); setTimeout(openPendingVideo, 0); } h = VIEWS.includes(currentView) ? currentView : "home"; }
   currentView = VIEWS.includes(h) ? h : "home";
   const catView = !!CAT_OF_VIEW[currentView];
@@ -1249,6 +1369,7 @@ function route() {
   $("v-cat").hidden = !catView;
   $("v-team").hidden = currentView !== "team";
   $("v-brand").hidden = currentView !== "brand";
+  $("v-social").hidden = currentView !== "social";
   document.querySelectorAll("nav.main a").forEach((a) => (a.dataset.view === currentView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   render();
 }
@@ -1305,6 +1426,11 @@ function render() {
   document.querySelectorAll("#viewas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === (viewer ? "viewer" : admin ? "admin" : "contributor"))));
   document.querySelector('nav.main a[data-view="team"]').hidden = viewer;
   document.querySelector('nav.main a[data-view="brand"]').hidden = viewer;
+  document.querySelector('nav.main a[data-view="social"]').hidden = !(socialOnly || realAdmin());
+  if (socialOnly) document.querySelectorAll("nav.main a").forEach((a) => (a.hidden = !["social", "brand"].includes(a.dataset.view)));
+  document.querySelector(".logo-link").setAttribute("href", socialOnly ? "#social" : "#home");
+  if (socialOnly && !["social", "brand"].includes(currentView)) { location.hash = "#social"; return; }
+  if (!socialOnly && currentView === "social" && connected && !realAdmin()) { location.hash = "#home"; return; }
   if (viewer && (currentView === "team" || currentView === "brand")) { location.hash = "#home"; return; }
   document.querySelector(".bellwrap").hidden = viewer;
   $("avatar").hidden = !writeAccess;   // view-only people can't save a name
@@ -1329,6 +1455,7 @@ function render() {
   else if (CAT_OF_VIEW[currentView]) renderCat(admin);
   else if (currentView === "team") renderTeam();
   else if (currentView === "brand") renderBrand();
+  else if (currentView === "social") renderSocial();
 }
 
 function weekLabel() {
@@ -2176,9 +2303,13 @@ function md(text) {
   return out.join("");
 }
 function renderBrand() {
-  if (sop && sop.markdown) {
-    $("sop").innerHTML = md(sop.markdown);
-    $("sop-meta").textContent = sop.updatedAt ? `Editing & brand SOP · updated ${fmtDate(sop.updatedAt)}${sop.updatedBy ? " by " + sop.updatedBy : ""}` : "Editing & brand SOP";
+  const which = socialOnly ? "sop-social" : sopWhich, doc = which === "sop-social" ? sopSocial : sop, sopName = which === "sop-social" ? "Social media SOP" : "Editing & brand SOP";
+  $("drive-panel").hidden = socialOnly;
+  $("sop-pick").hidden = !asAdmin();
+  document.querySelectorAll("#sop-pick button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sop === which)));
+  if (doc && doc.markdown) {
+    $("sop").innerHTML = md(doc.markdown);
+    $("sop-meta").textContent = doc.updatedAt ? `${sopName} · updated ${fmtDate(doc.updatedAt)}${doc.updatedBy ? " by " + doc.updatedBy : ""}` : sopName;
   } else {
     $("sop").replaceChildren(el("p", { class: "muted", text: connected ? "No SOP written yet." : "The SOP will appear here once it loads." }));
   }
@@ -3624,14 +3755,14 @@ let accRows = {};
 let logins = {};   // email → { lastAt, name }
 const seenText = (email) => { const l = logins[email]; if (!l || !l.lastAt) return null; const d = new Date(l.lastAt), today = new Date().toDateString() === d.toDateString(); return `✓ signed in · last seen ${today ? "today, " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`; };
 function renderAccess() {
-  const order = { admin: 0, editor: 1, viewer: 2 };
+  const order = { admin: 0, editor: 1, viewer: 2, social: 3 };
   $("t-access").replaceChildren(...Object.entries(accRows).sort((a, b) => order[a[1]] - order[b[1]] || a[0].localeCompare(b[0])).map(([email, role]) => el("div", { class: "file" }, [
     el("div", { style: "min-width:0" }, [
       el("div", { class: "small strong", style: "overflow-wrap:anywhere", text: email }),
       seenText(email) ? el("div", { class: "small", style: "color:var(--ok)", text: seenText(email) }) : el("div", { class: "muted small", text: "not signed in yet" }),
     ]),
     el("div", { class: "inline" }, [
-      (() => { const s = el("select", { "aria-label": `Access for ${email}`, style: "width:auto; padding:6px 8px" }, [el("option", { value: "editor", text: "Editor" }), el("option", { value: "viewer", text: "View only" }), el("option", { value: "admin", text: "Admin" })]); s.value = role; s.onchange = () => (accRows[email] = s.value); return s; })(),
+      (() => { const s = el("select", { "aria-label": `Access for ${email}`, style: "width:auto; padding:6px 8px" }, [el("option", { value: "editor", text: "Editor" }), el("option", { value: "viewer", text: "View only" }), el("option", { value: "admin", text: "Admin" }), el("option", { value: "social", text: "Social media only" })]); s.value = role; s.onchange = () => (accRows[email] = s.value); return s; })(),
       el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { delete accRows[email]; renderAccess(); } }),
     ]),
   ])).concat(Object.keys(accRows).length ? [] : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet. Only the owner can sign in." })]));
@@ -3684,11 +3815,12 @@ $("tform").addEventListener("submit", async (e) => {
 
 /* ================= SOP dialog ================= */
 const sdlg = $("sdlg");
-$("btn-sop").onclick = () => { $("s-text").value = (sop && sop.markdown) || ""; $("s-err").textContent = ""; sdlg.showModal(); };
+document.querySelectorAll("#sop-pick button").forEach((b) => b.addEventListener("click", () => { sopWhich = b.dataset.sop; render(); }));
+$("btn-sop").onclick = () => { $("s-text").value = ((sopWhich === "sop-social" ? sopSocial : sop) || {}).markdown || ""; $("s-err").textContent = ""; sdlg.showModal(); };
 $("s-x").onclick = $("s-cancel").onclick = () => sdlg.close();
 $("sform").addEventListener("submit", async (e) => {
   e.preventDefault();
-  try { await db.doc("content/sop").set({ markdown: $("s-text").value, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); sdlg.close(); toast("SOP saved"); }
+  try { await db.doc("content/" + (sopWhich === "sop-social" ? "sop-social" : "sop")).set({ markdown: $("s-text").value, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); sdlg.close(); toast("SOP saved"); }
   catch { $("s-err").textContent = "Couldn't save the SOP. Try again."; }
 });
 
@@ -3698,7 +3830,8 @@ function openWelcome() {
   if (!uid) { toast("Sign in to claude.ai to choose your name."); return; }
   wPick = myName();
   const taken = new Map(Object.entries(members).filter(([id]) => id !== uid).map(([, m]) => [key(m.name), true]));
-  const draw = () => $("w-names").replaceChildren(...team().map((t) => el("button", {
+  const names = socialOnly ? sTeamNames().map((n) => ({ name: n })) : team();
+  const draw = () => $("w-names").replaceChildren(...names.map((t) => el("button", {
     class: "chip", type: "button", "aria-pressed": String(key(t.name) === key(wPick)), disabled: taken.has(key(t.name)),
     title: taken.has(key(t.name)) ? "Already taken" : "", text: t.name + (taken.has(key(t.name)) ? " (taken)" : ""),
     onclick: () => { wPick = t.name; draw(); },
@@ -3813,6 +3946,579 @@ $("wform").addEventListener("submit", async (e) => {
   catch { $("w-err").textContent = "Couldn't save your name. Try again."; }
 });
 
+/* ================= social content (social media team) ================= */
+// Heads = the dashboard admins (Maxine, Mie Chelle, Li Jin). Cores and members live in settings/social.
+// Heads and cores approve. PICs (per campaign) write briefs for their campaign and pick their team.
+const S_FORMATS = ["Reel", "Video", "Static post", "Carousel", "IG story", "TikTok", "YouTube Short", "Other"];
+const S_PLATFORMS = ["Instagram", "TikTok", "Facebook", "YouTube", "Threads"];
+const S_ACCOUNTS = ["LifeGen Church (@lifegenchurch)", "LifeGen Worship (@lifegenworship)", "Power (@power.mvmt)"];
+const S_STATUSES = ["Brief", "In progress", "In review", "Changes needed", "Approved", "Posted"];
+const S_LABEL = { Brief: "Not started", "In progress": "In progress", "In review": "Awaiting review", "Changes needed": "Changes needed", Approved: "Approved · ready to post", Posted: "Posted" };
+const S_PILL = { Brief: "p-idle", "In progress": "p-prog", "In review": "p-review", "Changes needed": "p-changes", Approved: "p-ok", Posted: "p-due" };
+const S_COLOR = { Brief: "var(--idle)", "In progress": "var(--info)", "In review": "var(--review)", "Changes needed": "var(--late)", Approved: "var(--ok)", Posted: "var(--line)" };
+const S_OPEN = ["Brief", "In progress", "Changes needed"];
+let soMode = "cal", soMonth = null, pendingPost = null;
+const soF = { camp: "", who: "" };
+try { soMode = localStorage.getItem("lg-somode") === "list" ? "list" : "cal"; } catch {}
+
+const sHeads = () => team().filter((t) => t.role === "admin").map((t) => t.name);
+const sPeople = () => (Array.isArray(socialCfg.people) ? socialCfg.people : []);
+const sTeamNames = () => sPeople().map((p) => p.name);
+const inList = (list, n) => !!n && (list || []).some((x) => key(x) === key(n));
+function sRole(name) { if (inList(sHeads(), name)) return "head"; const p = sPeople().find((x) => key(x.name) === key(name)); return p ? p.role || "member" : ""; }
+const sMe = () => myName();
+const sApprover = () => !!sMe() && (realAdmin() || sRole(sMe()) === "core");
+const sCamp = (id) => (id && scamps.find((c) => c.id === id)) || null;
+const sPics = (p) => { const c = sCamp(p.campaignId); return (c ? c.pics : p.pics) || []; };
+const sIsPic = (p) => inList(sPics(p), sMe());
+const sIsMine = (p) => inList(p.assignees, sMe());
+const sPicCamps = () => scamps.filter((c) => !c.archived && inList(c.pics, sMe()));
+const sCanBrief = () => !!sMe() && (sApprover() || sPicCamps().length > 0);
+const sCanEdit = (p) => !!sMe() && (sApprover() || sIsPic(p));
+const sCanWork = (p) => sCanEdit(p) || sIsMine(p);
+const sStatus = (p) => (S_STATUSES.includes(p.status) ? p.status : "Brief");
+const sVersions = (p) => (Array.isArray(p.versions) ? p.versions : []);
+const sTitle = (p) => p.title || "Untitled post";
+const sLate = (p) => !!p.dueDate && S_OPEN.includes(sStatus(p)) && daysUntil(p.dueDate) < 0;
+const sCores = () => sPeople().filter((p) => p.role === "core").map((p) => p.name);
+const sReviewers = (p) => [...sPics(p), ...sCores(), ...sHeads()];
+const postLink = (p) => `${location.origin}${location.pathname}#post/${p.id}`;
+const FV = () => (window.firebase && firebase.firestore && firebase.firestore.FieldValue) || null;
+const sid = () => Math.random().toString(36).slice(2, 10);
+
+// Bell only for now: the Telegram relay skips anything marked social.
+function sNotify(type, p, to, text) {
+  const me = key(sMe());
+  const list = [...new Set((to || []).map(norm).filter((n) => n && (type === "brief" || key(n) !== me)))];
+  if (!db || !list.length || !p || !p.id) return;
+  db.collection("notify").add({ type, social: true, postId: p.id, videoId: "", title: sTitle(p), text, to: list, by: sMe() || "", at: new Date().toISOString(), sent: false }).catch(() => {});
+}
+
+/* ---------- the tab ---------- */
+function sRow(p, why) {
+  const s = sStatus(p), c = sCamp(p.campaignId), late = sLate(p);
+  return el("button", { class: "row", type: "button", onclick: () => openPost(p) }, [
+    el("div", {}, [
+      el("div", { class: "rt", text: sTitle(p) }),
+      el("div", { class: "rmeta" }, [
+        why ? el("span", { class: "strong", style: "color:var(--ink)", text: why }) : null,
+        el("span", { class: "chipt", text: p.format || "Post" }),
+        c ? el("span", { class: "chipt", text: c.name }) : null,
+        el("span", { text: p.postDate ? `Posts ${fmtDate(p.postDate, false)}${p.postTime ? " · " + p.postTime : ""}` : "No post date yet" }),
+        el("span", { text: (p.assignees || []).join(" + ") || "Unassigned" }),
+      ]),
+    ]),
+    el("div", { class: "rright" }, [el("span", { class: `pill ${late ? "p-late" : S_PILL[s]}`, text: late ? "Draft overdue" : S_LABEL[s] }), el("span", { class: "arrow", text: "›" })]),
+  ]);
+}
+const sSort = (a, b) => String(a.postDate || "9999").localeCompare(String(b.postDate || "9999")) || String(a.postTime || "").localeCompare(String(b.postTime || "")) || sTitle(a).localeCompare(sTitle(b));
+function sSection(title, list, why) {
+  return el("div", { class: "sec" }, [
+    el("div", { class: "sechead" }, [el("h3", { text: title }), el("span", { class: "count muted", text: String(list.length) })]),
+    el("div", { class: "rows" }, list.length ? list.map((x) => (x.p ? sRow(x.p, x.why) : sRow(x, why ? why(x) : ""))) : [el("p", { class: "emptyline", text: "Nothing here." })]),
+  ]);
+}
+function renderForYou() {
+  const box = $("so-foryou");
+  if (!sMe()) { box.hidden = true; return; }
+  const items = [];
+  for (const p of sposts) {
+    const s = sStatus(p); let why = "";
+    if (sIsMine(p) && (s === "Brief" || s === "In progress")) why = p.dueDate ? `Draft due ${fmtDate(p.dueDate, false)}` : "To do";
+    else if (sIsMine(p) && s === "Changes needed") why = "Changes needed: see the comments";
+    else if (s === "In review" && sApprover()) why = "Waiting for your review";
+    else if (s === "In review" && sIsPic(p)) why = "New draft in your campaign";
+    else if (s === "Approved" && (sIsMine(p) || sIsPic(p))) why = p.postDate ? `Ready to post on ${fmtDate(p.postDate, false)}` : "Ready to post";
+    if (why) items.push({ p, why });
+  }
+  items.sort((a, b) => String(a.p.dueDate || a.p.postDate || "9999").localeCompare(String(b.p.dueDate || b.p.postDate || "9999")));
+  box.hidden = !items.length;
+  if (items.length) box.replaceChildren(...sSection("For you", items).childNodes);
+}
+function sChip(p) {
+  const s = sStatus(p), c = sCamp(p.campaignId);
+  return el("button", { class: "spost", type: "button", style: `--sc:${sLate(p) ? "var(--late)" : S_COLOR[s]}`, title: `${sTitle(p)} · ${p.format || "Post"} · ${S_LABEL[s]}${c ? " · " + c.name : ""}`, onclick: () => openPost(p) },
+    [p.postTime ? el("span", { class: "tm", text: p.postTime }) : null, sTitle(p)]);
+}
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function renderSoCal(list) {
+  if (!soMonth) { const t = new Date(); soMonth = new Date(t.getFullYear(), t.getMonth(), 1); }
+  const y = soMonth.getFullYear(), m = soMonth.getMonth(), today = todayISO();
+  const byDay = new Map(), undated = [];
+  for (const p of list) { if (/^\d{4}-\d{2}-\d{2}$/.test(p.postDate || "")) { if (!byDay.has(p.postDate)) byDay.set(p.postDate, []); byDay.get(p.postDate).push(p); } else undated.push(p); }
+  for (const arr of byDay.values()) arr.sort(sSort);
+  const go = (n) => { soMonth = new Date(y, m + n, 1); render(); };
+  const head = el("div", { class: "calhead" }, [
+    el("h3", { text: soMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" }) }),
+    el("span", { class: "inline" }, [
+      el("button", { class: "btn sm line", type: "button", text: "‹", "aria-label": "Previous month", onclick: () => go(-1) }),
+      el("button", { class: "btn sm quiet", type: "button", text: "Today", onclick: () => { soMonth = null; render(); } }),
+      el("button", { class: "btn sm line", type: "button", text: "›", "aria-label": "Next month", onclick: () => go(1) }),
+    ]),
+  ]);
+  let body;
+  if (matchMedia("(max-width: 640px)").matches) {
+    const days = [...byDay.keys()].filter((d) => d.startsWith(`${y}-${String(m + 1).padStart(2, "0")}`)).sort();
+    body = el("div", { class: "agenda" }, days.length ? days.map((d) => { const t = parseDay(d); return el("div", { class: "aday" }, [
+      el("div", { class: "adate", style: d === today ? "text-decoration:underline" : "" }, [String(t.getDate()), el("small", { text: t.toLocaleDateString(undefined, { weekday: "short" }) })]),
+      el("div", { class: "aposts" }, byDay.get(d).map(sChip)),
+    ]); }) : [el("p", { class: "emptyline", text: "Nothing scheduled to post this month." })]);
+  } else {
+    const first = new Date(y, m, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+    const cells = [];
+    for (const w of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) cells.push(el("div", { class: "dow", text: w }));
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      if (i >= 35 && d.getMonth() !== m) break;
+      const k = isoDay(d), posts = byDay.get(k) || [];
+      cells.push(el("div", { class: "day" + (d.getMonth() !== m ? " out" : "") + (k === today ? " today" : "") }, [el("span", { class: "dn", text: String(d.getDate()) }), ...posts.map(sChip)]));
+    }
+    body = el("div", { class: "socal" }, cells);
+  }
+  const und = undated.length ? el("div", { style: "margin-top:28px" }, [sSection("No post date yet", undated.sort(sSort))]) : null;
+  $("so-out").replaceChildren(head, body, und || "");
+}
+function renderSoList(list) {
+  const order = ["In review", "Changes needed", "In progress", "Brief", "Approved", "Posted"];
+  const titles = { "In review": "Awaiting review", "Changes needed": "Changes needed", "In progress": "In progress", Brief: "Not started", Approved: "Approved · ready to post", Posted: "Posted" };
+  $("so-out").replaceChildren(el("div", { class: "view", style: "gap:32px" }, order.map((s) => { const l = list.filter((p) => sStatus(p) === s).sort(sSort); return l.length ? sSection(titles[s], l) : null; }).filter(Boolean).concat(list.length ? [] : [el("p", { class: "emptyline", text: connected ? "No posts yet." : "Loading…" })])));
+}
+function renderSocial() {
+  const nm = sMe();
+  $("so-team-btn").hidden = !realAdmin();
+  $("so-new").hidden = !sCanBrief();
+  $("so-hello").textContent = socialOnly && nm ? `Hi ${nm.split(" ")[0]}` : "Social content";
+  fillSelect($("so-fcamp"), scamps.filter((c) => !c.archived).map((c) => ({ value: c.id, label: c.name })).concat([{ value: "none", label: "No campaign" }]), soF.camp, "All campaigns");
+  soF.camp = $("so-fcamp").value;
+  $("so-fwho").value = soF.who;
+  document.querySelectorAll("#so-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === soMode)));
+  const list = sposts.filter((p) => (!soF.camp || (soF.camp === "none" ? !sCamp(p.campaignId) : p.campaignId === soF.camp)) && (!soF.who || sIsMine(p) || sIsPic(p)));
+  renderForYou();
+  if (soMode === "list") renderSoList(list); else renderSoCal(list);
+}
+document.querySelectorAll("#so-mode button").forEach((b) => b.addEventListener("click", () => { soMode = b.dataset.mode; try { localStorage.setItem("lg-somode", soMode); } catch {} render(); }));
+$("so-fcamp").addEventListener("change", (e) => { soF.camp = e.target.value; render(); });
+$("so-fwho").addEventListener("change", (e) => { soF.who = e.target.value; render(); });
+matchMedia("(max-width: 640px)").addEventListener("change", () => { if (currentView === "social") render(); });
+$("so-new").onclick = () => openPost(null);
+
+/* ---------- post dialog ---------- */
+const spdlg = $("spdlg");
+let spPost = null, spForm = false, spVer = null, spBusy = false;
+const spSel = { plat: [], pics: [], assign: [] };
+let spBFiles = [];
+function setPostAddress(id) { const want = id ? `#post/${id}` : `#${currentView}`; if (location.hash !== want) history.replaceState(null, "", want); }
+spdlg.addEventListener("close", () => { setPostAddress(null); spPost = null; });
+function openPendingPost() {
+  if (!pendingPost || !connected) return;
+  const p = sposts.find((x) => x.id === pendingPost); pendingPost = null;
+  if (p) openPost(p); else toast("That post isn't on the dashboard any more.");
+}
+function chipGroup(box, names, sel, onChange) {
+  const draw = () => box.replaceChildren(...(names.length ? names.map((n) => el("button", { class: "chip", type: "button", "aria-pressed": String(inList(sel, n)), text: n, onclick: () => {
+    const i = sel.findIndex((x) => key(x) === key(n)); if (i >= 0) sel.splice(i, 1); else sel.push(n); draw(); if (onChange) onChange();
+  } })) : [el("span", { class: "hint", style: "margin:0", text: "Nobody to pick yet." })]));
+  draw();
+}
+function openPost(p, edit = false) {
+  spPost = p || null; spForm = !p || edit; spVer = null; $("sp-err").textContent = "";
+  if (spForm) fillPostForm(p);
+  drawPost();
+  if (!spdlg.open) spdlg.showModal();
+  setPostAddress(p ? p.id : null);
+}
+function spAssignNames() {
+  const c = sCamp($("sp-camp").value);
+  return c ? [...new Set([...(c.pics || []), ...(c.team || [])])] : sTeamNames();
+}
+function drawAssign() {
+  const c = sCamp($("sp-camp").value);
+  $("sp-pics-wrap").hidden = !!c;
+  chipGroup($("sp-pics"), sTeamNames(), spSel.pics);
+  const names = spAssignNames();
+  for (const n of spSel.assign) if (!inList(names, n)) names.push(n);
+  chipGroup($("sp-assign"), names, spSel.assign);
+  $("sp-assign-hint").textContent = c ? `Shows ${c.name}'s PICs and team. PICs add people to the team under Campaigns.` : "";
+}
+function fillPostForm(p) {
+  const d = p || {};
+  $("sp-name").value = d.title || "";
+  const mine = scamps.filter((c) => (!c.archived && (sApprover() || inList(c.pics, sMe()))) || c.id === d.campaignId);
+  const defCamp = p ? d.campaignId || "" : (soF.camp && soF.camp !== "none" ? soF.camp : (sPicCamps()[0] || {}).id || "");
+  fillSelect($("sp-camp"), mine.map((c) => ({ value: c.id, label: c.name })), defCamp, sApprover() ? "No campaign" : null);
+  $("sp-camp").disabled = !!p && !sApprover();
+  fillSelect($("sp-format"), S_FORMATS, d.format || "Reel");
+  fillSelect($("sp-account"), S_ACCOUNTS, d.account || S_ACCOUNTS[0]);
+  spSel.plat = [...(d.platforms || ["Instagram"])];
+  chipGroup($("sp-plat"), S_PLATFORMS, spSel.plat);
+  $("sp-due").value = d.dueDate || ""; $("sp-pdate").value = d.postDate || ""; $("sp-ptime").value = d.postTime || "";
+  spSel.pics = [...(d.pics || [])]; spSel.assign = [...(d.assignees || [])];
+  drawAssign();
+  $("sp-brief").value = d.brief || "";
+  $("sp-refs").value = (d.refs || []).join("\n");
+  spBFiles = [...(d.briefFiles || [])]; drawBFiles();
+}
+$("sp-camp").addEventListener("change", drawAssign);
+function drawBFiles() {
+  $("sp-bfiles").replaceChildren(...spBFiles.map((f, i) => el("div", { class: "file" }, [
+    el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }),
+    el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { spBFiles.splice(i, 1); drawBFiles(); } }),
+  ])));
+}
+$("sp-bfile").addEventListener("change", async (e) => {
+  const files = [...e.target.files]; e.target.value = "";
+  if (!assets) return;
+  for (const f of files) {
+    $("sp-err").textContent = `Uploading ${f.name}…`;
+    try { const r = await assets.upload(f, (pc) => ($("sp-err").textContent = `Uploading ${f.name}… ${pc}%`)); spBFiles.push({ id: r.id, name: f.name, contentType: r.contentType, size: r.sizeBytes }); drawBFiles(); }
+    catch { $("sp-err").textContent = `Couldn't upload ${f.name}. Try again.`; return; }
+  }
+  $("sp-err").textContent = "";
+});
+async function savePostForm() {
+  const title = norm($("sp-name").value);
+  if (!title) { $("sp-err").textContent = "Give the post a title."; return; }
+  const refs = $("sp-refs").value.split(/\s*\n\s*/).map((s) => s.trim()).filter(Boolean);
+  const bad = refs.find((r) => !validUrl(r));
+  if (bad) { $("sp-err").textContent = `This reference isn't a full link: ${bad}. Links start with https://`; return; }
+  const campaignId = $("sp-camp").value || "";
+  if (!sApprover() && !campaignId) { $("sp-err").textContent = "Pick your campaign."; return; }
+  const iso = new Date().toISOString();
+  const data = {
+    title, campaignId, format: $("sp-format").value, account: $("sp-account").value, platforms: [...spSel.plat],
+    dueDate: $("sp-due").value || "", postDate: $("sp-pdate").value || "", postTime: $("sp-ptime").value || "",
+    pics: campaignId ? [] : [...spSel.pics], assignees: [...spSel.assign], brief: $("sp-brief").value.trim(), refs, briefFiles: spBFiles, updatedAt: iso,
+  };
+  spBusy = true;
+  try {
+    if (spPost) {
+      const before = spPost.assignees || [];
+      await db.doc("socialPosts/" + spPost.id).update(data);
+      const fresh = { ...spPost, ...data };
+      const added = data.assignees.filter((n) => !inList(before, n));
+      if (added.length) sNotify("brief", fresh, added, `New social post for you: ${title}${data.dueDate ? ` (draft due ${fmtDate(data.dueDate)})` : ""}`);
+      spPost = fresh; spForm = false; toast("Brief saved");
+    } else {
+      const ref = db.collection("socialPosts").doc();
+      const doc = { ...data, status: "Brief", caption: "", versions: [], comments: [], createdBy: sMe() || "", createdAt: iso };
+      await ref.set(doc);
+      spPost = { id: ref.id, ...doc }; spForm = false;
+      sNotify("brief", spPost, data.assignees, `New social post for you: ${title}${data.dueDate ? ` (draft due ${fmtDate(data.dueDate)})` : ""}`);
+      setPostAddress(ref.id); toast("Post added");
+    }
+    drawPost();
+  } catch { $("sp-err").textContent = "Couldn't save. Check your connection and try again."; }
+  spBusy = false;
+}
+async function spUpdate(fields, okMsg) {
+  try { await db.doc("socialPosts/" + spPost.id).update({ ...fields, updatedAt: new Date().toISOString() }); if (okMsg) toast(okMsg); return true; }
+  catch { $("sp-err").textContent = "Couldn't save. Check your connection and try again."; return false; }
+}
+const arrAdd = (field, item) => { const f = FV(); return f ? f.arrayUnion(item) : [...(spPost[field] || []), item]; };
+function mediaGrid(files) {
+  const one = files.length === 1;
+  return el("div", { class: "smedia" + (one ? " one" : "") }, files.map((f, i) => {
+    const url = blobUrl(f.id), t = f.contentType || "";
+    const media = /^image\//.test(t) ? el("img", { src: url, alt: f.name || `Slide ${i + 1}`, loading: "lazy" })
+      : /^video\//.test(t) ? el("video", { src: url, controls: true, playsinline: true, preload: "metadata" })
+      : el("a", { class: "vlink", href: url, target: "_blank", rel: "noopener noreferrer", text: f.name || "Open file", style: "color:#fff; padding:20px" });
+    return el("figure", {}, [media, files.length > 1 ? el("figcaption", { text: String(i + 1) }) : null,
+      el("a", { class: "btn sm line fdl", href: url, target: "_blank", rel: "noopener noreferrer", text: "Open ↗", title: f.name || "" })]);
+  }));
+}
+function sInfo(label, value) { return value ? el("div", { class: "field" }, [el("span", { class: "label", text: label }), el("div", { text: value })]) : null; }
+function drawPost() {
+  const p = spPost;
+  $("sp-form").hidden = !spForm; $("sp-view").hidden = spForm;
+  const foot = $("sp-foot");
+  if (spForm) {
+    $("sp-eyebrow").textContent = p ? "Edit brief" : "New social post";
+    $("sp-title").textContent = p ? sTitle(p) : "New post";
+    $("sp-pills").replaceChildren();
+    foot.replaceChildren(
+      el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { if (p) { spForm = false; drawPost(); } else spdlg.close(); } }),
+      el("button", { class: "btn", type: "button", text: p ? "Save brief" : "Post brief", onclick: () => { if (!spBusy) savePostForm(); } }),
+    );
+    return;
+  }
+  const s = sStatus(p), c = sCamp(p.campaignId), vs = sVersions(p), late = sLate(p);
+  $("sp-eyebrow").textContent = [c ? c.name : "Social post", p.format].filter(Boolean).join(" · ");
+  $("sp-title").textContent = sTitle(p);
+  $("sp-pills").replaceChildren(
+    el("span", { class: `pill ${late ? "p-late" : S_PILL[s]}`, text: late ? "Draft overdue" : S_LABEL[s] }),
+    p.postDate ? el("span", { class: "pill p-due", text: `Posts ${fmtDate(p.postDate)}${p.postTime ? " · " + p.postTime : ""}` }) : null,
+    el("button", { class: "pc", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(postLink(p)); toast("Link copied"); } catch { prompt("Copy this link:", postLink(p)); } } }),
+  );
+  // keep anything half-typed when the post refreshes
+  const keepCm = $("sp-cm") ? $("sp-cm").value : "", keepCap = $("sp-cap") && $("sp-cap").dataset.dirty ? $("sp-cap").value : null, keepNote = $("sp-note") ? $("sp-note").value : "";
+  const kids = [];
+
+  // Brief
+  kids.push(el("div", { class: "sbox" }, [
+    el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", text: "Brief" }),
+      sCanEdit(p) ? el("button", { class: "btn sm line", type: "button", text: "Edit brief", onclick: () => { fillPostForm(p); spForm = true; drawPost(); } }) : null]),
+    p.brief ? el("p", { style: "margin:0; white-space:pre-wrap; line-height:1.55; overflow-wrap:anywhere", text: p.brief }) : el("p", { class: "muted", style: "margin:0", text: "No brief written yet." }),
+    el("div", { class: "grid3" }, [
+      sInfo("Account", p.account), sInfo("Platforms", (p.platforms || []).join(", ")),
+      sInfo("Draft due", p.dueDate ? fmtDate(p.dueDate) : "Not set"),
+      sInfo("PICs", sPics(p).join(", ") || "None"), sInfo("Assigned to", (p.assignees || []).join(", ") || "Nobody yet"),
+      sInfo("Brief by", p.createdBy),
+    ]),
+    (p.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...p.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
+    (p.briefFiles || []).length ? el("div", { class: "files" }, p.briefFiles.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
+  ]));
+
+  // Drafts
+  const vi = spVer == null || !vs[spVer] ? vs.length - 1 : spVer, cur = vs[vi];
+  const work = [el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", text: "Drafts" }),
+    vs.length > 1 ? el("span", { class: "chips" }, vs.map((v, i) => el("button", { class: "chip", type: "button", "aria-pressed": String(i === vi), text: `V${v.v}`, onclick: () => { spVer = i; drawPost(); } }))) : null])];
+  if (cur) {
+    work.push(el("div", { class: "muted small", text: `V${cur.v}${vi === vs.length - 1 ? " (latest)" : ""} · ${cur.files.length > 1 ? cur.files.length + " files · " : ""}uploaded by ${cur.by || "someone"} on ${fmtDate(cur.at)}` }));
+    work.push(mediaGrid(cur.files || []));
+    if (cur.note) work.push(el("p", { style: "margin:0; white-space:pre-wrap", text: cur.note }));
+  } else work.push(el("p", { class: "muted", style: "margin:0", text: sIsMine(p) ? "Upload your draft here when it's ready. Videos and images both work, straight from your phone." : "No draft yet." }));
+  if (sCanWork(p) && s !== "Posted") {
+    const n = (vs.length ? vs[vs.length - 1].v : 0) + 1;
+    const inp = el("input", { type: "file", id: "sp-up", accept: "image/*,video/*", multiple: true, hidden: true });
+    inp.addEventListener("change", () => { const files = [...inp.files]; inp.value = ""; if (files.length) uploadDraft(files, n); });
+    work.push(el("div", { class: "field" }, [
+      el("input", { id: "sp-note", maxlength: "300", placeholder: "Note for the reviewers (optional)", value: keepNote }),
+      el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+        el("label", { class: "btn", for: "sp-up", style: "cursor:pointer", text: `Upload draft (V${n})` }), inp,
+        sIsMine(p) && s === "Brief" ? el("button", { class: "btn line", type: "button", text: "I'm working on it", onclick: async () => { if (await spUpdate({ status: "In progress", startedAt: new Date().toISOString() }, "Marked as in progress")) sNotify("started", p, sPics(p), `${sMe()} started on ${sTitle(p)}`); } }) : null,
+      ]),
+      el("div", { class: "sprog", id: "sp-prog", hidden: true }, el("i")),
+      el("p", { class: "hint", style: "margin:0", text: "For a carousel, pick all the slides at once, in order. Uploading sends it for review." }),
+    ]));
+  }
+  kids.push(el("div", { class: "sbox" }, work));
+
+  // Caption
+  const capEdit = sCanWork(p) && s !== "Posted";
+  const cap = el("textarea", { id: "sp-cap", rows: "4", placeholder: "Write the caption, hashtags and tags here", readonly: !capEdit });
+  cap.value = keepCap != null ? keepCap : p.caption || "";
+  if (keepCap != null) cap.dataset.dirty = "1";
+  cap.addEventListener("input", () => (cap.dataset.dirty = "1"));
+  kids.push(el("div", { class: "sbox" }, [el("span", { class: "label", text: "Caption" }), capEdit || p.caption ? cap : el("p", { class: "muted", style: "margin:0", text: "No caption yet." }),
+    el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+      capEdit ? el("button", { class: "btn sm line", type: "button", text: "Save caption", onclick: async () => { if (await spUpdate({ caption: $("sp-cap").value }, "Caption saved")) delete $("sp-cap").dataset.dirty; } }) : null,
+      p.caption ? el("button", { class: "btn sm quiet", type: "button", text: "Copy caption", onclick: async () => { try { await navigator.clipboard.writeText(p.caption); toast("Caption copied"); } catch { toast("Couldn't copy. Select the text instead."); } } }) : null,
+    ])]));
+
+  // Feedback
+  const cms = Array.isArray(p.comments) ? p.comments : [];
+  const fb = [el("span", { class: "label", text: `Comments${cms.length ? " · " + cms.length : ""}` })];
+  for (const m of cms) {
+    const tag = m.kind === "approved" ? "Approved" : m.kind === "changes" ? "Sent back for changes" : "";
+    fb.push(el("div", { class: "scomment" + (m.kind === "approved" ? " ok" : m.kind === "changes" ? " chg" : "") }, [
+      el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, m.slide ? el("span", { class: "chipt", text: `Slide ${m.slide}` }) : null, el("span", { text: fmtDate(m.at) })]),
+      m.text ? el("p", { text: m.text }) : null,
+    ]));
+  }
+  if (sMe()) {
+    const latest = vs[vs.length - 1];
+    const cm = el("textarea", { id: "sp-cm", rows: "3", placeholder: sApprover() ? "Your feedback. Be specific and kind." : "Write a comment" });
+    cm.value = keepCm;
+    const slideSel = latest && latest.files.length > 1 ? el("select", { id: "sp-slide", "aria-label": "Which slide", style: "width:auto" }, [el("option", { value: "", text: "Whole post" }), ...latest.files.map((_, i) => el("option", { value: String(i + 1), text: `Slide ${i + 1}` }))]) : null;
+    const canDecide = sApprover() && latest && (s === "In review" || s === "Changes needed" || s === "In progress");
+    fb.push(cm, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+      slideSel,
+      el("button", { class: "btn sm line", type: "button", text: "Comment", onclick: () => addComment("note") }),
+      canDecide ? el("button", { class: "btn sm late", type: "button", text: "Send back for changes", onclick: () => addComment("changes") }) : null,
+      canDecide ? el("button", { class: "btn sm ok", type: "button", text: "Approve", onclick: () => addComment("approved") }) : null,
+    ]));
+    if (!sApprover() && s === "In review") fb.push(el("p", { class: "hint", style: "margin:0", text: "A core or media head gives the final approval." }));
+  }
+  kids.push(el("div", { class: "sbox" }, fb));
+
+  // Posting
+  if (s === "Approved" || s === "Posted") {
+    const box = [el("span", { class: "label", text: "Posting" })];
+    if (s === "Posted") box.push(el("p", { style: "margin:0", text: `Posted${p.postedBy ? " by " + p.postedBy : ""}${p.postedAt ? " on " + fmtDate(p.postedAt) : ""}.` }), validUrl(p.postedLink) ? el("a", { class: "sref", href: p.postedLink, target: "_blank", rel: "noopener noreferrer", text: p.postedLink }) : null);
+    else if (sCanWork(p)) {
+      box.push(el("input", { id: "sp-plink", type: "url", inputmode: "url", placeholder: "Link to the live post (optional)" }),
+        el("div", {}, el("button", { class: "btn ok", type: "button", text: "Mark as posted", onclick: async () => {
+          const link = $("sp-plink").value.trim();
+          if (link && !validUrl(link)) { $("sp-err").textContent = "Paste the full link, starting with https://"; return; }
+          if (await spUpdate({ status: "Posted", postedLink: link, postedAt: new Date().toISOString(), postedBy: sMe() }, "Marked as posted")) sNotify("posted", p, [...sPics(p), ...(p.assignees || [])], `${sTitle(p)} is live 🎉`);
+        } })));
+    } else box.push(el("p", { class: "muted", style: "margin:0", text: "Approved and waiting to be posted." }));
+    kids.push(el("div", { class: "sbox" }, box));
+  }
+  $("sp-view").replaceChildren(...kids);
+
+  let armed = false;
+  const canDelete = sApprover() || (sIsPic(p) && key(p.createdBy) === key(sMe()));
+  foot.replaceChildren(
+    canDelete ? el("button", { class: "btn quiet", type: "button", text: "Delete post", onclick: async (e) => {
+      if (!armed) { armed = true; e.target.textContent = "Click again to delete"; setTimeout(() => { armed = false; if (e.target.isConnected) e.target.textContent = "Delete post"; }, 4000); return; }
+      const ids = [...sVersions(p).flatMap((v) => (v.files || []).map((f) => f.id)), ...(p.briefFiles || []).map((f) => f.id)];
+      try { await db.doc("socialPosts/" + p.id).delete(); spdlg.close(); toast("Post deleted"); for (const id of ids) { try { await assets.delete(id); } catch {} } }
+      catch { $("sp-err").textContent = "Couldn't delete. Try again."; }
+    } }) : el("span"),
+    el("button", { class: "btn", type: "button", text: "Close", onclick: () => spdlg.close() }),
+  );
+}
+async function uploadDraft(files, n) {
+  if (!assets || spBusy) return;
+  const p = spPost; spBusy = true; $("sp-err").textContent = "";
+  const prog = $("sp-prog"); if (prog) prog.hidden = false;
+  const total = files.reduce((a, f) => a + (f.size || 1), 0); let done = 0;
+  const out = [];
+  try {
+    for (const f of files) {
+      const r = await assets.upload(f, (pc) => { const bar = $("sp-prog"); if (bar) bar.firstChild.style.width = `${Math.round(((done + (f.size || 1) * pc / 100) / total) * 100)}%`; $("sp-err").textContent = `Uploading ${out.length + 1} of ${files.length}…`; });
+      done += f.size || 1;
+      out.push({ id: r.id, name: f.name || "file", contentType: r.contentType || f.type || "", size: r.sizeBytes || f.size || 0 });
+    }
+    const iso = new Date().toISOString();
+    const ver = { v: n, files: out, by: sMe() || "", at: iso, note: ($("sp-note") ? $("sp-note").value.trim() : "") };
+    await db.doc("socialPosts/" + p.id).update({ versions: arrAdd("versions", ver), status: "In review", submittedAt: iso, updatedAt: iso });
+    if ($("sp-note")) $("sp-note").value = "";
+    spVer = null; $("sp-err").textContent = "";
+    sNotify("draft", p, sReviewers(p), `${sMe()} uploaded V${n} of ${sTitle(p)}: ready for review`);
+    toast(`V${n} uploaded and sent for review`);
+  } catch (e) { $("sp-err").textContent = `Upload stopped${out.length ? ` after ${out.length} of ${files.length} files` : ""}. Check your connection and try again.`; }
+  spBusy = false;
+  const bar = $("sp-prog"); if (bar) bar.hidden = true;
+}
+async function addComment(kind) {
+  const p = spPost, text = ($("sp-cm").value || "").trim();
+  if (kind === "note" && !text) { $("sp-err").textContent = "Write your comment first."; return; }
+  if (kind === "changes" && !text && !(p.comments || []).some((m) => m.kind === "note" && m.v === (sVersions(p).slice(-1)[0] || {}).v)) { $("sp-err").textContent = "Say what needs changing first."; return; }
+  const latest = sVersions(p).slice(-1)[0];
+  const slide = $("sp-slide") ? Number($("sp-slide").value) || 0 : 0;
+  const m = { id: sid(), kind, by: sMe() || "", at: new Date().toISOString(), text, v: latest ? latest.v : 0, ...(slide ? { slide } : {}) };
+  const extra = kind === "approved" ? { status: "Approved", approvedBy: sMe(), approvedAt: m.at } : kind === "changes" ? { status: "Changes needed" } : {};
+  $("sp-err").textContent = "";
+  if (!(await spUpdate({ comments: arrAdd("comments", m), ...extra }, kind === "approved" ? "Approved" : kind === "changes" ? "Sent back for changes" : "Comment added"))) return;
+  $("sp-cm").value = "";
+  const to = [...(p.assignees || []), ...sPics(p)];
+  if (kind === "approved") sNotify("approved", p, to, `${sTitle(p)} is approved ✅${p.postDate ? ` Post it on ${fmtDate(p.postDate)}.` : ""}`);
+  else if (kind === "changes") sNotify("changes", p, to, `${sMe()} sent ${sTitle(p)} back for changes`);
+  else sNotify("comment", p, sIsMine(p) ? sReviewers(p) : to, `${sMe()} commented on ${sTitle(p)}: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`);
+}
+$("sp-x").onclick = () => spdlg.close();
+$("spform").addEventListener("submit", (e) => e.preventDefault());
+
+/* ---------- campaigns ---------- */
+const scdlg = $("scdlg");
+let scEdit = null;   // null = list, {} = new, campaign = editing
+const scSel = { pics: [], team: [] };
+function openCampaigns() { scEdit = null; $("sc-err").textContent = ""; drawCampaigns(); if (!scdlg.open) scdlg.showModal(); }
+$("so-camp-btn").onclick = openCampaigns;
+function drawCampaigns() {
+  const body = $("sc-body"), foot = $("sc-foot");
+  if (!scEdit) {
+    $("sc-title").textContent = "Campaigns";
+    const live = scamps.filter((c) => !c.archived).sort((a, b) => String(a.start || "").localeCompare(String(b.start || ""))), old = scamps.filter((c) => c.archived);
+    const row = (c) => {
+      const canAll = sApprover(), canTeam = canAll || inList(c.pics, sMe());
+      const n = sposts.filter((p) => p.campaignId === c.id).length;
+      return el("div", { class: "sbox" }, [
+        el("div", { class: "filters", style: "justify-content:space-between" }, [el("b", { text: c.name }), canTeam ? el("button", { class: "btn sm line", type: "button", text: canAll ? "Edit" : "Pick your team", onclick: () => { scEdit = c; drawCampaigns(); } }) : null]),
+        el("div", { class: "muted small", text: [c.start || c.end ? `${fmtDate(c.start, false) || "?"} – ${fmtDate(c.end) || "?"}` : "", plural(n, "post")].filter(Boolean).join(" · ") }),
+        el("div", { class: "small", text: `PICs: ${(c.pics || []).join(", ") || "none yet"}` }),
+        el("div", { class: "small", text: `Team: ${(c.team || []).join(", ") || "not picked yet"}` }),
+        c.notes ? el("p", { class: "small", style: "margin:0; white-space:pre-wrap", text: c.notes }) : null,
+      ]);
+    };
+    body.replaceChildren(
+      el("p", { class: "muted", style: "margin:0", text: "Each campaign or project has its PICs, who pick their own team. PICs can then write briefs for their campaign." }),
+      ...(live.length ? live.map(row) : [el("p", { class: "emptyline", text: "No campaigns yet." })]),
+      old.length ? el("details", {}, [el("summary", { class: "small muted", text: `Archived (${old.length})` }), el("div", { class: "stack", style: "margin-top:10px" }, old.map(row))]) : "",
+    );
+    foot.replaceChildren(el("span"), el("div", { class: "inline" }, [
+      sApprover() ? el("button", { class: "btn line", type: "button", text: "+ New campaign", onclick: () => { scEdit = {}; drawCampaigns(); } }) : null,
+      el("button", { class: "btn", type: "button", text: "Close", onclick: () => scdlg.close() }),
+    ]));
+    return;
+  }
+  const c = scEdit, full = sApprover();
+  $("sc-title").textContent = c.id ? c.name : "New campaign";
+  scSel.pics = [...(c.pics || [])]; scSel.team = [...(c.team || [])];
+  const nameI = el("input", { id: "sc-name", maxlength: "80", value: c.name || "", placeholder: "e.g. Christmas 2026", disabled: !full });
+  const startI = el("input", { id: "sc-start", type: "date", value: c.start || "", disabled: !full });
+  const endI = el("input", { id: "sc-end", type: "date", value: c.end || "", disabled: !full });
+  const notesI = el("textarea", { id: "sc-notes", rows: "3", placeholder: "Theme, key dates, look and feel…" }); notesI.value = c.notes || "";
+  const picsBox = el("div", { class: "chips" }), teamBox = el("div", { class: "chips" });
+  const drawTeam = () => chipGroup(teamBox, sTeamNames().filter((n) => !inList(scSel.pics, n)), scSel.team);
+  if (full) chipGroup(picsBox, sTeamNames(), scSel.pics, () => { scSel.team = scSel.team.filter((n) => !inList(scSel.pics, n)); drawTeam(); });
+  else picsBox.append(el("span", { text: scSel.pics.join(", ") || "None" }));
+  drawTeam();
+  body.replaceChildren(
+    el("div", { class: "field" }, [el("label", { for: "sc-name", text: "Name" }), nameI]),
+    el("div", { class: "grid2" }, [el("div", { class: "field" }, [el("label", { for: "sc-start", text: "Starts" }), startI]), el("div", { class: "field" }, [el("label", { for: "sc-end", text: "Ends" }), endI])]),
+    el("div", { class: "field" }, [el("span", { class: "lbl", text: "PICs" }), picsBox]),
+    el("div", { class: "field" }, [el("span", { class: "lbl", text: "Team" }), teamBox, el("p", { class: "hint", style: "margin:0", text: "The people the PICs can assign posts to. Missing someone? Ask Maxine to add them to the social team." })]),
+    el("div", { class: "field" }, [el("label", { for: "sc-notes", text: "Notes" }), notesI]),
+  );
+  foot.replaceChildren(
+    full && c.id ? el("button", { class: "btn quiet", type: "button", text: c.archived ? "Unarchive" : "Archive", onclick: async () => { try { await db.doc("socialCampaigns/" + c.id).update({ archived: !c.archived }); scEdit = null; drawCampaigns(); } catch { $("sc-err").textContent = "Couldn't save. Try again."; } } }) : el("span"),
+    el("div", { class: "inline" }, [
+      el("button", { class: "btn quiet", type: "button", text: "Back", onclick: () => { scEdit = null; $("sc-err").textContent = ""; drawCampaigns(); } }),
+      el("button", { class: "btn", type: "button", text: "Save", onclick: () => saveCampaign(c) }),
+    ]),
+  );
+}
+async function saveCampaign(c) {
+  const full = sApprover();
+  const name = norm($("sc-name").value);
+  if (full && !name) { $("sc-err").textContent = "Give the campaign a name."; return; }
+  const iso = new Date().toISOString();
+  const data = full ? { name, start: $("sc-start").value || "", end: $("sc-end").value || "", pics: [...scSel.pics], team: [...scSel.team], notes: $("sc-notes").value.trim(), updatedAt: iso }
+    : { team: [...scSel.team], notes: $("sc-notes").value.trim(), updatedAt: iso };
+  try {
+    let id = c.id;
+    if (id) await db.doc("socialCampaigns/" + id).update(data);
+    else { const ref = db.collection("socialCampaigns").doc(); id = ref.id; await ref.set({ ...data, archived: false, createdBy: sMe() || "", createdAt: iso }); }
+    const nm = data.name || c.name;
+    const newPics = (data.pics || []).filter((n) => !inList(c.pics, n)), newTeam = data.team.filter((n) => !inList(c.team, n));
+    const note = (to, text) => { const list = to.filter((n) => key(n) !== key(sMe())); if (list.length && db) db.collection("notify").add({ type: "campaign", social: true, postId: "", videoId: "", title: nm, text, to: list, by: sMe() || "", at: iso, sent: false }).catch(() => {}); };
+    note(newPics, `You're a PIC for ${nm}. Pick your team under Social content › Campaigns.`);
+    note(newTeam, `You're on the ${nm} team.`);
+    scEdit = null; $("sc-err").textContent = ""; drawCampaigns(); toast("Campaign saved");
+  } catch { $("sc-err").textContent = "Couldn't save. Try again."; }
+}
+$("sc-x").onclick = () => scdlg.close();
+$("scform").addEventListener("submit", (e) => e.preventDefault());
+
+/* ---------- social team (heads only) ---------- */
+const stdlg = $("stdlg");
+let stRows = [];
+function drawStRows() {
+  $("st-rows").replaceChildren(...(stRows.length ? stRows.map((r, i) => el("div", { class: "file", style: "flex-wrap:wrap" }, [
+    el("div", { style: "min-width:0; flex:1 1 160px" }, [el("div", { class: "small strong", text: r.name }), el("div", { class: "muted small", style: "overflow-wrap:anywhere", text: r.email || "no email: can't sign in yet" })]),
+    el("div", { class: "inline" }, [
+      (() => { const s = el("select", { "aria-label": `Role for ${r.name}`, style: "width:auto; padding:6px 8px" }, [el("option", { value: "member", text: "Member" }), el("option", { value: "core", text: "Core" })]); s.value = r.role || "member"; s.onchange = () => (r.role = s.value); return s; })(),
+      el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { stRows.splice(i, 1); drawStRows(); } }),
+    ]),
+  ])) : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet." })]));
+}
+$("so-team-btn").onclick = () => { stRows = sPeople().map((p) => ({ ...p })); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); };
+$("st-add").onclick = () => {
+  const name = norm($("st-name").value), email = $("st-email").value.trim().toLowerCase();
+  if (!name) { $("st-err").textContent = "Type their name."; return; }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("st-err").textContent = "Type a full email address, like name@gmail.com."; return; }
+  if (stRows.some((r) => key(r.name) === key(name)) || inList(sHeads(), name)) { $("st-err").textContent = `${name} is already on the team.`; return; }
+  stRows.push({ name, email, role: $("st-role").value }); $("st-name").value = ""; $("st-email").value = ""; $("st-err").textContent = ""; drawStRows();
+};
+$("st-x").onclick = $("st-cancel").onclick = () => stdlg.close();
+$("stform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const before = sPeople();
+  try {
+    if (window.lgAccess) {
+      const acc = { ...(await window.lgAccess.get()) };
+      for (const r of stRows) if (r.email && !acc[r.email]) acc[r.email] = "social";
+      for (const r of before) if (r.email && acc[r.email] === "social" && !stRows.some((x) => x.email === r.email)) delete acc[r.email];
+      await window.lgAccess.save(acc);
+    }
+    await db.doc("settings/social").set({ people: stRows, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" });
+    stdlg.close(); toast("Social team saved");
+  } catch { $("st-err").textContent = "Couldn't save. Only media heads can change the social team."; }
+});
+
 route();
 
 /* ================= notifications ================= */
@@ -3836,7 +4542,7 @@ function renderBell() {
   $("bell").setAttribute("aria-label", unread ? `Notifications, ${unread} new` : "Notifications");
   $("bell-list").replaceChildren(...(mine.length ? mine.slice(0, 30).map((n) => el("button", {
     class: "nitem" + (String(n.at) > seen ? " unread" : ""), type: "button",
-    onclick: () => { $("bellpanel").hidden = true; if (!n.videoId) { location.hash = "#home"; return; } const v = videos.find((x) => x.id === n.videoId); if (v) openDialog("edit", v); else toast("That video has been removed."); },
+    onclick: () => { $("bellpanel").hidden = true; if (n.social) { if (!n.postId) { location.hash = "#social"; return; } const p = sposts.find((x) => x.id === n.postId); if (p) openPost(p); else toast("That post has been removed."); return; } if (!n.videoId) { location.hash = "#home"; return; } const v = videos.find((x) => x.id === n.videoId); if (v) openDialog("edit", v); else toast("That video has been removed."); },
   }, [el("span", { class: "nt", text: n.text }), el("span", { class: "nw", text: `${n.by ? n.by + " · " : ""}${fmtDate(n.at)}` })])) : [el("p", { class: "hint", text: myName() ? "Nothing yet. You'll see new briefs, drafts and feedback here." : "Choose your name (top right) to see your notifications." })]));
 }
 $("bell").onclick = (e) => {
@@ -3851,7 +4557,7 @@ document.addEventListener("click", (e) => { if (!$("bellpanel").hidden && !e.tar
    that still has no final Drive link (approved over 20 hours ago, last reminded over 20 hours ago) gets one reminder. */
 let remindersChecked = false;
 async function checkFinalReminders() {
-  if (remindersChecked || !db || !canWrite || !connected) return;
+  if (remindersChecked || !db || !canWrite || !connected || socialOnly) return;
   remindersChecked = true;
   const DAY = 20 * 3600 * 1000, now = Date.now(), iso = new Date().toISOString(), today = iso.slice(0, 10).replace(/-/g, "");
   const byEditor = new Map();
@@ -3887,6 +4593,8 @@ async function checkFinalReminders() {
     [uid, me, isOwner] = await Promise.all([user.id(), user.me(), user.isOwner()]);
     if ((await user.can("data.write")) === false) { writeAccess = false; canWrite = false; notice("You have view-only access: you can look up any video, its colours, fonts and screenshots, and download the files. Ask a media head if you need to hand in videos."); }
   }
+  socialOnly = !!(window.lgAccess && window.lgAccess.role === "social");
+  if (socialOnly) render();
   let firstMembers = false;
   db.doc("settings/main").onSnapshot((s) => {
     if (s.exists) { const d = s.data(); settings = { team: Array.isArray(d.team) && d.team.length ? d.team : (Array.isArray(d.editors) ? d.editors.map((n) => ({ name: n, role: "contributor" })) : DEFAULT_TEAM), driveFolder: d.driveFolder || "", folders: d.folders && typeof d.folders === "object" ? d.folders : {}, screens: Array.isArray(d.screens) ? d.screens : null, venues: Array.isArray(d.venues) ? d.venues : null }; }
@@ -3905,7 +4613,17 @@ async function checkFinalReminders() {
   db.doc("content/sop").onSnapshot((s) => { sop = s.exists ? s.data() : null; render(); }, () => {});
   db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
-  db.collection("videos").limit(1000).onSnapshot((snap) => {
+  db.doc("content/sop-social").onSnapshot((s) => { sopSocial = s.exists ? s.data() : null; render(); }, () => {});
+  db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; render(); }, () => {});
+  db.collection("socialCampaigns").onSnapshot((snap) => { scamps = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (spdlg.open && spPost && !spForm) drawPost(); if (scdlg.open && !scEdit) drawCampaigns(); render(); }, () => {});
+  db.collection("socialPosts").limit(2000).onSnapshot((snap) => {
+    if (socialOnly && !snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); notice(""); }
+    sposts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (spdlg.open && spPost && spPost.id) { const fresh = sposts.find((x) => x.id === spPost.id); if (fresh) { spPost = fresh; if (!spForm) drawPost(); } }
+    render();
+    openPendingPost();
+  }, () => {});
+  if (!socialOnly) db.collection("videos").limit(1000).onSnapshot((snap) => {
     if (!snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); if (canWrite) notice(""); setTimeout(checkFinalReminders, 3000); }
     allVideos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); applyDemo();
     if (editing) { const fresh = videos.find((v) => v.id === editing.id); if (fresh) { editing = fresh; if (dlg.open) { renderPlayer(); renderFeedback(); renderHeader(); renderSlides(); renderChecklist(); renderRatios(); } } }

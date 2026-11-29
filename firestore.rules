@@ -15,22 +15,25 @@ service cloud.firestore {
     function isAdmin() { return isOwner() || role() == "admin"; }
     function isEditor() { return isAdmin() || role() == "editor"; }
     function isMember() { return isEditor() || role() == "viewer"; }
+    // The social media team: sees only social posts, campaigns, the SOP and brand files. Never the videos.
+    function isSocial() { return signedIn() && role() == "social"; }
+    function isAnyone() { return isMember() || isSocial(); }
 
     // Who can sign in. Each person may read the list only if they're on it.
     match /access/list {
-      allow read: if isMember();
+      allow read: if isAnyone();
       allow write: if isAdmin();
     }
 
-    // Team, Drive folders, screen and venue lists.
+    // Team, Drive folders, screen and venue lists, and the social team roster.
     match /settings/{doc} {
-      allow read: if isMember();
+      allow read: if isAnyone();
       allow write: if isAdmin();
     }
 
-    // The SOP and brand files.
+    // The SOPs and brand files.
     match /content/{doc} {
-      allow read: if isMember();
+      allow read: if isAnyone();
       allow write: if isAdmin();
     }
 
@@ -41,25 +44,33 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Social content: posts and campaigns, for the social media team and the media heads.
+    match /socialPosts/{id} {
+      allow read, create, update, delete: if isAdmin() || isSocial();
+    }
+    match /socialCampaigns/{id} {
+      allow read, create, update, delete: if isAdmin() || isSocial();
+    }
+
     // Notifications for the bell and Telegram.
     match /notify/{id} {
-      allow read: if isMember();
-      allow create, update: if isEditor();
+      allow read: if isAnyone();
+      allow create, update: if isEditor() || isSocial();
       allow delete: if isAdmin();
     }
 
     // Each person's name, photo and Telegram username. Only they can set theirs;
     // only the owner can reset someone (delete their record).
     match /members/{uid} {
-      allow read: if isMember();
-      allow create, update: if isEditor() && request.auth.uid == uid;
+      allow read: if isAnyone();
+      allow create, update: if (isEditor() || isSocial()) && request.auth.uid == uid;
       allow delete: if isOwner();
     }
 
     // Last sign-in per person (shown on the Team page). Each person writes only their own.
     match /logins/{addr} {
-      allow read: if isMember();
-      allow create, update: if isMember() && addr == email();
+      allow read: if isAnyone();
+      allow create, update: if isAnyone() && addr == email();
       allow delete: if isAdmin();
     }
   }
