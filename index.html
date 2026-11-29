@@ -185,6 +185,7 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .p-review { background: var(--review-soft); color: var(--review); }
 .p-changes { background: var(--late-soft); color: var(--late); }
 .filesalert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; border: 1.5px solid var(--late); background: var(--late-soft); color: var(--late); min-width: 0; }
+.demobar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; border: 1.5px dashed var(--info); background: var(--info-soft); color: var(--ink); font-size: 0.9rem; }
 .filesalert .big { font-weight: 800; font-size: 1.15rem; line-height: 1.3; }
 .vwdraft { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--ink); }
 .filesalert .sub { color: var(--ink); font-size: 0.9rem; margin-top: 4px; line-height: 1.45; }
@@ -468,6 +469,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
         <button type="button" data-as="contributor" aria-pressed="false">Contributor</button>
         <button type="button" data-as="viewer" aria-pressed="false" title="See what view-only people, like the projection and lights team, see">Viewer</button>
       </div>
+      <button class="pc" type="button" id="demo-btn" hidden title="Show only the practice DEMO videos, for training the team">Demo</button>
       <div class="bellwrap">
         <button class="iconbtn" id="bell" type="button" aria-label="Notifications" title="Notifications">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -503,6 +505,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
         <button class="btn" type="button" id="btn-brief" hidden>+ New brief</button>
       </div>
     </div>
+    <div class="demobar" id="demobar" hidden><span><b>Demo mode.</b> Only the practice DEMO videos are showing. Nothing here notifies anyone.</span><span class="inline"><button class="btn sm quiet" type="button" id="demo-reset">Reset demo</button><button class="btn sm quiet" type="button" id="demo-off">Leave demo</button></span></div>
     <div class="filesalert" id="filesalert" role="alert" hidden></div>
     <div class="stats" id="stats"></div>
     <div id="sections" class="view" style="gap:36px"></div>
@@ -1059,9 +1062,17 @@ const DEFAULT_TEAM = [
 const $ = (id) => document.getElementById(id);
 let db = null, user = null, assets = null, downloads = null;
 let uid = null, me = null, isOwner = false, canWrite = true, writeAccess = true, connected = false;
-let videos = [], members = {}, settings = { team: DEFAULT_TEAM, driveFolder: "" }, sop = null, brand = { files: [] };
+let videos = [], allVideos = [], members = {}, settings = { team: DEFAULT_TEAM, driveFolder: "" }, sop = null, brand = { files: [] };
 let viewAs = "admin";
 try { viewAs = localStorage.getItem("lg-viewas") || "admin"; } catch {}
+// Demo mode (admins only): the dashboard shows just the practice DEMO videos. Otherwise they're hidden.
+let demoMode = false;
+try { demoMode = localStorage.getItem("lg-demo") === "1"; } catch {}
+const applyDemo = () => { videos = allVideos.filter((v) => (demoMode && realAdmin() ? !!v.demo : !v.demo)); };
+function setDemo(on) {
+  demoMode = on; try { localStorage.setItem("lg-demo", on ? "1" : ""); } catch {}
+  applyDemo(); render(); toast(on ? "Demo mode on: only the practice videos show" : "Demo mode off");
+}
 
 /* ================= helpers ================= */
 function el(tag, attrs = {}, kids = []) {
@@ -1243,6 +1254,31 @@ function route() {
 }
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
+$("demo-btn").onclick = () => setDemo(!demoMode);
+$("demo-off").onclick = () => setDemo(false);
+// Puts the three practice videos back to their starting point, so the demo can be rehearsed and run again.
+let demoResetArmed = false;
+$("demo-reset").onclick = async () => {
+  const b = $("demo-reset");
+  if (!demoResetArmed) { demoResetArmed = true; b.textContent = "Click again to reset"; setTimeout(() => { demoResetArmed = false; b.textContent = "Reset demo"; }, 4000); return; }
+  demoResetArmed = false; b.disabled = true; b.textContent = "Resetting…";
+  try {
+    const iso = new Date().toISOString(), me = myName() || "Maxine";
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(23, 59, 0, 0); return d.toISOString(); };
+    const src = allVideos.find((v) => v.demo && v.cut && v.cut.id && v.cut.name === "DEMO SONG draft v1.mp4");
+    const cut = src ? { ...src.cut, v: 1, uploadedAt: iso } : null;
+    const base = { category: "lyric", event: "", year: new Date().getFullYear(), songType: "Worship", lyricFormat: "", subtype: "", editors: [me], demo: true, createdBy: uid, createdAt: iso, updatedAt: iso, colours: "", font: "", refLink: "", projectLink: "", finalLink: "", remarks: "", briefFiles: [], deliveryFiles: [], feedback: [], ratios: [], platform: "", channel: "", purpose: "", night: "", nasBackup: false, hddBackup: false, brief: "Practice video for the team briefing. Not a real song. Feel free to click anything." };
+    await db.doc("videos/demo-song-start").set({ ...base, title: "DEMO SONG", status: "Not started", dueDate: day(5).slice(0, 10) });
+    await db.doc("videos/demo-song-review").set({ ...base, title: "DEMO SONG (WITH COMMENTS)", status: "In review", dueDate: day(3).slice(0, 10), ...(cut ? { cut, cutVersion: 1, submittedAt: iso } : {}), feedback: [
+      { id: "d1", kind: "note", t: 2.0, v: 1, by: "Mie Chelle", at: iso, resolved: false, text: "Title comes in too fast. Hold it for one more beat.", pin: { x: 0.5, y: 0.42 } },
+      { id: "d2", kind: "note", t: 8.5, v: 1, by: "Li Jin", at: iso, resolved: false, text: "Lyrics a bit low here, move them up so the skirt screen doesn't cut them.", draw: [{ p: [0.3, 0.62, 0.4, 0.66, 0.5, 0.67, 0.6, 0.66, 0.7, 0.62] }] },
+      { id: "d3", kind: "note", t: null, v: 1, by: "Mie Chelle", at: iso, resolved: false, text: "Love the colours overall 👍" },
+    ] });
+    await db.doc("videos/demo-song-approved").set({ ...base, title: "DEMO SONG (APPROVED)", status: "Approved", dueDate: day(-1).slice(0, 10), ...(cut ? { cut: { ...cut, v: 2 }, cutVersion: 2 } : {}), colours: "#1C5A7A, #FFFFFF", font: "Montserrat Bold", filesRequested: true, filesRequestedAt: iso, filesDueAt: day(1), backupDueAt: day(8), approvedAt: iso, feedback: [{ id: "d4", kind: "approved", by: "Mie Chelle", at: iso, v: 2, text: "" }] });
+    toast("Demo reset: 3 practice videos are back to the start");
+  } catch { toast("Couldn't reset the demo. Try again."); }
+  b.disabled = false; b.textContent = "Reset demo";
+};
 /* ================= view-as ================= */
 document.querySelectorAll("#viewas button").forEach((b) => b.addEventListener("click", () => {
   viewAs = b.dataset.as;
@@ -1260,9 +1296,12 @@ const expanded = new Set();
 
 /* ================= render ================= */
 function render() {
+  applyDemo();
   canWrite = writeAccess && !isViewer();
   const admin = asAdmin(), viewer = isViewer();
   $("viewas").hidden = !realAdmin();
+  $("demo-btn").hidden = !realAdmin(); $("demo-btn").setAttribute("aria-pressed", String(demoMode && realAdmin())); $("demo-btn").textContent = demoMode && realAdmin() ? "Demo ✓" : "Demo";
+  $("demobar").hidden = !(demoMode && realAdmin());
   document.querySelectorAll("#viewas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === (viewer ? "viewer" : admin ? "admin" : "contributor"))));
   document.querySelector('nav.main a[data-view="team"]').hidden = viewer;
   document.querySelector('nav.main a[data-view="brand"]').hidden = viewer;
@@ -3781,6 +3820,7 @@ route();
 let notifs = [];
 const adminNames = () => team().filter((t) => t.role === "admin").map((t) => t.name);
 function pushNotify(type, v, to, text, extra) {
+  if (v && v.demo) return;   // demo videos (for training) never notify anyone
   const me = key(myName());
   // You aren't told about your own actions, except a new brief assigned to yourself.
   const list = [...new Set((to || []).map(norm).filter((n) => n && (type === "brief" || key(n) !== me)))];
@@ -3815,7 +3855,7 @@ async function checkFinalReminders() {
   remindersChecked = true;
   const DAY = 20 * 3600 * 1000, now = Date.now(), iso = new Date().toISOString(), today = iso.slice(0, 10).replace(/-/g, "");
   const byEditor = new Map();
-  for (const v of videos.filter(awaitingFiles)) {
+  for (const v of videos.filter((x) => awaitingFiles(x) && !x.demo)) {
     const asked = Date.parse(v.filesRequestedAt || "") || 0, last = Date.parse(v.lastFilesReminderAt || "") || 0;
     if (!asked || now - asked < DAY || (last && now - last < DAY)) continue;
     try { await db.doc("videos/" + v.id).update({ lastFilesReminderAt: iso }); } catch { continue; }
@@ -3824,7 +3864,7 @@ async function checkFinalReminders() {
   for (const { name, count, due } of byEditor.values()) {
     try { await db.doc(`notify/files-${key(name).replace(/[^a-z0-9]+/g, "-")}-${today}`).set({ type: "files-reminder", videoId: "", title: "Finished videos", to: [name], by: "LifeGen Video Dashboard", at: iso, sent: false, count, due, text: `Reminder: ${count} finished video${count === 1 ? " still needs" : "s still need"} files from you (due ${fmtDate(due)}). Your list is on your Home page.` }); } catch {}
   }
-  for (const v of videos.filter(needsFinal)) {
+  for (const v of videos.filter((x) => needsFinal(x) && !x.demo)) {
     const approved = Date.parse(v.approvedAt || "") || 0, last = Date.parse(v.lastFinalReminderAt || "") || 0;
     if (!approved || now - approved < DAY || (last && now - last < DAY) || !editorsOf(v).length) continue;
     try {
@@ -3867,7 +3907,7 @@ async function checkFinalReminders() {
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
   db.collection("videos").limit(1000).onSnapshot((snap) => {
     if (!snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); if (canWrite) notice(""); setTimeout(checkFinalReminders, 3000); }
-    videos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    allVideos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); applyDemo();
     if (editing) { const fresh = videos.find((v) => v.id === editing.id); if (fresh) { editing = fresh; if (dlg.open) { renderPlayer(); renderFeedback(); renderHeader(); renderSlides(); renderChecklist(); renderRatios(); } } }
     noteCompletions();
     render();
