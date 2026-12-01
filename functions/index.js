@@ -62,8 +62,9 @@ exports.telegramAlert = onDocumentCreated(
     if (!(sw.exists && sw.data().on === true)) { await snap.ref.update({ held: true }); return; }
 
     // Left out of Telegram for now (they still see everything in the dashboard bell).
+    // The media heads get their updates in the bell only; Maxine is in charge for now.
     // Remove a name here to include them again.
-    const TG_SKIP = ["maxine"];
+    const TG_SKIP = ["maxine", "li jin", "lijin", "mie chelle", "chelle", "michelle"];
     const to = (n.to || []).filter((name) => !TG_SKIP.includes(key(name)));
     if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram" }); return; }
     const people = to.map((name) => {
