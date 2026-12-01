@@ -108,8 +108,51 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { GoogleAuth } = require("google-auth-library");
 const STORE_FREE = 5e9, PLAY_FREE = 100e9;
 
+/* Draft review copies are deleted once a video is approved AND its final is handed in
+ * (final in Google Drive; for lyric videos backed up to the NAS with a final version link),
+ * two days after approval. The final copy is what everyone plays from then on.
+ * Comments stay; the video just notes which draft was removed. Same rules as the dashboard. */
+const validUrl = (u) => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+const finalDone = (v) => v.category === "lyric"
+  ? !!v.nasBackup && (v.ratios || []).some((r) => r.status !== "requested" && validUrl(r.link))
+  : validUrl(v.finalLink);
+const GRACE = 2 * 24 * 3600 * 1000;
+async function removeApprovedDrafts(db) {
+  const bucket = admin.storage().bucket();
+  const snap = await db.collection("videos").where("status", "in", ["Approved", "Done"]).get();
+  for (const d of snap.docs) {
+    const v = d.data(), cut = v.cut;
+    if (!cut || !cut.id || !String(cut.id).includes("~") || v.demo) continue;
+    const approved = Date.parse(v.approvedAt || v.updatedAt || "") || 0;
+    if (!finalDone(v) || !approved || Date.now() - approved < GRACE) continue;
+    const name = String(cut.id).split("~")[0];
+    try { await bucket.file("assets/" + name).delete({ ignoreNotFound: true }); } catch (e) { console.warn("draft delete failed", d.id, e.message); continue; }
+    await d.ref.update({
+      cut: admin.firestore.FieldValue.delete(),
+      draftRemoved: { v: cut.v || v.cutVersion || 1, name: cut.name || "", size: cut.size || 0, at: new Date().toISOString() },
+    });
+    console.log("removed approved draft", d.id, cut.size || 0);
+  }
+  // Leftover video files nothing points to any more (a replaced or deleted draft whose clean-up
+  // didn't go through). Only videos, and only after a week, so uploads still being saved are safe.
+  const used = [];
+  for (const col of ["videos", "socialPosts", "socialCampaigns", "content", "members", "settings"]) {
+    const all = await db.collection(col).get();
+    all.forEach((x) => used.push(JSON.stringify(x.data())));
+  }
+  const text = used.join("\n");
+  const [files] = await bucket.getFiles({ prefix: "assets/", autoPaginate: true });
+  for (const f of files) {
+    const name = f.name.slice("assets/".length), m = f.metadata || {};
+    if (!/^video\//.test(m.contentType || "") || Date.now() - Date.parse(m.timeCreated || 0) < 7 * 24 * 3600 * 1000) continue;
+    if (text.includes(name)) continue;
+    try { await f.delete(); console.log("removed unused video file", name, m.size); } catch (e) { console.warn("unused delete failed", name, e.message); }
+  }
+}
+
 exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
   const db = admin.firestore();
+  await removeApprovedDrafts(db);
   const [files] = await admin.storage().bucket().getFiles({ autoPaginate: true });
   let bytes = 0;
   for (const f of files) bytes += Number(f.metadata.size) || 0;
