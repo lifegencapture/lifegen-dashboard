@@ -125,6 +125,14 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
   .logo-link { grid-area: logo; } .right { grid-area: right; justify-content: flex-end; } nav.main { grid-area: nav; justify-content: flex-start; }
   nav.main > a:first-child { margin-left: 0; }
 }
+/* Phones: the buttons on the right wrap onto a second line instead of pushing the page wider. */
+@media (max-width: 640px) {
+  .top-in { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
+  .right { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+  .right .seg button { padding: 5px 7px; letter-spacing: 0.1em; }
+  .logo { height: 15px; }
+  .right .seg { order: 9; }   /* the admin view switch drops under the icons */
+}
 
 /* Page */
 .wrap {
@@ -1122,6 +1130,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
     <div class="dlg-body">
       <p class="muted" style="margin:0">Pick your name once. The dashboard then greets you and shows the videos assigned to you.</p>
       <div class="chips" id="w-names" role="group" aria-label="Team names"></div>
+      <button class="linkbtn" type="button" id="w-none" style="justify-self:start">I'm not on this list</button>
     </div>
     <div class="dlg-foot"><span class="err" id="w-err"></span><div class="inline"><button class="btn" type="submit" id="w-save">That's me</button></div></div>
   </form>
@@ -1293,7 +1302,7 @@ const DEFAULT_TEAM = [
 /* ================= state ================= */
 const $ = (id) => document.getElementById(id);
 let db = null, user = null, assets = null, downloads = null;
-let storageUse = null;   // settings/storage, refreshed hourly by the storageUsage cloud function
+let storageUse = null, socialLoaded = false;   // settings/storage, refreshed hourly by the storageUsage cloud function
 let uid = null, me = null, isOwner = false, canWrite = true, writeAccess = true, connected = false;
 let videos = [], allVideos = [], members = {}, settings = { team: DEFAULT_TEAM, driveFolder: "" }, sop = null, brand = { files: [] };
 let viewAs = "admin";
@@ -4257,6 +4266,31 @@ $("pform").addEventListener("submit", async (e) => {
   } catch { $("p-err").textContent = "Couldn't save. Try again."; }
 });
 $("w-x").onclick = () => wdlg.close();
+// Not an editor (or not on the list yet): use the name from their Google account instead.
+$("w-none").onclick = async () => {
+  const g = norm(me && me.name) || norm(me && me.email && me.email.split("@")[0]);
+  if (!g) { $("w-err").textContent = "Couldn't read your Google name. Ask Maxine to add you."; return; }
+  try { await db.doc("members/" + uid).set({ name: g, claimedAt: new Date().toISOString(), guest: true }); members[uid] = { name: g, guest: true }; wdlg.close(); toast(`Welcome, ${g.split(" ")[0]}!`); render(); }
+  catch { $("w-err").textContent = "Couldn't save. Try again."; }
+};
+/* First sign-in: match the person to their name without asking. Social team members by the
+   email on the social roster; editors when their Google name starts with exactly one free team name
+   (e.g. "Desmond Lee" → Desmond). Only if that fails do they see the name picker. */
+async function autoClaim() {
+  if (!uid || members[uid] || !db || !writeAccess) return false;
+  const email = key(me && me.email), g = key(me && me.name);
+  const taken = new Set(Object.entries(members).filter(([id]) => id !== uid).map(([, m]) => key(m.name)));
+  let pick = "";
+  if (socialOnly && email) { const p = sPeople().find((x) => key(x.email) === email); if (p) pick = norm(p.name); }
+  if (!pick && g) {
+    const pool = socialOnly ? sTeamNames() : team().map((t) => t.name);
+    const hits = pool.filter((n) => !taken.has(key(n)) && (g === key(n) || g.startsWith(key(n) + " ")));
+    if (hits.length === 1) pick = norm(hits[0]);
+  }
+  if (!pick || taken.has(key(pick))) return false;
+  try { await db.doc("members/" + uid).set({ name: pick, claimedAt: new Date().toISOString(), auto: true }); members[uid] = { name: pick }; render(); return true; }
+  catch { return false; }
+}
 $("wform").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!wPick) { $("w-err").textContent = "Tap your name first."; return; }
@@ -5287,8 +5321,13 @@ async function checkFinalReminders() {
     members = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
     if (!snap.metadata.fromCache && !firstMembers) {
       firstMembers = true;
-      if (uid && !members[uid] && canWrite) setTimeout(() => { if (!members[uid]) openWelcome(); }, 300);
-      else if (uid && members[uid] && !members[uid].profileAt && canWrite) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 600);
+      if (uid && !members[uid] && writeAccess) setTimeout(async () => {
+        if (members[uid]) return;
+        if (socialOnly) for (let i = 0; i < 25 && !socialLoaded; i++) await new Promise((r) => setTimeout(r, 200));   // the roster has the emails
+        if (await autoClaim()) { if (!socialOnly) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 400); }
+        else if (!members[uid]) openWelcome();
+      }, 300);
+      else if (uid && members[uid] && !members[uid].profileAt && canWrite && !socialOnly) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 600);
     }
     render();
   }, () => {});
@@ -5297,7 +5336,7 @@ async function checkFinalReminders() {
   db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
   db.doc("content/sop-social").onSnapshot((s) => { sopSocial = s.exists ? s.data() : null; render(); }, () => {});
-  db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; render(); }, () => {});
+  db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; socialLoaded = true; render(); }, () => {});
   db.collection("socialCampaigns").onSnapshot((snap) => { scamps = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (spdlg.open && spPost && !spForm) drawPost(); render(); }, () => {});
   db.collection("socialPosts").limit(2000).onSnapshot((snap) => {
     if (socialOnly && !snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); notice(""); }
