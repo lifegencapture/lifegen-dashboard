@@ -5038,9 +5038,9 @@ function drawPost() {
     const canDecide = sApprover() && latest && (s === "In review" || s === "Changes needed" || s === "In progress");
     fb.push(cm, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
       slideSel,
-      el("button", { class: "btn sm line", type: "button", text: "Comment", onclick: () => addComment("note") }),
-      canDecide ? el("button", { class: "btn sm late", type: "button", text: "Send back for changes", onclick: () => addComment("changes") }) : null,
-      canDecide ? el("button", { class: "btn sm ok", type: "button", text: "Approve", onclick: () => addComment("approved") }) : null,
+      el("button", { class: "btn sm line", type: "button", text: "Comment", onclick: () => spComment("note") }),
+      canDecide ? el("button", { class: "btn sm late", type: "button", text: "Send back for changes", onclick: () => spComment("changes") }) : null,
+      canDecide ? el("button", { class: "btn sm ok", type: "button", text: "Approve", onclick: () => spComment("approved") }) : null,
     ]));
     if (!sApprover() && s === "In review") fb.push(el("p", { class: "hint", style: "margin:0", text: "A core or media head gives the final approval." }));
   }
@@ -5099,7 +5099,7 @@ async function uploadDraft(files, n) {
   spBusy = false;
   const bar = $("sp-prog"); if (bar) bar.hidden = true;
 }
-async function addComment(kind) {
+async function spComment(kind) {
   if (sBlock()) return;
   const p = spPost, text = ($("sp-cm").value || "").trim();
   if (kind === "note" && !text) { $("sp-err").textContent = "Write your comment first."; return; }
