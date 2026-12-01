@@ -388,6 +388,21 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .rtadd { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .rchip { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--ink); color: var(--bg); white-space: nowrap; margin: 1px 3px 1px 0; }
 .rchip.req { background: transparent; color: var(--late); box-shadow: inset 0 0 0 1.5px var(--late); }
+.space { display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; }
+.space .row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
+.space .meter { display: grid; gap: 6px; min-width: 0; }
+.space .bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 18%, transparent); overflow: hidden; }
+.space .bar span { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
+.space .bar.warn span { background: var(--review); }
+.space .bar.full span { background: var(--late); }
+.ccthumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.ccthumbs figure { position: relative; margin: 0; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+.ccthumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ccthumbs .fname { display: grid; place-items: center; height: 100%; padding: 8px; font-size: 0.78rem; text-align: center; overflow-wrap: anywhere; }
+.ccthumbs .x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; line-height: 1; }
+.ccrefs { display: grid; gap: 6px; }
+.ccrefs .inline input { flex: 1 1 200px; }
+.cctext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .progress { height: 8px; background: color-mix(in srgb, var(--ok) 20%, transparent); border-radius: 4px; overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--ok); }
 .tick { display: flex; gap: 9px; align-items: flex-start; font-size: 0.88rem; font-weight: 500; cursor: pointer; }
@@ -596,6 +611,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
     <div class="demobar" id="demobar" hidden><span><b>Demo mode.</b> Only the practice DEMO videos are showing. Nothing here notifies anyone.</span><span class="inline"><button class="btn sm quiet" type="button" id="demo-reset">Reset demo</button><button class="btn sm quiet" type="button" id="demo-off">Leave demo</button></span></div>
     <div class="filesalert" id="filesalert" role="alert" hidden></div>
     <div class="stats" id="stats"></div>
+    <div class="space" id="space" hidden></div>
     <div id="sections" class="view" style="gap:36px"></div>
   </section>
 
@@ -765,6 +781,12 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
         <div class="filters" style="justify-content:space-between"><div class="label" id="ck-title">Files needed</div><span class="small strong" id="ck-count"></span></div>
         <ul class="cklist" id="ck-list"></ul>
         <p class="hint" id="ck-hint" style="margin:0"></p>
+      </section>
+
+      <section id="cc-wrap" class="cut" hidden>
+        <div class="filters" style="justify-content:space-between"><div class="label">Concept</div><span id="cc-pill"></span></div>
+        <p class="hint" id="cc-hint" style="margin:0"></p>
+        <div id="cc-body" style="display:grid; gap:12px"></div>
       </section>
 
       <section id="cut-wrap" class="cut" hidden>
@@ -961,6 +983,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
           <textarea id="f-brief" maxlength="4000" placeholder="Length, mood, aspect ratio, where it will play, song version, key moments to include…"></textarea></div>
         <div class="field"><label for="f-ref">Reference link <small>(footage folder, song audio, mood board)</small></label>
           <input id="f-ref" type="url" inputmode="url" placeholder="https://"></div>
+        <label class="tick" id="concept-wrap" hidden><input type="checkbox" id="f-concept"><span>Editor sends a concept first <small class="muted">(their idea, reference links and screenshots, approved by a media head before they start editing)</small></span></label>
         <div class="field" id="bfiles-field" hidden>
           <span class="lbl">Brief files <small>(up to 1 GB each)</small></span>
           <div class="files" id="f-bfiles"></div>
@@ -1270,6 +1293,7 @@ const DEFAULT_TEAM = [
 /* ================= state ================= */
 const $ = (id) => document.getElementById(id);
 let db = null, user = null, assets = null, downloads = null;
+let storageUse = null;   // settings/storage, refreshed hourly by the storageUsage cloud function
 let uid = null, me = null, isOwner = false, canWrite = true, writeAccess = true, connected = false;
 let videos = [], allVideos = [], members = {}, settings = { team: DEFAULT_TEAM, driveFolder: "" }, sop = null, brand = { files: [] };
 let viewAs = "admin";
@@ -1301,6 +1325,15 @@ function el(tag, attrs = {}, kids = []) {
 const norm = (s) => String(s || "").trim().replace(/\s+/g, " ");
 const key = (s) => norm(s).toLowerCase();
 function hasDraft(v) { return !!((v.cut && v.cut.id) || (v.deliveryFiles || []).some((f) => f.id && /^video\//.test(f.contentType || ""))); }
+/* Concepts: for lyric videos and media presentations a brief can ask the editor to send a concept
+   (their idea, reference links, screenshots) first. A media head approves it before editing starts. */
+const CONCEPT_CATS = ["lyric", "presentation"];
+const C_STATUSES = ["Not sent", "In review", "Changes needed", "Approved"];
+const C_LABEL = { "Not sent": "Concept needed", "In review": "Concept to review", "Changes needed": "Concept changes", Approved: "Concept approved" };
+const needsConcept = (v) => !!v && !!v.conceptNeeded && CONCEPT_CATS.includes(v.category);
+const cStatus = (v) => (v && v.concept && C_STATUSES.includes(v.concept.status) ? v.concept.status : "Not sent");
+// Still waiting on the concept (once a draft is in, the concept step is over).
+const conceptPending = (v) => needsConcept(v) && cStatus(v) !== "Approved" && !hasDraft(v);
 const st = (v) => {
   const s = v.status === "Done" ? "Approved" : STATUSES.includes(v.status) ? v.status : "Not started";
   // "In progress" only means no draft yet. After the first draft it moves between Awaiting review and Changes needed.
@@ -1357,6 +1390,10 @@ function allEditorNames() {
 function statusPill(v) {
   const s = st(v);
   const cls = { "Not started": "p-idle", "In progress": "p-prog", "In review": "p-review", "Needs changes": "p-changes", "Approved": "p-ok" }[s];
+  if (conceptPending(v) && (s === "Not started" || s === "In progress")) {
+    const c = cStatus(v);
+    return el("span", { class: `pill ${c === "In review" ? "p-review" : c === "Changes needed" ? "p-changes" : "p-idle"}`, text: C_LABEL[c] });
+  }
   const text = SLABEL[s];
   return el("span", { class: `pill ${cls}`, text });
 }
@@ -1778,21 +1815,23 @@ function renderHome(admin) {
   $("hello").textContent = nm ? `Hello, ${nm.split(" ")[0]}` : "Hello";
   $("h-editor").hidden = !admin;
 
+  renderSpace(admin && realAdmin());
   if (isViewer()) { renderViewerHome(); return; }
   if (admin) {
     F.hEditor = fillSelect($("h-editor"), allEditorNames().sort((a, b) => a.localeCompare(b)).map((n) => ({ value: key(n), label: n })), F.hEditor, "Whole team");
     const pool = videos.filter((v) => !F.hEditor || editorsOf(v).some((n) => key(n) === F.hEditor));
     const review = pool.filter((v) => st(v) === "In review").sort(byRecent);
+    const concepts = pool.filter((v) => conceptPending(v) && cStatus(v) === "In review").sort(byDue);
     const overdue = pool.filter(isOverdue).sort(byDue);
-    const inprog = pool.filter((v) => st(v) === "In progress" && !isOverdue(v)).sort(byDue);
-    const notStarted = pool.filter((v) => st(v) === "Not started" && !isOverdue(v)).sort(byDue);
+    const inprog = pool.filter((v) => st(v) === "In progress" && !isOverdue(v) && !concepts.includes(v)).sort(byDue);
+    const notStarted = pool.filter((v) => st(v) === "Not started" && !isOverdue(v) && !concepts.includes(v)).sort(byDue);
     const changes = pool.filter((v) => st(v) === "Needs changes" && !isOverdue(v)).sort(byDue);
     const approved = pool.filter(isRecentApproval).sort(byRecent);
     const openCount = pool.filter((v) => OPEN.includes(st(v))).length;
     $("stats").replaceChildren(
       stat("Open briefs", openCount, `${inprog.length + overdue.filter((v) => st(v) === "In progress").length} in progress`),
       stat("Overdue", overdue.length, overdue.length ? "past their due date" : "all on time", overdue.length ? "var(--late)" : null),
-      stat("Awaiting review", review.length, review.length ? "ready for you to check" : "nothing to review", review.length ? "var(--review)" : null),
+      stat("Awaiting review", review.length + concepts.length, review.length + concepts.length ? [review.length ? plural(review.length, "draft") : "", concepts.length ? plural(concepts.length, "concept") : ""].filter(Boolean).join(" · ") : "nothing to review", review.length + concepts.length ? "var(--review)" : null),
       stat("Approved", approved.filter((v) => thisMonth(v.approvedAt || v.deliveredAt || v.updatedAt)).length, "this month"),
     );
     const toRequest = pool.filter(canRequestFiles), waitingFiles = pool.filter(awaitingFiles);
@@ -1805,6 +1844,7 @@ function renderHome(admin) {
         ]),
         el("button", { class: "btn ok sm", type: "button", text: `Request files (${toRequest.length - noEditor})`, disabled: toRequest.length - noEditor === 0, onclick: () => requestFiles(toRequest) }),
       ]) : null,
+      concepts.length ? section("concepts", "Concepts to review", concepts, { status: true }) : null,
       section("review", "Awaiting your review", review, { empty: "Nothing waiting for review.", status: true }),
       section("overdue", "Overdue", overdue, { empty: "Nothing overdue.", status: true }),
       section("changes", "Changes needed", changes, { empty: "No videos waiting on changes.", showFeedback: true }),
@@ -1817,13 +1857,15 @@ function renderHome(admin) {
   } else {
     const mine = videos.filter(isMine);
     const changes = mine.filter((v) => st(v) === "Needs changes").sort(byDue);
-    const inprog = mine.filter((v) => st(v) === "In progress").sort(byDue);
-    const todo = mine.filter((v) => st(v) === "Not started").sort(byDue);
-    const review = mine.filter((v) => st(v) === "In review").sort(byRecent);
+    const conceptTodo = mine.filter((v) => conceptPending(v) && cStatus(v) !== "In review").sort(byDue);
+    const conceptWait = mine.filter((v) => conceptPending(v) && cStatus(v) === "In review");
+    const inprog = mine.filter((v) => st(v) === "In progress" && !conceptPending(v)).sort(byDue);
+    const todo = mine.filter((v) => st(v) === "Not started" && !conceptPending(v)).sort(byDue);
+    const review = [...conceptWait, ...mine.filter((v) => st(v) === "In review")].sort(byRecent);
     const approved = mine.filter(isRecentApproval).sort(byRecent);
     const late = mine.filter(isOverdue).length;
     $("stats").replaceChildren(
-      stat("To do", todo.length + inprog.length, late ? `${late} overdue` : `${inprog.length} in progress`, late ? "var(--late)" : null),
+      stat("To do", todo.length + inprog.length + conceptTodo.length, late ? `${late} overdue` : `${inprog.length} in progress`, late ? "var(--late)" : null),
       stat("Changes needed", changes.length, changes.length ? "feedback to work on" : "none", changes.length ? "var(--late)" : null),
       stat("With media heads", review.length, "waiting for review", review.length ? "var(--review)" : null),
       stat("Approved", approved.filter((v) => thisMonth(v.approvedAt || v.deliveredAt)).length, `${plural(mine.filter((v) => st(v) === "Approved").length, "video")} all time`),
@@ -1844,10 +1886,11 @@ function renderHome(admin) {
         ]),
         el("button", { class: "btn ok sm", type: "button", text: finals.length === 1 ? "Open it" : "Open the first", onclick: () => openDialog("edit", finals[0]) }),
       ]) : null,
+      conceptTodo.length ? section("c-concept", "Send your concept", conceptTodo, { status: true }) : null,
       section("c-changes", "Changes needed", changes, { empty: "No changes requested.", showFeedback: true }),
       section("c-prog", "In progress", inprog, { empty: "Nothing in progress." }),
       section("c-todo", "Ready to start", todo, { empty: "Nothing waiting. Nice." }),
-      section("c-review", "With the media heads", review, { empty: "Nothing waiting for review." }),
+      section("c-review", "With the media heads", review, { empty: "Nothing waiting for review.", status: true }),
       section("c-final", "Approved · add final files", mine.filter(needsFinal), { empty: "No final files waiting." }),
       reqAll.length ? el("div", { class: "sec", id: "sec-files" }, [
         el("div", { class: "sechead" }, [el("h3", { text: "Finished videos: add your files" }), el("span", { class: "count", text: `${reqAll.length - reqLeft.length} of ${reqAll.length} done` })]),
@@ -2508,6 +2551,7 @@ function syncCatFields() {
   fillEventsFor(cat);
   $("night-wrap").hidden = !hasNights(cat, $("f-event").value);   // nights only matter for openings
   $("purpose-wrap").hidden = cat !== "recap";
+  $("concept-wrap").hidden = !CONCEPT_CATS.includes(cat) || mode === "log" || archiveMode;
   $("f-cat").closest(".field").hidden = !!lockedCat;                          // the tab decides the type
   $("f-title").style.textTransform = cat === "lyric" ? "uppercase" : "";
   $("f-title-lbl").textContent = cat === "lyric" ? "Song title" : NIGHT_CATS.includes(cat) ? "Video title (optional)" : "Video title";
@@ -2910,7 +2954,7 @@ function renderHeader() {
       try { await navigator.clipboard.writeText(url); b.textContent = "Link copied ✓"; } catch { prompt("Copy this link:", url); }
       setTimeout(() => (b.textContent = "Copy link"), 2000);
     } })] : []));
-  const showPick = canWrite && !admin && mine && (s === "Not started" || s === "In progress");
+  const showPick = canWrite && !admin && mine && (s === "Not started" || s === "In progress") && !conceptPending(d);
   $("cstat-wrap").hidden = !showPick;
   if (showPick) fillSelect($("c-status"), [{ value: "Not started", label: "Not started" }, { value: "In progress", label: "In progress (editing)" }], s);
   if (isViewer()) {
@@ -2919,7 +2963,10 @@ function renderHeader() {
     $("dlg-note").replaceChildren(vnote); $("dlg-note").hidden = !vnote; $("dlg-note").className = "dlg-note";
     return;
   }
-  const note = s === "Needs changes" ? "Changes needed: check the comments below, then upload your next version."
+  const cp = conceptPending(d) ? cStatus(d) : "";
+  const note = cp && !admin && mine ? (cp === "In review" ? "Your concept is with the media heads. Their reply will show below." : cp === "Changes needed" ? "The media heads asked for changes to your concept. Check their comment below." : "Send your concept first (below). Once it's approved, you can start editing.")
+    : cp === "In review" && admin ? "A concept is waiting for your review below."
+    : s === "Needs changes" ? "Changes needed: check the comments below, then upload your next version."
     : s === "In review" ? (admin ? "A new draft is waiting for your review below." : "Your draft is with the media heads. Their comments will show below.")
     : s === "Not started" && !admin && mine ? "Change the status to In progress when you start editing. Uploading a draft sends it for review."
     : s === "Approved" && !finalDone(d) && d.source !== "sheet-import" ? (admin ? `Approved. Waiting for ${editorsText(d)} to hand in the final files.` : "Approved! 🎉 Hand in your final files below. It takes a minute.")
@@ -2943,19 +2990,182 @@ function lnSummary() {
 }
 ["f-final", "f-project"].forEach((id) => $(id).addEventListener("input", lnSummary));
 
+/* ================= concept (lyric videos, media presentations) ================= */
+let ccW = null, ccNote = "", ccBusy = false;
+const ccMine = () => !!editing && (isMine(editing) || (!!editing.createdBy && editing.createdBy === uid));
+const ccCanEdit = () => canWrite && !!editing && ccMine() && ["Not sent", "Changes needed"].includes(cStatus(editing)) && !hasDraft(editing);
+const ccCanTalk = () => canWrite && !!editing && (asAdmin() || ccMine());
+function ccWork() {
+  if (!ccW) { const c = (editing && editing.concept) || {}; ccW = { text: c.text || "", refs: (c.refs || []).length ? [...c.refs] : [""], files: (c.files || []).map((f) => ({ ...f })) }; }
+  return ccW;
+}
+function ccThumbs(files, removable) {
+  return el("div", { class: "ccthumbs" }, files.map((f, i) => el("figure", {}, [
+    !f.id ? el("div", { class: "fname muted", text: f.name }) :
+      el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", title: f.name || "" },
+        /^image\//.test(f.contentType || "") ? el("img", { src: blobUrl(f.id), alt: f.name || "Screenshot", loading: "lazy" }) : el("div", { class: "fname", text: f.name || "File" })),
+    removable && f.id ? el("button", { class: "x", type: "button", "aria-label": "Remove " + (f.name || "file"), text: "×", onclick: () => { ccW.files.splice(i, 1); renderConcept(true); } }) : null,
+  ])));
+}
+function renderConcept(force = false) {
+  const d = editing, wrap = $("cc-wrap");
+  const show = mode === "edit" && !!d && needsConcept(d) && !isViewer();
+  wrap.hidden = !show; if (!show) return;
+  // Don't redraw under someone who is typing.
+  if (!force && wrap.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) return;
+  const c = d.concept || {}, s = cStatus(d), admin = asAdmin(), mine = ccMine(), edit = ccCanEdit();
+  const drafted = hasDraft(d);
+  $("cc-pill").replaceChildren(el("span", { class: `pill ${s === "Approved" ? "p-ok" : s === "In review" ? "p-review" : s === "Changes needed" ? "p-changes" : "p-idle"}`, text: s === "Not sent" ? "Not sent yet" : s === "In review" ? "Waiting for review" : s }));
+  $("cc-hint").textContent = drafted && s !== "Approved" ? "A draft is already in, so the concept step is done."
+    : s === "Approved" ? `Approved${c.approvedBy ? " by " + c.approvedBy : ""}${c.approvedAt ? " on " + fmtDate(c.approvedAt) : ""}. ${mine && !admin ? "Go ahead and start editing." : ""}`
+    : s === "In review" ? (admin ? "Have a look, then approve it or send it back with a comment." : "Sent. The media heads will reply here.")
+    : mine ? (s === "Changes needed" ? "The media heads asked for changes. Update your concept below and send it again." : "Before you start editing, tell the media heads your idea. Add reference links and screenshots so they can picture it.")
+    : `Waiting for ${editorsText(d) || "the editor"} to send their concept.`;
+  const kids = [];
+  if (edit) {
+    const w = ccWork();
+    const ta = el("textarea", { id: "cc-text", maxlength: "4000", style: "min-height:110px", placeholder: d.category === "lyric"
+      ? "The look and feel, colours, font, how the lyrics come in and move, background footage or motion graphics…"
+      : "The storyline or flow, look and feel, colours, footage or graphics, music, how it fits the event…", oninput: (e) => { w.text = e.target.value; } });
+    ta.value = w.text;
+    kids.push(el("div", { class: "field" }, [el("label", { for: "cc-text", text: "Your concept" }), ta]));
+    kids.push(el("div", { class: "field" }, [el("span", { class: "lbl", text: "Reference links " }, el("small", { text: "(YouTube, Instagram, Pinterest, Drive…)" })),
+      el("div", { class: "ccrefs" }, [
+        ...w.refs.map((r, i) => { const inp = el("input", { type: "url", inputmode: "url", placeholder: "https://", "aria-label": `Reference link ${i + 1}`, oninput: (e) => { w.refs[i] = e.target.value; } }); inp.value = r;
+          return el("div", { class: "inline" }, [inp, w.refs.length > 1 ? el("button", { class: "btn sm quiet", type: "button", text: "Remove", onclick: () => { w.refs.splice(i, 1); renderConcept(true); } }) : null]); }),
+        el("div", {}, el("button", { class: "btn sm quiet", type: "button", text: "+ Add another link", onclick: () => { w.refs.push(""); renderConcept(true); setTimeout(() => { const all = $("cc-body").querySelectorAll(".ccrefs input"); all[all.length - 1]?.focus(); }, 0); } })),
+      ])]));
+    kids.push(el("div", { class: "field" }, [el("span", { class: "lbl", text: "Screenshots " }, el("small", { text: "(images or PDFs)" })),
+      w.files.length ? ccThumbs(w.files, true) : null,
+      el("div", { class: "inline" }, [el("label", { class: "btn sm line", for: "cc-file", style: "cursor:pointer", text: "Add screenshots" }),
+        el("input", { id: "cc-file", type: "file", accept: "image/*,application/pdf", multiple: true, hidden: true, onchange: (e) => ccUpload(e.target) })]),
+    ]));
+    kids.push(el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+      el("button", { class: "btn", type: "button", text: s === "Changes needed" ? `Send concept v${(c.v || 0) + 1}` : "Send concept for review", disabled: ccBusy, onclick: () => ccSave(true) }),
+      el("button", { class: "btn line", type: "button", text: "Save draft", disabled: ccBusy, onclick: () => ccSave(false) }),
+      el("span", { class: "err", id: "cc-err" }),
+    ]));
+  } else if (c.text || (c.refs || []).length || (c.files || []).length) {
+    kids.push(el("div", { class: "sbox" }, [
+      el("div", { class: "small muted", text: [c.v ? `Concept v${c.v}` : "Draft (not sent yet)", c.submittedBy, c.submittedAt ? fmtDate(c.submittedAt) : ""].filter(Boolean).join(" · ") }),
+      c.text ? el("p", { class: "cctext", text: c.text }) : null,
+      (c.refs || []).length ? el("div", { class: "ccrefs" }, c.refs.map((r, i) => el("a", { class: "vlink", href: r, target: "_blank", rel: "noopener noreferrer", text: `Reference ${i + 1}: ${r.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)} ↗` }))) : null,
+      (c.files || []).length ? ccThumbs(c.files, false) : null,
+    ]));
+  }
+  // Comments, approve, send back
+  const notes = d.conceptComments || [];
+  if (notes.length) kids.push(el("div", { style: "display:grid; gap:8px" }, notes.map((n) => el("div", { class: "scomment" + (n.kind === "approved" ? " ok" : n.kind === "changes" ? " chg" : "") }, [
+    el("div", { class: "who" }, [el("b", { text: n.by || "Someone" }), el("span", { text: { submitted: `sent concept v${n.v || 1}`, approved: "approved the concept", changes: "asked for changes" }[n.kind] || "commented" }), el("span", { text: fmtDate(n.at) })]),
+    n.text && n.kind !== "submitted" ? el("p", { text: n.text }) : null,
+  ]))));
+  if (ccCanTalk() && !drafted && (s !== "Not sent" || notes.length || admin)) {
+    const ta = el("textarea", { id: "cc-note", maxlength: "1000", style: "min-height:56px", placeholder: admin && s === "In review" ? "Feedback on the concept (needed to send it back)" : "Write a comment…", oninput: (e) => { ccNote = e.target.value; } });
+    ta.value = ccNote;
+    const canDecide = admin && s === "In review";
+    kids.push(el("div", { class: "field" }, [el("label", { for: "cc-note", class: "strong small", text: "Comment on the concept" }), ta,
+      el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+        canDecide ? el("button", { class: "btn ok sm", type: "button", text: "Approve concept", disabled: ccBusy, onclick: () => ccDecide("approved") }) : null,
+        canDecide ? el("button", { class: "btn line sm", type: "button", text: "Send back for changes", disabled: ccBusy, onclick: () => ccDecide("changes") }) : null,
+        el("button", { class: "btn quiet sm", type: "button", text: "Comment", disabled: ccBusy, onclick: () => ccDecide("note") }),
+        !edit ? el("span", { class: "err", id: "cc-err" }) : null,
+      ])]));
+  }
+  $("cc-body").replaceChildren(...kids);
+}
+async function ccUpload(input) {
+  const list = [...input.files]; input.value = ""; const w = ccWork();
+  for (const f of list) {
+    if (f.size > UPLOAD_MAX) { toast(`${f.name} is over 1 GB.`); continue; }
+    const tmp = { id: "", name: `${f.name} (uploading…)` }; w.files.push(tmp); renderConcept(true);
+    try { const r = await assets.upload(f); Object.assign(tmp, { id: r.id, name: f.name, contentType: r.contentType || f.type, size: r.sizeBytes || f.size }); }
+    catch { w.files.splice(w.files.indexOf(tmp), 1); toast(`Couldn't upload ${f.name}. Try again.`); }
+    renderConcept(true);
+  }
+}
+async function ccSave(submit) {
+  const d = editing, w = ccWork(), err = (t) => { const e = $("cc-err"); if (e) e.textContent = t; };
+  const refs = w.refs.map((r) => r.trim()).filter(Boolean);
+  const bad = refs.findIndex((r) => !validUrl(r));
+  if (bad >= 0) return err(`Reference ${bad + 1} isn't a full link. It should start with https://`);
+  if (w.files.some((f) => !f.id)) return err("Wait for the screenshots to finish uploading.");
+  if (submit && !w.text.trim()) return err("Describe your concept first.");
+  const prev = d.concept || {}, now = new Date().toISOString(), me = myName() || "The editor";
+  const concept = { ...prev, text: w.text.trim(), refs, files: w.files.map(({ id, name, contentType, size }) => ({ id, name: name || "", contentType: contentType || "", size: size || 0 })), status: cStatus(d), savedAt: now };
+  const patch = { updatedAt: now };
+  if (submit) {
+    Object.assign(concept, { status: "In review", v: (prev.v || 0) + 1, submittedAt: now, submittedBy: me });
+    patch.conceptComments = [...(d.conceptComments || []), { id: Math.random().toString(36).slice(2, 10), kind: "submitted", by: me, at: now, v: concept.v, text: "" }];
+  }
+  patch.concept = concept;
+  ccBusy = true; renderConcept(true);
+  try {
+    await db.doc("videos/" + d.id).update(patch);
+    editing = { ...editing, ...patch }; ccW = null;
+    if (submit) pushNotify("concept", editing, adminNames(), `${me} sent the concept for ${videoTitle(editing)}${concept.v > 1 ? ` (v${concept.v})` : ""}. Please have a look`);
+    toast(submit ? "Concept sent to the media heads" : "Concept saved");
+  } catch { toast("Couldn't save the concept. Check your connection and try again."); }
+  ccBusy = false; renderConcept(true); renderHeader(); renderCutUpload(); render();
+}
+async function ccDecide(kind) {
+  const d = editing, text = ccNote.trim(), err = (t) => { const e = $("cc-err"); if (e) e.textContent = t; };
+  if (kind !== "approved" && !text) return err(kind === "changes" ? "Write what should change, then send it back." : "Write a comment first.");
+  const now = new Date().toISOString(), me = myName() || "A media head";
+  const patch = { updatedAt: now, conceptComments: [...(d.conceptComments || []), { id: Math.random().toString(36).slice(2, 10), kind, by: me, at: now, v: (d.concept || {}).v || 0, text }] };
+  if (kind === "approved") patch.concept = { ...(d.concept || {}), status: "Approved", approvedAt: now, approvedBy: me };
+  if (kind === "changes") patch.concept = { ...(d.concept || {}), status: "Changes needed" };
+  ccBusy = true; renderConcept(true);
+  try {
+    await db.doc("videos/" + d.id).update(patch);
+    editing = { ...editing, ...patch }; ccNote = "";
+    const t = videoTitle(editing), eds = editorsOf(editing);
+    if (kind === "approved") pushNotify("concept", editing, eds, `${me} approved your concept for ${t}. You can start editing${text ? `: "${text}"` : ""}`);
+    else if (kind === "changes") pushNotify("concept", editing, eds, `${me} asked for changes to your concept for ${t}: "${text}"`);
+    else pushNotify("concept", editing, asAdmin() && !ccMine() ? eds : adminNames(), `${me} commented on the concept for ${t}: "${text}"`);
+    toast(kind === "approved" ? "Concept approved" : kind === "changes" ? "Sent back for changes" : "Comment posted");
+  } catch { toast("Couldn't save. Check your connection and try again."); }
+  ccBusy = false; renderConcept(true); renderHeader(); renderCutUpload(); render();
+}
+
+/* Upload space (admins, Home): what's stored for playback in the dashboard, and how much has been played this month. */
+function renderSpace(show) {
+  const box = $("space"), u = storageUse;
+  box.hidden = !show || !u; if (box.hidden) return;
+  const gb = (b) => (b / 1e9).toFixed(b < 10e9 ? 1 : 0) + " GB";
+  const meter = (label, used, free, sub) => {
+    const pct = Math.min(100, Math.round((used / free) * 100));
+    return el("div", { class: "meter" }, [
+      el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", text: label }), el("span", { class: "small strong", text: `${gb(used)} used of ${Math.round(free / 1e9)} GB free · ${pct}%` })]),
+      el("div", { class: "bar" + (pct >= 90 ? " full" : pct >= 70 ? " warn" : ""), role: "meter", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100", "aria-label": label }, el("span", { style: `width:${Math.max(pct, 1)}%` })),
+      el("span", { class: "small muted", text: sub }),
+    ]);
+  };
+  const over = u.bytes > u.storeFree || (u.played || 0) > u.playFree;
+  box.replaceChildren(
+    el("div", { class: "row2" }, [
+      meter("Upload space", u.bytes, u.storeFree || 5e9, `${plural(u.files || 0, "file")}: review copies, screenshots, fonts and photos.`),
+      u.played != null ? meter("Playback this month", u.played, u.playFree || 100e9, "Videos and files opened in the dashboard. Starts again on the 1st.") : null,
+    ]),
+    el("p", { class: "small muted", style: "margin:0", text: `${over ? "Over the free allowance: nothing stops working, Google just charges about US$0.03 per extra GB a month. " : "Nothing stops working when it's full: past the free amount, Google charges a few cents per extra GB. "}Updated ${fmtDate(u.at)} ${new Date(u.at).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" })}.` }),
+  );
+}
+
 /* versions: upload v1, v2, v3… each new version replaces the last */
 function canUploadCut() { return !!assets && canWrite && (mode === "log" || (editing && (isMine(editing) || editing.createdBy === uid))); }
 // Admin wording when the video belongs to someone else.
 const reviewing = () => asAdmin() && !!editing && !isMine(editing);
 function renderCutUpload() {
   const c = currentCut(), s = editing ? st(editing) : "", admin = asAdmin();
-  const locked = !admin && (s === "In review" || s === "Approved");
+  const cpend = !admin && !!editing && conceptPending(editing);
+  const locked = cpend || (!admin && (s === "In review" || s === "Approved"));
   $("cutup").hidden = !canUploadCut();
   $("cut-upload").textContent = `Upload v${c ? c.v + 1 : 1}`;
   $("cut-upload").disabled = locked || cmpBusy || !!cmpFile;
   $("cut-meta").hidden = true;   // kept out of the way: the player already shows the current version
   if (c) $("cut-meta").textContent = `v${c.v} · ${c.name || "review copy"}${c.size ? " · " + fmtMB(c.size) : ""}${c.uploadedAt ? " · uploaded " + fmtDate(c.uploadedAt) : ""}${c.by ? " by " + c.by : ""}`;
-  if (locked) {
+  if (cpend) {
+    $("cut-hint").textContent = cStatus(editing) === "In review" ? "Your concept is with the media heads. Once it's approved you can start editing and upload v1." : "Send your concept first (above). Once a media head approves it, you can upload v1.";
+  } else if (locked) {
     $("cut-hint").textContent = s === "Approved" ? "This video is approved, so no more versions are needed." : "Submitted. The media heads will review it. You can upload a new version once they've replied.";
   } else {
     // The export rule always shows, before every upload.
@@ -3540,6 +3750,8 @@ function openDialog(m, v = null) {
   $("f-ref").value = d.refLink || "";
   $("f-final").value = d.finalLink || "";
   $("f-project").value = d.projectLink || "";
+  $("f-concept").checked = m === "edit" ? !!d.conceptNeeded : true;
+  ccW = null; ccNote = "";
   resetCompressor();
   pendingCut = null; pendingSlides = []; cmFilter = "current"; draft = { pin: null, draw: [] }; markMode = ""; shownNote = null;
   stage.classList.remove("marking"); $("qmenu").hidden = true; $("cm-pin").setAttribute("aria-pressed", "false"); $("cm-draw").setAttribute("aria-pressed", "false"); $("cm-clear").hidden = true;
@@ -3634,7 +3846,7 @@ function openDialog(m, v = null) {
   renderEditorChips(); renderBFiles(); renderDFiles(); colourPreview(); syncCatFields();
   dlg.showModal();
   setVideoAddress(m === "edit" && editing && editing.id ? editing.id : null);
-  renderPlayer(); renderFeedback(); renderHeader(); lnSummary(); renderChecklist(); renderRatios();
+  renderPlayer(); renderFeedback(); renderHeader(); lnSummary(); renderChecklist(); renderRatios(); renderConcept(true);
   $("dlg-kicker").hidden = m !== "edit";   // new briefs and new videos just show the big title
   $("ln-wrap").hidden = m === "brief";
   $("ln-wrap").open = m !== "edit" || (m === "edit" && awaitingFiles(d) && isMine(d)) || (st(d) === "Approved" && !finalDone(d) && d.source !== "sheet-import");
@@ -3676,6 +3888,7 @@ function collect() {
   });
   if (canEditBrief && asAdmin()) Object.assign(out, {
     dueDate: $("f-due").value || "", brief: $("f-brief").value.trim(), refLink: $("f-ref").value.trim(),
+    conceptNeeded: CONCEPT_CATS.includes(cat) && mode !== "log" && !archiveMode && $("f-concept").checked,
     briefFiles: bFiles.filter((f) => f.id).map(({ id, name, contentType, size }) => ({ id, name, contentType: contentType || "", size: size || 0 })),
   });
   if (canEditDelivery || mode !== "edit") Object.assign(out, {
@@ -3711,12 +3924,13 @@ async function saveVideo(targetStatus, extra = {}) {
     if (editing) {
       const gotFinal = st(editing) === "Approved" && !finalDone(editing) && finalDone({ ...editing, ...doc });
       await db.doc("videos/" + editing.id).update(doc);
+      if (doc.conceptNeeded && !editing.conceptNeeded && !hasDraft(editing)) pushNotify("concept", editing, editorsOf({ ...editing, ...doc }), `Please send your concept for ${videoTitle(editing)} (your idea, reference links and screenshots) before you start editing`);
       if (gotFinal) pushNotify("final", editing, adminNames(), editing.category === "lyric" ? `${myName() || "The editor"} backed up ${videoTitle(editing)} to the server (NAS)` : `${myName() || "The editor"} added the final video for ${videoTitle(editing)} to Google Drive`);
     }
     else { doc.createdAt = now; doc.createdBy = uid || null; doc.feedback = []; if (archiveMode) doc.archive = true; if (pendingCut) { doc.cut = pendingCut; doc.cutVersion = pendingCut.v; } if (pendingSlides.length) doc.slides = pendingSlides; const ref = await db.collection("videos").add(doc);
       const nv = { ...doc, id: ref.id };
       if (archiveMode) { /* finished video: no brief alert */ }
-      else if (mode === "brief") pushNotify("brief", nv, doc.editors, `New brief for you: ${videoTitle(nv)}${doc.dueDate ? " (due " + fmtDate(doc.dueDate) + ")" : ""}`);
+      else if (mode === "brief") pushNotify("brief", nv, doc.editors, `New brief for you: ${videoTitle(nv)}${doc.dueDate ? " (due " + fmtDate(doc.dueDate) + ")" : ""}${doc.conceptNeeded ? ". Please send your concept first (idea, reference links, screenshots)" : ""}`);
       else if (pendingCut) pushNotify("draft", nv, adminNames(), `${myName() || "An editor"} uploaded v${pendingCut.v} of ${videoTitle(nv)} for review`);
     }
     dlg.close();
@@ -5078,6 +5292,7 @@ async function checkFinalReminders() {
     }
     render();
   }, () => {});
+  db.doc("settings/storage").onSnapshot((s) => { storageUse = s.exists ? s.data() : null; if (currentView === "home") render(); }, () => {});
   db.doc("content/sop").onSnapshot((s) => { sop = s.exists ? s.data() : null; render(); }, () => {});
   db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
@@ -5094,7 +5309,7 @@ async function checkFinalReminders() {
   if (!socialOnly) db.collection("videos").limit(1000).onSnapshot((snap) => {
     if (!snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); if (canWrite) notice(""); setTimeout(checkFinalReminders, 3000); }
     allVideos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); applyDemo();
-    if (editing) { const fresh = videos.find((v) => v.id === editing.id); if (fresh) { editing = fresh; if (dlg.open) { renderPlayer(); renderFeedback(); renderHeader(); renderSlides(); renderChecklist(); renderRatios(); } } }
+    if (editing) { const fresh = videos.find((v) => v.id === editing.id); if (fresh) { editing = fresh; if (dlg.open) { renderPlayer(); renderFeedback(); renderHeader(); renderSlides(); renderChecklist(); renderRatios(); renderConcept(); renderCutUpload(); } } }
     noteCompletions();
     render();
     openPendingVideo();

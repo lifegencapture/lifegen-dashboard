@@ -98,3 +98,54 @@ exports.telegramAlert = onDocumentCreated(
     await snap.ref.update(ok ? { sent: true, sentAt: new Date().toISOString() } : { sendError: `Telegram ${r.status}` });
   }
 );
+
+/* Upload space: once an hour, add up what's stored in Firebase Storage (review copies,
+ * screenshots, fonts, photos) and how much has been played/downloaded this month, and
+ * save it to settings/storage so the dashboard can show it to the admins.
+ * The free allowance is 5 GB stored and 100 GB of playback a month. Going over doesn't
+ * stop anything: Google just bills a few cents per extra GB on the church's account. */
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { GoogleAuth } = require("google-auth-library");
+const STORE_FREE = 5e9, PLAY_FREE = 100e9;
+
+exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
+  const db = admin.firestore();
+  const [files] = await admin.storage().bucket().getFiles({ autoPaginate: true });
+  let bytes = 0;
+  for (const f of files) bytes += Number(f.metadata.size) || 0;
+
+  // Playback (download) bytes since the 1st of this month, from Cloud Monitoring.
+  let played = null;
+  try {
+    const now = new Date(), start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "lifegen-video-dashboard";
+    const client = await new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/monitoring.read"] }).getClient();
+    const q = new URLSearchParams({
+      filter: 'metric.type="storage.googleapis.com/network/sent_bytes_count"',
+      "interval.startTime": start.toISOString(), "interval.endTime": now.toISOString(),
+      "aggregation.alignmentPeriod": `${Math.max(60, Math.ceil((now - start) / 1000))}s`,
+      "aggregation.perSeriesAligner": "ALIGN_SUM", "aggregation.crossSeriesReducer": "REDUCE_SUM",
+    });
+    const r = await client.request({ url: `https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${q}` });
+    played = 0;
+    for (const ts of r.data.timeSeries || []) for (const p of ts.points || []) played += Number(p.value.int64Value) || 0;
+  } catch (e) { console.warn("playback usage unavailable", e.message); }
+
+  const ref = db.doc("settings/storage"), prev = (await ref.get()).data() || {};
+  const month = new Date().toISOString().slice(0, 7);
+  const doc = { bytes, files: files.length, played, playedMonth: month, storeFree: STORE_FREE, playFree: PLAY_FREE, at: new Date().toISOString() };
+
+  // One heads-up in the bell (and Telegram) when either one passes 80% of the free allowance.
+  const warn = [];
+  if (bytes >= 0.8 * STORE_FREE && !prev.storeWarned) { warn.push(`Upload space is ${(bytes / 1e9).toFixed(1)} GB of the free 5 GB. Delete old review copies of approved videos to free some up.`); doc.storeWarned = true; }
+  if (bytes < 0.7 * STORE_FREE) doc.storeWarned = false;
+  const playWarned = prev.playWarned === month;
+  if (played != null && played >= 0.8 * PLAY_FREE && !playWarned) { warn.push(`Video playback this month is ${(played / 1e9).toFixed(0)} GB of the free 100 GB.`); doc.playWarned = month; }
+  else doc.playWarned = prev.playWarned || "";
+  if (warn.length) {
+    const s = await db.doc("settings/main").get();
+    const to = ((s.exists && s.data().team) || []).filter((t) => t.role === "admin").map((t) => t.name);
+    if (to.length) await db.collection("notify").add({ type: "storage", videoId: "", title: "Upload space", text: warn.join(" "), to, by: "LifeGen Video Dashboard", at: doc.at, sent: false });
+  }
+  await ref.set(doc);
+});
