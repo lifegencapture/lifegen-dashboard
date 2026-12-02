@@ -64,6 +64,8 @@ service cloud.firestore {
     match /members/{uid} {
       allow read: if isAnyone();
       allow create, update: if (isEditor() || isSocial()) && request.auth.uid == uid;
+      // Admins may fix a misspelt name (Team › Manage team), and nothing else on the record.
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "renamedAt", "renamedBy"]);
       allow delete: if isOwner();
     }
 

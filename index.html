@@ -126,6 +126,7 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
   nav.main > a:first-child { margin-left: 0; }
 }
 /* Phones: the buttons on the right wrap onto a second line instead of pushing the page wider. */
+.nameedit { font-weight: 600; width: 150px; max-width: 100%; padding: 6px 8px; }
 @media (max-width: 640px) {
   .top-in { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
   .right { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
@@ -3019,7 +3020,7 @@ function ccThumbs(files, removable) {
 function renderConcept(force = false) {
   const d = editing, wrap = $("cc-wrap");
   const show = mode === "edit" && !!d && needsConcept(d) && !isViewer();
-  wrap.hidden = !show; if (!show) return;
+  wrap.hidden = !show; ccFooter(show); if (!show) return;
   // Don't redraw under someone who is typing.
   if (!force && wrap.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) return;
   const c = d.concept || {}, s = cStatus(d), admin = asAdmin(), mine = ccMine(), edit = ccCanEdit();
@@ -3050,8 +3051,8 @@ function renderConcept(force = false) {
         el("input", { id: "cc-file", type: "file", accept: "image/*,application/pdf", multiple: true, hidden: true, onchange: (e) => ccUpload(e.target) })]),
     ]));
     kids.push(el("div", { class: "inline", style: "flex-wrap:wrap" }, [
-      el("button", { class: "btn", type: "button", text: s === "Changes needed" ? `Send concept v${(c.v || 0) + 1}` : "Send concept for review", disabled: ccBusy, onclick: () => ccSave(true) }),
-      el("button", { class: "btn line", type: "button", text: "Save draft", disabled: ccBusy, onclick: () => ccSave(false) }),
+      el("button", { class: "btn line sm", type: "button", text: "Save draft", title: "Keep working on it later without sending", disabled: ccBusy, onclick: () => ccSave(false) }),
+      el("span", { class: "muted small", text: "When it's ready, tap Send concept at the bottom." }),
       el("span", { class: "err", id: "cc-err" }),
     ]));
   } else if (c.text || (c.refs || []).length || (c.files || []).length) {
@@ -3068,7 +3069,7 @@ function renderConcept(force = false) {
     el("div", { class: "who" }, [el("b", { text: n.by || "Someone" }), el("span", { text: { submitted: `sent concept v${n.v || 1}`, approved: "approved the concept", changes: "asked for changes" }[n.kind] || "commented" }), el("span", { text: fmtDate(n.at) })]),
     n.text && n.kind !== "submitted" ? el("p", { text: n.text }) : null,
   ]))));
-  if (ccCanTalk() && !drafted && (s !== "Not sent" || notes.length || admin)) {
+  if (ccCanTalk() && !drafted && (s !== "Not sent" || notes.length || (admin && !edit))) {
     const ta = el("textarea", { id: "cc-note", maxlength: "1000", style: "min-height:56px", placeholder: admin && s === "In review" ? "Feedback on the concept (needed to send it back)" : "Write a comment…", oninput: (e) => { ccNote = e.target.value; } });
     ta.value = ccNote;
     const canDecide = admin && s === "In review";
@@ -3082,6 +3083,24 @@ function renderConcept(force = false) {
   }
   $("cc-body").replaceChildren(...kids);
 }
+/* While the editor still owes a concept, the main button at the bottom sends it.
+   Once it's approved (or a draft is in), the button goes back to saving the video. */
+function ccFooter(show) {
+  const save = $("f-save"), save2 = $("f-save2");
+  if (save.dataset.base == null) return;
+  const d = editing, s = d ? cStatus(d) : "";
+  const sending = show && ccCanEdit();
+  const waiting = show && !sending && ccMine() && !asAdmin() && conceptPending(d);
+  save.dataset.cc = sending ? "1" : "";
+  if (sending) {
+    save.textContent = s === "Changes needed" ? `Send concept v${((d.concept || {}).v || 0) + 1}` : "Send concept for review";
+    save.hidden = false; save.disabled = ccBusy; save2.hidden = true;
+  } else {
+    save.textContent = save.dataset.base; save.hidden = waiting || save.dataset.baseHidden === "1"; save.disabled = false;
+    save2.hidden = waiting || save2.dataset.baseHidden !== "0";
+  }
+  $("f-cancel").textContent = save.hidden ? "Close" : "Cancel";
+}
 async function ccUpload(input) {
   const list = [...input.files]; input.value = ""; const w = ccWork();
   for (const f of list) {
@@ -3093,7 +3112,8 @@ async function ccUpload(input) {
   }
 }
 async function ccSave(submit) {
-  const d = editing, w = ccWork(), err = (t) => { const e = $("cc-err"); if (e) e.textContent = t; };
+  const d = editing, w = ccWork(), err = (t) => { const e = $("cc-err"); if (e) e.textContent = t; if (submit) $("f-err").textContent = t; };
+  if (submit) $("f-err").textContent = "";
   const refs = w.refs.map((r) => r.trim()).filter(Boolean);
   const bad = refs.findIndex((r) => !validUrl(r));
   if (bad >= 0) return err(`Reference ${bad + 1} isn't a full link. It should start with https://`);
@@ -3848,6 +3868,8 @@ function openDialog(m, v = null) {
   else if (s === "In review") save.textContent = "Save changes";
   else save.textContent = "Save";
   $("f-cancel").textContent = save.hidden ? "Close" : "Cancel";
+  save.dataset.base = save.textContent; save.dataset.baseHidden = save.hidden ? "1" : "0"; save.dataset.cc = "";
+  save2.dataset.baseHidden = save2.hidden ? "1" : "0";
 
   $("f-meta").textContent = m === "edit" && d.createdAt
     ? `Added ${fmtDate(d.createdAt)}${d.source === "sheet-import" ? " from the old lyric tracker sheet" : ""}${d.updatedAt && d.updatedAt !== d.createdAt ? ` · last changed ${fmtDate(d.updatedAt)}` : ""}.` : "";
@@ -3952,6 +3974,11 @@ async function saveVideo(targetStatus, extra = {}) {
 }
 $("vform").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if ($("f-save").dataset.cc === "1") {
+    // Pressing Enter in a field shouldn't send the concept by accident: only the button does.
+    if (e.submitter === $("f-save")) await ccSave(true);
+    return;
+  }
   const admin = asAdmin();
   let target;
   if (mode === "brief") target = $("f-status").value;
@@ -3984,14 +4011,54 @@ async function review(kind) {
 $("btn-approve").onclick = () => review("approved");
 $("btn-changes").onclick = () => review("changes");
 
+/* ================= fixing a misspelt name =================
+   A name is stored on the team list, on each video's editors, on social posts and
+   campaigns, and on the person's sign-in record. Change it everywhere at once. */
+function nameInput(r, label) {
+  const i = el("input", { value: r.name, maxlength: "60", "aria-label": label, title: "Tap to fix the spelling", class: "nameedit" });
+  i.oninput = () => (r.name = i.value);
+  return i;
+}
+function renamesOf(rows) {
+  return rows.filter((r) => r._orig && norm(r.name) && r._orig !== norm(r.name)).map((r) => [r._orig, norm(r.name)]);
+}
+function swapNames(people, pairs) {
+  const map = new Map(pairs.map(([a, b]) => [key(a), b]));
+  let hit = false;
+  const out = people.map((p) => { const n = map.get(key(p.name)); if (n) { hit = true; return { ...p, name: n }; } return p; });
+  return hit ? out : null;
+}
+function badNames(rows, others = []) {
+  const seen = new Set(others.map(key));
+  for (const r of rows) { const n = norm(r.name); if (!n) return "A name can't be empty."; if (seen.has(key(n))) return `${n} appears twice.`; seen.add(key(n)); }
+  return "";
+}
+async function renameEverywhere(pairs) {
+  if (!pairs.length || !db) return 0;
+  const map = new Map(pairs.map(([a, b]) => [key(a), b]));
+  const swap = (arr) => { let hit = false; const out = (arr || []).map((n) => { const m = map.get(key(n)); if (m) { hit = true; return m; } return n; }); return hit ? out : null; };
+  const iso = new Date().toISOString(), jobs = [];
+  if (!socialOnly) for (const v of allVideos.length ? allVideos : videos) { const e = swap(v.editors); if (e) jobs.push(db.doc("videos/" + v.id).update({ editors: e })); }
+  for (const [id, m] of Object.entries(members)) { const n = map.get(key(m.name)); if (n) jobs.push(db.doc("members/" + id).update({ name: n, renamedAt: iso, renamedBy: myName() || "" }).then(() => { members[id] = { ...m, name: n }; })); }
+  if (asAdmin() || socialOnly) {
+    try {
+      const [ps, cs] = await Promise.all([db.collection("socialPosts").get(), db.collection("socialCampaigns").get()]);
+      ps.forEach((d) => { const a = swap(d.data().assignees); if (a) jobs.push(d.ref.update({ assignees: a })); });
+      cs.forEach((d) => { const x = d.data(), pics = swap(x.pics), tm = swap(x.team); if (pics || tm) jobs.push(d.ref.update({ ...(pics ? { pics } : {}), ...(tm ? { team: tm } : {}) })); });
+    } catch {}
+  }
+  const res = await Promise.allSettled(jobs);
+  return res.filter((r) => r.status === "rejected").length;
+}
+
 /* ================= team dialog ================= */
 const tdlg = $("tdlg"); let tRows = [];
 function renderTRows() {
   $("t-rows").replaceChildren(...tRows.map((t, i) => el("div", { class: "file" }, [
     el("div", { class: "inline", style: "flex-wrap:wrap; min-width:0" }, [
-      el("span", { class: "strong", text: t.name }),
+      nameInput(t, "Name"),
       (() => {
-        const claimed = Object.entries(members).find(([, m]) => key(m.name) === key(t.name));
+        const claimed = Object.entries(members).find(([, m]) => key(m.name) === key(t._orig || t.name));
         if (!claimed) return el("span", { class: "muted small", text: "not signed in yet" });
         return el("span", { class: "inline", style: "gap:6px" }, [el("span", { class: "small", style: "color:var(--ok)", text: "✓ signed in" }),
           isOwner ? el("button", { class: "btn quiet sm", type: "button", text: "Reset", title: `Let ${t.name} pick their name again`, onclick: async (e) => {
@@ -4108,7 +4175,7 @@ $("btn-team").onclick = () => {
   if (window.lgAccess) {
     window.lgAccess.get().then((m) => { accRows = { ...m }; renderAccess(); }).catch(() => { accRows = {}; renderAccess(); });
     db.collection("logins").get().then((snap) => { logins = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); renderAccess(); }).catch(() => {});
-  } tRows = team().map((t) => ({ ...t })); $("t-drive").value = settings.driveFolder || ""; $("t-folders").replaceChildren(...Object.entries(DRIVE_FOLDERS).map(([c, n]) => el("label", { class: "inline", style: "gap:8px" }, [el("span", { class: "small", style: "width:150px; flex:none", text: n }), el("input", { type: "url", inputmode: "url", "data-folder": c, value: (settings.folders || {})[c] || "", placeholder: "https://drive.google.com/drive/folders/…", style: "flex:1" })]))); $("t-err").textContent = ""; renderTRows(); tdlg.showModal(); };
+  } tRows = team().map((t) => ({ ...t, _orig: t.name })); $("t-drive").value = settings.driveFolder || ""; $("t-folders").replaceChildren(...Object.entries(DRIVE_FOLDERS).map(([c, n]) => el("label", { class: "inline", style: "gap:8px" }, [el("span", { class: "small", style: "width:150px; flex:none", text: n }), el("input", { type: "url", inputmode: "url", "data-folder": c, value: (settings.folders || {})[c] || "", placeholder: "https://drive.google.com/drive/folders/…", style: "flex:1" })]))); $("t-err").textContent = ""; renderTRows(); tdlg.showModal(); };
 $("t-import").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f || !isOwner) return;
   const msg = $("t-import-msg");
@@ -4136,9 +4203,21 @@ $("tform").addEventListener("submit", async (e) => {
   if (drive && !validUrl(drive)) { $("t-err").textContent = "Paste the full folder link, starting with https://"; return; }
   const folders = {};
   for (const inp of document.querySelectorAll("#t-folders [data-folder]")) { const v = inp.value.trim(); if (v && !validUrl(v)) { $("t-err").textContent = `Paste the full link for ${DRIVE_FOLDERS[inp.dataset.folder]}, starting with https://`; return; } if (v) folders[inp.dataset.folder] = v; }
+  const bad = badNames(tRows); if (bad) { $("t-err").textContent = bad; return; }
+  const renames = renamesOf(tRows);
+  if (renames.length && !confirm(`Rename ${renames.map(([a, b]) => `${a} → ${b}`).join(", ")}? Their videos, posts and sign-in move to the new name.`)) return;
+  const cleanTeam = tRows.map(({ _orig, ...t }) => ({ ...t, name: norm(t.name) }));
   if (window.lgAccess) { try { await window.lgAccess.save(accRows); } catch { $("t-err").textContent = "Couldn't save who can sign in. Only admins can change it."; return; } }
   try { await db.doc("settings/telegram").set({ on: $("t-tg-on").checked, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); } catch {}
-  try { await db.doc("settings/main").set({ team: tRows, driveFolder: drive, folders, screens: screensList(), venues: venuesList(), updatedAt: new Date().toISOString() }); tdlg.close(); toast("Team saved"); }
+  try { await db.doc("settings/main").set({ team: cleanTeam, driveFolder: drive, folders, screens: screensList(), venues: venuesList(), updatedAt: new Date().toISOString() });
+    if (renames.length) {
+      // The social team roster can hold the same person (the media heads are on both).
+      const sp = sPeople(), sx = swapNames(sp, renames);
+      if (sx) await db.doc("settings/social").set({ people: sx, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }, { merge: true }).catch(() => {});
+      const failed = await renameEverywhere(renames);
+      if (failed) toast(`Team saved, but ${failed} item${failed === 1 ? "" : "s"} kept the old name. Try saving again.`); else toast("Team saved, names updated everywhere");
+    } else toast("Team saved");
+    tdlg.close(); }
   catch { $("t-err").textContent = "Couldn't save. Only admins with edit access can change the team."; }
 });
 
@@ -5203,14 +5282,14 @@ const stdlg = $("stdlg");
 let stRows = [];
 function drawStRows() {
   $("st-rows").replaceChildren(...(stRows.length ? stRows.map((r, i) => el("div", { class: "file", style: "flex-wrap:wrap" }, [
-    el("div", { style: "min-width:0; flex:1 1 160px" }, [el("div", { class: "small strong", text: r.name }), el("div", { class: "muted small", style: "overflow-wrap:anywhere", text: r.email || "no email: can't sign in yet" })]),
+    el("div", { style: "min-width:0; flex:1 1 160px" }, [nameInput(r, "Name"), el("div", { class: "muted small", style: "overflow-wrap:anywhere", text: r.email || "no email: can't sign in yet" })]),
     el("div", { class: "inline" }, [
       (() => { const s = el("select", { "aria-label": `Role for ${r.name}`, style: "width:auto; padding:6px 8px" }, [el("option", { value: "member", text: "Member" }), el("option", { value: "core", text: "Core" })]); s.value = r.role || "member"; s.onchange = () => (r.role = s.value); return s; })(),
       el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { stRows.splice(i, 1); drawStRows(); } }),
     ]),
   ])) : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet." })]));
 }
-function openSocialTeam() { if (sBlock()) return; stRows = sPeople().map((p) => ({ ...p })); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); }
+function openSocialTeam() { if (sBlock()) return; stRows = sPeople().map((p) => ({ ...p, _orig: p.name })); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); }
 $("steam-manage").onclick = openSocialTeam;
 $("st-add").onclick = () => {
   const name = norm($("st-name").value), email = $("st-email").value.trim().toLowerCase();
@@ -5223,6 +5302,10 @@ $("st-x").onclick = $("st-cancel").onclick = () => stdlg.close();
 $("stform").addEventListener("submit", async (e) => {
   e.preventDefault();
   const before = sPeople();
+  const bad = badNames(stRows, sHeads()); if (bad) { $("st-err").textContent = bad; return; }
+  const renames = renamesOf(stRows);
+  if (renames.length && !confirm(`Rename ${renames.map(([a, b]) => `${a} → ${b}`).join(", ")}? Their posts, campaigns and sign-in move to the new name.`)) return;
+  const people = stRows.map(({ _orig, ...r }) => ({ ...r, name: norm(r.name) }));
   try {
     if (window.lgAccess) {
       const acc = { ...(await window.lgAccess.get()) };
@@ -5230,8 +5313,9 @@ $("stform").addEventListener("submit", async (e) => {
       for (const r of before) if (r.email && acc[r.email] === "social" && !stRows.some((x) => x.email === r.email)) delete acc[r.email];
       await window.lgAccess.save(acc);
     }
-    await db.doc("settings/social").set({ people: stRows, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" });
-    stdlg.close(); toast("Social team saved");
+    await db.doc("settings/social").set({ people, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" });
+    const failed = renames.length ? await renameEverywhere(renames) : 0;
+    stdlg.close(); toast(failed ? `Saved, but ${failed} item${failed === 1 ? "" : "s"} kept the old name. Try again.` : renames.length ? "Social team saved, names updated everywhere" : "Social team saved");
   } catch { $("st-err").textContent = "Couldn't save. Only media heads can change the social team."; }
 });
 
