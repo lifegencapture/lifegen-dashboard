@@ -1206,8 +1206,8 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <p class="notice" id="pl-note" hidden style="margin:0">This content plan is already approved. Saving changes sends it back for approval. Briefs already made stay as they are.</p>
       <fieldset><legend>The campaign</legend>
         <div class="field"><label for="pl-obj">Objective</label><textarea id="pl-obj" rows="2" placeholder="What do we want this campaign to achieve? e.g. Get people to invite a friend to the Christmas service"></textarea></div>
-        <div class="field"><label for="pl-look">Description / brief</label><textarea id="pl-look" rows="4" placeholder="The idea behind the campaign: the story, mood, colours, fonts, music, filming style…"></textarea></div>
-        <div class="field"><label for="pl-refs">Reference links for the whole campaign <small>one per line: Pinterest, IG, TikTok, Canva…</small></label><textarea id="pl-refs" rows="3" inputmode="url" placeholder="https://…"></textarea></div>
+        <div class="field"><label for="pl-look">Description / brief <small>optional</small></label><textarea id="pl-look" rows="4" placeholder="The idea behind the campaign: the story, mood, colours, fonts, music, filming style…"></textarea></div>
+        <div class="field"><label for="pl-refs">Reference links for the whole campaign <small>optional · one per line: Pinterest, IG, TikTok, Canva…</small></label><textarea id="pl-refs" rows="3" inputmode="url" placeholder="https://…"></textarea></div>
         <div class="field"><span class="lbl">Moodboard and files <small>optional</small></span><div class="files" id="pl-files"></div><div><label class="btn sm line" for="pl-file" style="cursor:pointer">Add files</label><input type="file" id="pl-file" multiple hidden></div></div>
       </fieldset>
       <fieldset><legend>The posts</legend>
@@ -4600,7 +4600,7 @@ document.querySelectorAll("[data-snew]").forEach((b) => (b.onclick = () => openP
 /* ---------- Home ---------- */
 function renderSHome() {
   const nm = sMe();
-  $("sh-hello").textContent = nm ? `Hi ${nm.split(" ")[0]}` : "Hello";
+  $("sh-hello").textContent = nm ? `Hello, ${nm.split(" ")[0]}` : "Hello";
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
   const month = todayISO().slice(0, 7);
   const cnt = (f) => sposts.filter(f).length;
@@ -4808,7 +4808,7 @@ function renderSCamps() {
       (pl.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...pl.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
       (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
     ]));
-  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (the objective, a description and the posts you're planning), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the content plan yet." }));
+  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (the objective and the posts you're planning; a description and reference links are optional), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the content plan yet." }));
   planKids.push(el("span", { class: "label", style: "margin-top:6px", text: `Planned posts · ${items.length}` }));
   planKids.push(items.length ? el("div", { class: "files" }, items.map((it) => {
     const post = it.postId && sposts.find((p) => p.id === it.postId);
@@ -5347,7 +5347,7 @@ async function saveCampaign(c) {
     if (id) await db.doc("socialCampaigns/" + id).update(data);
     else { const ref = db.collection("socialCampaigns").doc(); id = ref.id; await ref.set({ ...data, archived: false, plan: { status: "Draft", v: 0, items: [] }, createdBy: sMe() || "", createdAt: iso }); }
     const camp = { id, name: data.name || c.name };
-    cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the content plan: the objective, a description and the posts you're planning.`);
+    cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the content plan: the objective and the posts you're planning. A description and reference links are optional.`);
     cNotify("campaign", camp, data.team.filter((n) => !inList(c.team, n)), `You're on the ${camp.name} team.`);
     scdlg.close(); toast("Campaign saved");
     if (!c.id) campLink(camp);
