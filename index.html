@@ -4797,10 +4797,13 @@ function renderSCamps() {
   const planKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", text: "Content plan" }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), pl.v ? el("span", { class: "chipt", text: `V${pl.v}` }) : null]),
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [
-      cCanPlan(c) && (sApprover() || ps !== "In review") ? el("button", { class: "btn sm line", type: "button", text: pl.objective || pl.look || items.length ? "Edit content plan" : "Write the content plan", onclick: () => openPlan(c) }) : null,
+      // PICs can keep editing while it waits for approval, or take it back to work on it.
+      cCanPlan(c) ? el("button", { class: "btn sm line", type: "button", text: pl.objective || pl.look || items.length ? "Edit content plan" : "Write the content plan", onclick: () => openPlan(c) }) : null,
+      cIsPic(c) && !sApprover() && ps === "In review" ? el("button", { class: "btn sm quiet", type: "button", text: "Withdraw", title: "Take it back from review to keep working on it", onclick: () => withdrawPlan(c) }) : null,
       canSubmit && items.length ? el("button", { class: "btn sm", type: "button", text: "Send for approval", onclick: () => submitPlan(c) }) : null,
     ]),
   ])];
+  planKids.push(el("span", { class: "label", style: "margin-top:4px; color:var(--ink)", text: "Campaign brief" }));
   if (pl.objective || pl.look || (pl.refs || []).length || (pl.files || []).length) {
     planKids.push(el("div", { class: "stack" }, [
       pl.objective ? el("div", { class: "field" }, [el("span", { class: "label", text: "Objective" }), el("p", { class: "strong", style: "margin:0; white-space:pre-wrap", text: pl.objective })]) : null,
@@ -4809,8 +4812,13 @@ function renderSCamps() {
       (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
     ]));
   } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (the objective and the posts you're planning; a description and reference links are optional), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the content plan yet." }));
-  planKids.push(el("span", { class: "label", style: "margin-top:6px", text: `Planned posts · ${items.length}` }));
-  planKids.push(items.length ? el("div", { class: "files" }, items.map((it) => {
+  kids.push(el("div", { class: "sbox" }, planKids));
+  // the planned posts, in their own box
+  const postKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: `Planned posts · ${items.length}` }),
+    cCanPlan(c) ? el("button", { class: "btn sm line", type: "button", text: items.length ? "Add or change posts" : "+ Add posts", onclick: () => openPlan(c, true) }) : null,
+  ])];
+  postKids.push(items.length ? el("div", { class: "files" }, items.map((it) => {
     const post = it.postId && sposts.find((p) => p.id === it.postId);
     const right = post ? el("button", { class: "btn sm line", type: "button", text: `${S_LABEL[sStatus(post)]} ›`, onclick: () => openPost(post) })
       : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: it.idea || "", brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", fromItem: it.id }) })
@@ -4821,13 +4829,13 @@ function renderSCamps() {
       right,
     ]);
   })) : el("p", { class: "muted small", style: "margin:0", text: "No posts planned yet." }));
-  kids.push(el("div", { class: "sbox" }, planKids));
+  kids.push(el("div", { class: "sbox" }, postKids));
   // plan comments
   const cms = Array.isArray(c.planComments) ? c.planComments : [];
   const fb = [el("span", { class: "label", text: `Content plan comments${cms.length ? " · " + cms.length : ""}` })];
   for (const m of cms) {
     const it = m.itemId && (pl.items || []).find((x) => x.id === m.itemId);
-    const tag = m.kind === "approved" ? "Approved the content plan" : m.kind === "changes" ? "Sent the content plan back" : m.kind === "submitted" ? "Sent for approval" : "";
+    const tag = m.kind === "approved" ? "Approved the content plan" : m.kind === "changes" ? "Sent the content plan back" : m.kind === "submitted" ? "Sent for approval" : m.kind === "updated" ? "Updated the content plan" : m.kind === "withdrawn" ? "Took the content plan back to edit" : "";
     fb.push(el("div", { class: "scomment" + (m.kind === "approved" ? " ok" : m.kind === "changes" ? " chg" : "") }, [
       el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, it ? el("span", { class: "chipt", text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "").slice(0, 40)}` }) : null, el("span", { text: fmtDate(m.at) })]),
       m.text ? el("p", { text: m.text }) : null,
@@ -4879,21 +4887,29 @@ async function planComment(c, kind) {
 /* ---------- plan dialog ---------- */
 const pldlg = $("pldlg");
 let plC = null, plW = null;
-function openPlan(c) {
+function openPlan(c, toPosts = false) {
   plC = c; const pl = cPlan(c);
   plW = { refs: [...(pl.refs || [])], files: [...(pl.files || [])], items: (pl.items || []).map((i) => ({ ...i })) };
   $("pl-title").textContent = `${c.name} content plan`;
   $("pl-obj").value = pl.objective || ""; $("pl-look").value = pl.look || ""; $("pl-refs").value = (pl.refs || []).join("\n");
   $("pl-err").textContent = "";
-  const reapprove = !sApprover() && cPStatus(c) === "Approved";
-  $("pl-note").hidden = !reapprove;
+  const reapprove = !sApprover() && cPStatus(c) === "Approved", waiting = !sApprover() && cPStatus(c) === "In review";
+  $("pl-note").textContent = waiting ? "This content plan is waiting for approval. Your changes go straight to the reviewers, and it stays in review." : "This content plan is already approved. Saving changes sends it back for approval. Briefs already made stay as they are.";
+  $("pl-note").hidden = !reapprove && !waiting;
   drawPlItems(); drawPlFiles();
   $("pl-foot").replaceChildren(
     el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => pldlg.close() }),
-    el("button", { class: "btn line", type: "button", text: sApprover() || cPStatus(c) === "Approved" && !reapprove ? "Save" : "Save draft", onclick: () => savePlan(false) }),
+    el("button", { class: waiting ? "btn" : "btn line", type: "button", text: waiting ? "Save changes" : sApprover() || cPStatus(c) === "Approved" && !reapprove ? "Save" : "Save draft", onclick: () => savePlan(false) }),
     (cPStatus(c) !== "Approved" || reapprove) && cPStatus(c) !== "In review" ? el("button", { class: "btn", type: "button", text: "Save and send for approval", onclick: () => savePlan(true) }) : null,
   );
   pldlg.showModal();
+  if (toPosts) setTimeout(() => { $("pl-count").scrollIntoView({ block: "start" }); }, 50);
+}
+async function withdrawPlan(c) {
+  if (!confirm("Take the content plan back from review? You can edit it and send it again.")) return;
+  const at = new Date().toISOString(), v = cPlan(c).v || 0;
+  const ok = await campUpdate(c, { "plan.status": "Draft", planComments: arrAdd(c.planComments, { id: sid(), kind: "withdrawn", by: sMe() || "", at, text: "", v }) }, "Content plan taken back. Edit it, then send it again.");
+  if (ok) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} took the ${c.name} content plan back to make changes`);
 }
 function drawPlItems() {
   const opt = (vals, cur, short) => vals.map((v) => { const o = el("option", { value: v, text: short ? short(v) : v }); if (v === cur) o.selected = true; return o; });
@@ -4962,9 +4978,12 @@ async function savePlan(submit) {
   const plan = { ...cur, objective: $("pl-obj").value.trim(), look: $("pl-look").value.trim(), refs, files: plW.files, items, status, updatedBy: sMe() || "" };
   const fields = { plan };
   if (submit) { plan.status = "In review"; plan.v = (cur.v || 0) + 1; plan.submittedAt = at; plan.submittedBy = sMe() || ""; fields.planComments = arrAdd(c.planComments, { id: sid(), kind: "submitted", by: sMe() || "", at, text: "", v: plan.v }); }
-  if (!(await campUpdate(c, fields, submit ? "Content plan sent for approval" : "Content plan saved"))) return;
+  const edited = !submit && !sApprover() && status === "In review";
+  if (edited) fields.planComments = arrAdd(c.planComments, { id: sid(), kind: "updated", by: sMe() || "", at, text: "", v: plan.v || cur.v || 0 });
+  if (!(await campUpdate(c, fields, submit ? "Content plan sent for approval" : edited ? "Changes saved. It's still with the reviewers." : "Content plan saved"))) return;
   pldlg.close();
   if (submit) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} sent the ${c.name} content plan for approval`);
+  else if (edited) cNotify("plan", c, [...sCores(), ...sHeads()], `${sMe()} updated the ${c.name} content plan while it's waiting for approval`);
 }
 $("pl-x").onclick = () => pldlg.close();
 $("plform").addEventListener("submit", (e) => e.preventDefault());
