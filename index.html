@@ -5207,7 +5207,26 @@ function drawPost() {
   // Posting
   if (s === "Approved" || s === "Posted") {
     const box = [el("span", { class: "label", text: "Posting" })];
-    if (s === "Posted") box.push(el("p", { style: "margin:0", text: `Posted${p.postedBy ? " by " + p.postedBy : ""}${p.postedAt ? " on " + fmtDate(p.postedAt) : ""}.` }), validUrl(p.postedLink) ? el("a", { class: "sref", href: p.postedLink, target: "_blank", rel: "noopener noreferrer", text: p.postedLink }) : null);
+    if (s === "Posted") {
+      box.push(el("p", { style: "margin:0", text: `Posted${p.postedBy ? " by " + p.postedBy : ""}${p.postedAt ? " on " + fmtDate(p.postedAt) : ""}.` }), validUrl(p.postedLink) ? el("a", { class: "sref", href: p.postedLink, target: "_blank", rel: "noopener noreferrer", text: p.postedLink }) : null);
+      // PICs, cores and heads can fix the live link, or undo "posted" if it was marked by mistake.
+      if (sCanEdit(p)) {
+        const inp = el("input", { id: "sp-plink", type: "url", inputmode: "url", value: p.postedLink || "", placeholder: "Link to the live post", hidden: true });
+        const save = el("button", { class: "btn sm", type: "button", text: "Save link", hidden: true, onclick: async () => {
+          const link = inp.value.trim();
+          if (link && !validUrl(link)) { $("sp-err").textContent = "Paste the full link, starting with https://"; return; }
+          await spUpdate({ postedLink: link }, "Link saved");
+        } });
+        box.push(inp, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+          el("button", { class: "btn sm line", type: "button", text: validUrl(p.postedLink) ? "Edit link" : "Add link", onclick: (e) => { inp.hidden = false; save.hidden = false; e.target.hidden = true; inp.focus(); } }),
+          save,
+          el("button", { class: "btn sm quiet", type: "button", text: "Not posted yet", title: "Marked as posted by mistake? Move it back to Ready to post", onclick: async () => {
+            if (!confirm("Move this back to Ready to post?")) return;
+            await spUpdate({ status: "Approved", postedAt: "", postedBy: "" }, "Moved back to Ready to post");
+          } }),
+        ]));
+      }
+    }
     else if (sCanWork(p)) {
       box.push(el("input", { id: "sp-plink", type: "url", inputmode: "url", placeholder: "Link to the live post (optional)" }),
         el("div", {}, el("button", { class: "btn ok", type: "button", text: "Mark as posted", onclick: async () => {
@@ -5221,7 +5240,7 @@ function drawPost() {
   $("sp-view").replaceChildren(...kids);
 
   let armed = false;
-  const canDelete = sApprover() || (sIsPic(p) && key(p.createdBy) === key(sMe()));
+  const canDelete = sApprover() || sIsPic(p);   // PICs can delete any post in their campaign, posted ones too
   foot.replaceChildren(
     canDelete ? el("button", { class: "btn quiet", type: "button", text: "Delete post", onclick: async (e) => {
       if (sBlock()) return;
