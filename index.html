@@ -2124,17 +2124,19 @@ function finalFileName(d, file) {
     : `${t || "Video"} ${y}`;
   return base.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() + ext;
 }
-const chooseText = (d) => (DRIVE.ready ? (d && d.category === "lyric" ? "Choose files" : "Choose file") : "Upload to Drive");
+// Several files at once for everything except event videos and social & YouTube (one final each).
+const MULTI_CATS = ["lyric", "presentation", "opening", "overture"];
+const chooseText = (d) => (DRIVE.ready ? (d && MULTI_CATS.includes(d.category) ? "Choose files" : "Choose file") : "Upload to Drive");
 async function startDriveUpload(d, ver = null) {
   if (DRIVE.busy) { toast("Another upload is still going. Wait for it to finish."); return; }
   if (!folderIdOf(folderLink(d.category))) { toast("The Drive folder for this category isn't linked yet. Ask Maxine."); return; }
   if (!(DRIVE.token && Date.now() < DRIVE.exp - 60000)) {
-    try { await driveConnect(); DRIVE.ready = true; renderChecklist(); renderRatios(); toast(d.category === "lyric" ? "Google Drive connected. Now choose your files (you can pick more than one)." : "Google Drive connected. Now choose your file."); }
+    try { await driveConnect(); DRIVE.ready = true; renderChecklist(); renderRatios(); toast(MULTI_CATS.includes(d.category) ? "Google Drive connected. Now choose your files (you can pick more than one)." : "Google Drive connected. Now choose your file."); }
     catch (e) { toast(e.message); }
     return;
   }
-  // Lyric videos can have several backgrounds (worship songs often do), so they can pick more than one file.
-  const many = d.category === "lyric";
+  // Lyric videos can have several backgrounds (worship songs often do); presentations, openings and overtures several parts.
+  const many = MULTI_CATS.includes(d.category);
   const inp = el("input", { type: "file", accept: "video/*,.mov,.mp4,.m4v", hidden: true, ...(many ? { multiple: true } : {}) });
   inp.addEventListener("change", () => { const fs = [...inp.files]; inp.remove(); if (fs.length) uploadMany(d, many ? fs : fs.slice(0, 1), ver); });
   document.body.appendChild(inp); inp.click();
@@ -2146,11 +2148,12 @@ async function uploadMany(d, files, ver = null) {
   for (let i = 0; i < n; i++) {
     let v = ver;
     if (v && i > 0) { const { reqIndex, ...rest } = v; v = rest; }   // the first file fills a requested version, the rest sit beside it
-    const part = n > 1 ? { label: `Background ${i + 1}`, step: `${i + 1} of ${n}`, quiet: true } : null;
+    const part = n > 1 ? { label: `${d.category === "lyric" ? "Background" : "Part"} ${i + 1}`, step: `${i + 1} of ${n}`, first: i === 0, quiet: true } : null;
     if (await uploadFinal(d, sorted[i], v, part)) ok++; else break;
   }
   if (n > 1 && ok) {
-    pushNotify(ver ? "ratio-done" : "final", d, adminNames(), `${myName() || "The editor"} uploaded ${ok} background${ok === 1 ? "" : "s"}${ver ? ` for the ${ver.ratio}` : ""} of ${videoTitle(d)} to Google Drive`);
+    const what = d.category === "lyric" ? "background" : "part";
+    pushNotify(ver ? "ratio-done" : "final", d, adminNames(), `${myName() || "The editor"} uploaded ${ok} ${what}${ok === 1 ? "" : "s"}${ver ? ` for the ${ver.ratio}` : ""} of ${videoTitle(d)} to Google Drive`);
     toast(ok === n ? `All ${n} files uploaded to Drive ✓` : `${ok} of ${n} files uploaded. Choose the rest again.`);
   }
 }
@@ -2214,6 +2217,8 @@ async function uploadFinal(d, file, ver = null, part = null) {
       ? { ratios: Number.isInteger(reqIndex) && (fresh.ratios || [])[reqIndex] ? fresh.ratios.map((x, j) => (j === reqIndex ? { ...x, ...done } : x)) : [...(fresh.ratios || []), done] }
       : d.category === "lyric"
       ? { ratios: [...(fresh.ratios || []), { ratio: "Main screen", res: "1920×1080", label: part ? part.label : "", event: "Regular Service", year: fresh.year || null, link, status: "done", by: myName() || "", doneAt: now }] }
+      : part && !part.first
+      ? { ratios: [...(fresh.ratios || []), { ratio: "Main screen", res: "", label: part.label, event: "", year: fresh.year || null, link, status: "done", by: myName() || "", doneAt: now }] }   // part 2, 3… sit under Final videos
       : { finalLink: link, deliveredAt: now };
     patch.driveFolderId = parent;
     await db.doc("videos/" + d.id).update({ ...patch, updatedAt: now });
@@ -2265,7 +2270,7 @@ $("rt-res").value = resFor($("rt-ratio").value);
 let rtEdit = -1;   // index of the version an admin is editing
 function renderRatios() {
   const d = editing;
-  const show = !!d && (d.category === "lyric" || NIGHT_CATS.includes(d.category));   // lyric, opening and overture videos can have screen versions
+  const show = !!d && (d.category === "lyric" || NIGHT_CATS.includes(d.category) || (d.category === "presentation" && (d.ratios || []).length > 0));   // lyric, opening and overture videos can have screen versions; presentations show their extra parts
   $("rt-wrap").hidden = !show; if (!show) return;
   $("rt-edit").hidden = !(asAdmin() && canWrite);
   const all = Array.isArray(d.ratios) ? d.ratios : [], admin = asAdmin(), mine = isMine(d), vw = isViewer();
@@ -2275,7 +2280,7 @@ function renderRatios() {
   $("rt-count").textContent = list.length ? plural(list.length, "video") : "";
   // Openings and overtures already have their main video in the checklist: start the form on the next screen.
   if (d.category !== "lyric" && /main screen/i.test($("rt-ratio").value) && screensList().length > 1) { $("rt-ratio").value = screensList()[1]; $("rt-res").value = resFor(screensList()[1]); }
-  $("rt-upload").textContent = DRIVE.ready ? "Choose files" : "Upload to Drive";
+  $("rt-upload").textContent = chooseText(d);
   if (DRIVE.busy && DRIVE.busy.id === d.id) $("rt-err").textContent = `${DRIVE.busy.pct}% · ${DRIVE.busy.msg}`;
   const lyric = d.category === "lyric";
   $("rt-event").hidden = $("rt-year").hidden = !lyric;   // openings and overtures belong to one event and year already
