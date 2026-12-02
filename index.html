@@ -2061,7 +2061,7 @@ function ckAction(d, k) {
   if (k === "final") {
     if (DRIVE.busy && DRIVE.busy.id === d.id) return wrap([el("span", { class: "small strong", text: DRIVE.busy.pct + "%" })]);
     return wrap([
-      el("button", { class: "btn sm", type: "button", text: DRIVE.ready ? "Choose file" : "Upload to Drive", onclick: () => startDriveUpload(d) }),
+      el("button", { class: "btn sm", type: "button", text: chooseText(d), onclick: () => startDriveUpload(d) }),
       el("button", { class: "btn quiet sm", type: "button", text: "Paste link", title: "Already in Drive? Paste the link instead", onclick: () => {
         if (d.category === "lyric") { $("rt-wrap").scrollIntoView({ behavior: "smooth", block: "center" }); $("rt-link").focus(); }
         else { $("ln-wrap").open = true; $("f-final").scrollIntoView({ behavior: "smooth", block: "center" }); $("f-final").focus(); }
@@ -2124,19 +2124,37 @@ function finalFileName(d, file) {
     : `${t || "Video"} ${y}`;
   return base.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() + ext;
 }
+const chooseText = (d) => (DRIVE.ready ? (d && d.category === "lyric" ? "Choose files" : "Choose file") : "Upload to Drive");
 async function startDriveUpload(d, ver = null) {
   if (DRIVE.busy) { toast("Another upload is still going. Wait for it to finish."); return; }
   if (!folderIdOf(folderLink(d.category))) { toast("The Drive folder for this category isn't linked yet. Ask Maxine."); return; }
   if (!(DRIVE.token && Date.now() < DRIVE.exp - 60000)) {
-    try { await driveConnect(); DRIVE.ready = true; renderChecklist(); renderRatios(); toast("Google Drive connected. Now choose your file."); }
+    try { await driveConnect(); DRIVE.ready = true; renderChecklist(); renderRatios(); toast(d.category === "lyric" ? "Google Drive connected. Now choose your files (you can pick more than one)." : "Google Drive connected. Now choose your file."); }
     catch (e) { toast(e.message); }
     return;
   }
-  const inp = el("input", { type: "file", accept: "video/*,.mov,.mp4,.m4v", hidden: true });
-  inp.addEventListener("change", () => { const f = inp.files[0]; inp.remove(); if (f) uploadFinal(d, f, ver); });
+  // Lyric videos can have several backgrounds (worship songs often do), so they can pick more than one file.
+  const many = d.category === "lyric";
+  const inp = el("input", { type: "file", accept: "video/*,.mov,.mp4,.m4v", hidden: true, ...(many ? { multiple: true } : {}) });
+  inp.addEventListener("change", () => { const fs = [...inp.files]; inp.remove(); if (fs.length) uploadMany(d, many ? fs : fs.slice(0, 1), ver); });
   document.body.appendChild(inp); inp.click();
 }
-async function uploadFinal(d, file, ver = null) {
+// One after another, each named "… Background 1", "… Background 2". One notification at the end.
+async function uploadMany(d, files, ver = null) {
+  const n = files.length, sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  let ok = 0;
+  for (let i = 0; i < n; i++) {
+    let v = ver;
+    if (v && i > 0) { const { reqIndex, ...rest } = v; v = rest; }   // the first file fills a requested version, the rest sit beside it
+    const part = n > 1 ? { label: `Background ${i + 1}`, step: `${i + 1} of ${n}`, quiet: true } : null;
+    if (await uploadFinal(d, sorted[i], v, part)) ok++; else break;
+  }
+  if (n > 1 && ok) {
+    pushNotify(ver ? "ratio-done" : "final", d, adminNames(), `${myName() || "The editor"} uploaded ${ok} background${ok === 1 ? "" : "s"}${ver ? ` for the ${ver.ratio}` : ""} of ${videoTitle(d)} to Google Drive`);
+    toast(ok === n ? `All ${n} files uploaded to Drive ✓` : `${ok} of ${n} files uploaded. Choose the rest again.`);
+  }
+}
+async function uploadFinal(d, file, ver = null, part = null) {
   // ver: a screen version (side screen, skirt screen, other tempo…) instead of the main video
   let name = finalFileName(d, file);
   if (ver) {
@@ -2148,15 +2166,17 @@ async function uploadFinal(d, file, ver = null) {
     const screen = String(ver.ratio || "").replace(/\b[a-z]/g, (c) => c.toUpperCase());
     name = [base, venue, screen, ver.label].filter(Boolean).join(" ").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() + ext;
   }
+  if (part) { const ext = (name.match(/\.[^.]+$/) || [""])[0]; name = name.slice(0, name.length - ext.length) + " " + part.label + ext; }
+  const of = part ? ` (${part.step})` : "";
   const segs = driveFolder(d).split(" › ").slice(2);   // after "LifeGen Final Video Storage › Category"
   DRIVE.lastError = null;
-  DRIVE.busy = { id: d.id, pct: 0, msg: `Finding the folder for ${name}…` }; renderChecklist();
+  DRIVE.busy = { id: d.id, pct: 0, msg: `Finding the folder for ${name}…${of}` }; renderChecklist();
   const set = (pct, msg) => { DRIVE.busy.pct = pct; DRIVE.busy.msg = msg; if (editing && editing.id === d.id) { renderChecklist(); if (ver) renderRatios(); } };
   try {
     let parent = folderIdOf(folderLink(d.category));
     try { for (const s of segs) parent = await driveFolderId(parent, s); }
     catch (e) { throw new Error(`couldn't open or create the folder (${e.message}). Check you have edit access to the ${DRIVE_FOLDERS[d.category]} folder.`); }
-    set(0, `Uploading ${name}… keep this tab open.`);
+    set(0, `Uploading ${name}${of}… keep this tab open.`);
     const init = await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,webViewLink", {
       method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": file.type || "video/mp4", "X-Upload-Content-Length": String(file.size) },
       body: JSON.stringify({ name, parents: [parent] }),
@@ -2171,7 +2191,7 @@ async function uploadFinal(d, file, ver = null) {
         const x = new XMLHttpRequest();
         x.open("PUT", loc);
         x.setRequestHeader("Content-Range", `bytes ${start}-${end - 1}/${file.size}`);
-        x.upload.onprogress = (e) => set(Math.min(99, Math.floor(((start + e.loaded) / file.size) * 100)), `Uploading ${name}… keep this tab open.`);
+        x.upload.onprogress = (e) => set(Math.min(99, Math.floor(((start + e.loaded) / file.size) * 100)), `Uploading ${name}${of}… keep this tab open.`);
         x.onload = () => ok({ status: x.status, range: x.getResponseHeader("Range"), body: x.responseText });
         x.onerror = () => ok({ status: 0, body: "network" });
         x.send(file.slice(start, end));
@@ -2189,23 +2209,25 @@ async function uploadFinal(d, file, ver = null) {
     const link = result.webViewLink || `https://drive.google.com/file/d/${result.id}/view`, now = new Date().toISOString();
     const fresh = videos.find((v) => v.id === d.id) || d;
     const { reqIndex, ...verData } = ver || {};
-    const done = { ...verData, link, status: "done", by: myName() || "", doneAt: now };
+    const done = { ...verData, ...(part ? { label: [verData.label, part.label].filter(Boolean).join(" ") } : {}), link, status: "done", by: myName() || "", doneAt: now };
     const patch = ver
       ? { ratios: Number.isInteger(reqIndex) && (fresh.ratios || [])[reqIndex] ? fresh.ratios.map((x, j) => (j === reqIndex ? { ...x, ...done } : x)) : [...(fresh.ratios || []), done] }
       : d.category === "lyric"
-      ? { ratios: [...(fresh.ratios || []), { ratio: "Main screen", res: "1920×1080", label: "", event: "Regular Service", year: fresh.year || null, link, status: "done", by: myName() || "", doneAt: now }] }
+      ? { ratios: [...(fresh.ratios || []), { ratio: "Main screen", res: "1920×1080", label: part ? part.label : "", event: "Regular Service", year: fresh.year || null, link, status: "done", by: myName() || "", doneAt: now }] }
       : { finalLink: link, deliveredAt: now };
     patch.driveFolderId = parent;
     await db.doc("videos/" + d.id).update({ ...patch, updatedAt: now });
     if (editing && editing.id === d.id) { Object.assign(editing, patch); if (patch.finalLink) $("f-final").value = link; }   // keep the form in step, so Save doesn't wipe the new link
-    pushNotify(ver ? "ratio-done" : "final", d, adminNames(), ver ? `${myName() || "The editor"} uploaded the ${ver.ratio} version of ${videoTitle(d)} to Google Drive` : `${myName() || "The editor"} uploaded the final video of ${videoTitle(d)} to Google Drive`);
-    DRIVE.busy = null; toast(`Uploaded to Drive as “${name}” ✓`);
+    Object.assign(d, patch); if (fresh !== d) Object.assign(fresh, patch);   // the next file in a batch builds on this list
+    if (!part || !part.quiet) pushNotify(ver ? "ratio-done" : "final", d, adminNames(), ver ? `${myName() || "The editor"} uploaded the ${ver.ratio} version of ${videoTitle(d)} to Google Drive` : `${myName() || "The editor"} uploaded the final video of ${videoTitle(d)} to Google Drive`);
+    DRIVE.busy = null; if (!part) toast(`Uploaded to Drive as “${name}” ✓`);
   } catch (e) {
     console.error("Drive upload failed", e);
     DRIVE.busy = null; DRIVE.lastError = { id: d.id, msg: "Upload didn't work: " + (e.message || "unknown error") };
     toast(DRIVE.lastError.msg);
   }
   if (editing && editing.id === d.id) { $("rt-err").textContent = ver && DRIVE.lastError ? DRIVE.lastError.msg : ""; renderChecklist(); renderRatios(); }
+  return !DRIVE.lastError;
 }
 window.addEventListener("beforeunload", (e) => { if (DRIVE.busy) { e.preventDefault(); e.returnValue = ""; } });
 
@@ -2253,7 +2275,7 @@ function renderRatios() {
   $("rt-count").textContent = list.length ? plural(list.length, "video") : "";
   // Openings and overtures already have their main video in the checklist: start the form on the next screen.
   if (d.category !== "lyric" && /main screen/i.test($("rt-ratio").value) && screensList().length > 1) { $("rt-ratio").value = screensList()[1]; $("rt-res").value = resFor(screensList()[1]); }
-  $("rt-upload").textContent = DRIVE.ready ? "Choose file" : "Upload to Drive";
+  $("rt-upload").textContent = DRIVE.ready ? "Choose files" : "Upload to Drive";
   if (DRIVE.busy && DRIVE.busy.id === d.id) $("rt-err").textContent = `${DRIVE.busy.pct}% · ${DRIVE.busy.msg}`;
   const lyric = d.category === "lyric";
   $("rt-event").hidden = $("rt-year").hidden = !lyric;   // openings and overtures belong to one event and year already
@@ -2267,7 +2289,7 @@ function renderRatios() {
   $("rt-list").replaceChildren(...[
     validUrl(d.finalLink) ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip", text: "Main screen" }), el("a", { class: "vlink", href: d.finalLink, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" })])
       : !lyric ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip req", text: "Main screen" }),
-          canAdd && !(DRIVE.busy && DRIVE.busy.id === d.id) ? el("button", { class: "btn sm", type: "button", text: DRIVE.ready ? "Choose file" : "Upload to Drive", onclick: () => startDriveUpload(d) }) : el("span", { class: "small muted", text: vw ? "Not uploaded yet. Ping Maxine if you need it." : "Not uploaded yet" })]) : null,
+          canAdd && !(DRIVE.busy && DRIVE.busy.id === d.id) ? el("button", { class: "btn sm", type: "button", text: chooseText(d), onclick: () => startDriveUpload(d) }) : el("span", { class: "small muted", text: vw ? "Not uploaded yet. Ping Maxine if you need it." : "Not uploaded yet" })]) : null,
     ...versionOrder(list).map((i) => {
       const r = list[i];
       const req = r.status === "requested";
@@ -2281,7 +2303,7 @@ function renderRatios() {
           await saveRatios(list.map((x, j) => (j === i ? { ...x, link, status: "done", by: myName() || "", doneAt: new Date().toISOString() } : x)));
           pushNotify("ratio-done", d, adminNames(), `${myName() || "The editor"} added the ${r.ratio} version of ${videoTitle(d)}${r.event ? " for " + r.event : ""}`);
         } });
-        const up = el("button", { class: "btn sm", type: "button", text: DRIVE.ready ? "Choose file" : "Upload to Drive", disabled: !!DRIVE.busy, onclick: () => { const { status, requestedBy, requestedAt, ...rest } = r; startDriveUpload(d, { ...rest, reqIndex: i }); } });
+        const up = el("button", { class: "btn sm", type: "button", text: chooseText(d), disabled: !!DRIVE.busy, onclick: () => { const { status, requestedBy, requestedAt, ...rest } = r; startDriveUpload(d, { ...rest, reqIndex: i }); } });
         return el("span", { class: "inline", style: "flex-wrap:wrap" }, [up, inp, b]);
       })() : null;
       return el("div", { class: "rtrow" }, [
