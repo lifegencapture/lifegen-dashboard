@@ -1742,10 +1742,12 @@ const thisMonth = (iso) => String(iso || "").slice(0, 7) === todayISO().slice(0,
 let vQuery = "";
 // Keyword search: every word typed must appear somewhere, in any order ("power kl 2026" finds "Power Conference KL … 2026").
 const SEARCH_ALIASES = { pc: "power conference", pf: "power festival", tg: "tribal gathering", xmas: "christmas", ot: "overture", opening: "opening", bg: "background" };
-const searchWords = (q) => String(q || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+// Dotted short forms count as one word: "W.O.W." and "w.o.w" are both "wow".
+const unDot = (t) => String(t || "").toLowerCase().replace(/\b(?:\p{L}\.){2,}(?:\p{L}\b)?/gu, (m) => m.replace(/\./g, ""));
+const searchWords = (q) => unDot(q).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
 function searchHay(v) {
   return [videoTitle(v), v.title, v.event, v.year, v.night, purposeLabel(v.purpose), CAT[v.category]?.label, CAT[v.category]?.plural, v.category === "lyric" ? lyricKind(v) : "", v.subtype, v.channel, v.platform, editorsText(v), v.colours, v.font]
-    .filter(Boolean).join(" ").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ");
+    .filter(Boolean).map(unDot).join(" ").replace(/[^\p{L}\p{N}\s]/gu, " ");
 }
 function matchesSearch(v, q) {
   const words = searchWords(q); if (!words.length) return true;
@@ -1757,8 +1759,11 @@ function matchesSearch(v, q) {
 function viewerResults() {
   const q = vQuery.trim().toLowerCase();
   if (!q) return [];
+  // Videos whose name has the words come first, so they aren't pushed off the list by events that only mention them.
+  const words = searchWords(q);
+  const inName = (v) => { const t = " " + searchWords(videoTitle(v)).join(" ") + " "; return words.every((w) => t.includes(w)) ? 0 : 1; };
   return videos.filter((v) => matchesSearch(v, q))
-    .sort((a, b) => sortTitle(videoTitle(a)).localeCompare(sortTitle(videoTitle(b)))).slice(0, 25);
+    .sort((a, b) => inName(a) - inName(b) || sortTitle(videoTitle(a)).localeCompare(sortTitle(videoTitle(b)))).slice(0, 25);
 }
 function renderViewerResults() {
   const box = $("v-results"); if (!box) return;
