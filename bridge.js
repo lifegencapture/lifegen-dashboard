@@ -93,7 +93,8 @@
 
   const userApi = {
     async id() { return session.user.uid; },
-    async me() { return { name: session.user.displayName || "", email: session.email }; },
+    // listed: the team name an admin linked to this email (Team › Who can sign in).
+    async me() { return { name: session.user.displayName || "", email: session.email, listed: session.listed || "" }; },
     async isOwner() { return session.owner; },
     async can(perm) { return perm === "data.write" ? session.role !== "viewer" : true; },
   };
@@ -101,11 +102,16 @@
   /* ---------- who can sign in (owner and admins manage this) ---------- */
   window.lgAccess = {
     async get() { const s = await fs.doc("access/list").get(); return (s.exists && s.data().emails) || {}; },
-    async save(emails) {
+    // Which team name belongs to each email, so nobody has to pick their name.
+    async names() { const s = await fs.doc("access/list").get(); return (s.exists && s.data().names) || {}; },
+    async save(emails, names) {
       // Remember who the owner is, so they stay the owner even if they add themselves to the list.
       const cur = await fs.doc("access/list").get();
-      const owner = session.owner ? session.email : (cur.exists && cur.data().owner) || "";
-      await fs.doc("access/list").set({ emails, owner, updatedAt: new Date().toISOString(), updatedBy: session.email });
+      const d = cur.exists ? cur.data() : {};
+      const owner = session.owner ? session.email : d.owner || "";
+      const all = names || d.names || {}, keep = {};   // names: the full list when given, otherwise keep what is saved
+      for (const [e, n] of Object.entries(all)) if (n && (emails[e] || e === owner)) keep[e] = n;
+      await fs.doc("access/list").set({ emails, names: keep, owner, updatedAt: new Date().toISOString(), updatedBy: session.email });
     },
     get role() { return session ? session.role : ""; },
     get email() { return session ? session.email : ""; },
@@ -146,15 +152,16 @@
   auth.onAuthStateChanged(async (u) => {
     if (!u) { if (started) location.reload(); else document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => showSignIn()) : showSignIn(); return; }
     const email = String(u.email || "").toLowerCase();
-    let role = "", owner = false;
+    let role = "", owner = false, listed = "";
     try {
       const s = await fs.doc("access/list").get();
       const r = s.exists && s.data().emails ? s.data().emails[email] : "";
+      listed = (s.exists && s.data().names && s.data().names[email]) || "";
       if (r) role = r; else { owner = true; role = "admin"; }   // allowed to read but not listed: the owner
       if (r && s.data().owner === email) owner = true;
     } catch { /* permission denied: not on the list */ }
     if (!role) { showNoAccess(email); return; }
-    session = { user: u, email, role, owner };
+    session = { user: u, email, role, owner, listed };
     started = true;
     // Remember when each person last opened the dashboard (Team page shows it, viewers included).
     fs.doc("logins/" + email).set({ email, name: u.displayName || "", role, lastAt: new Date().toISOString() }, { merge: true }).catch(() => {});

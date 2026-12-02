@@ -425,6 +425,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .hint.center { text-align: center; }
 .hint .rule b { color: var(--ink); }
 .stage:fullscreen { width: 100% !important; height: 100% !important; border-radius: 0; }
+.stage:-webkit-full-screen { width: 100% !important; height: 100% !important; border-radius: 0; }
 .cmlist { display: grid; gap: 6px; }
 .cm { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .cm.done { opacity: 0.55; }
@@ -1252,7 +1253,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="bridge.js?v=2"></script>
+<script src="bridge.js?v=3"></script>
 <script>
 /* ================= constants ================= */
 const UPLOAD_MAX = 1024 * 1024 * 1024;   // Firebase Storage: drafts up to 1 GB upload straight away, no shrinking
@@ -1372,7 +1373,8 @@ function fillSelect(sel, values, current, allLabel) {
   return sel.value;
 }
 function team() { return Array.isArray(settings.team) && settings.team.length ? settings.team : DEFAULT_TEAM; }
-function myName() { return uid && members[uid] ? norm(members[uid].name) : ""; }
+let autoName = "";   // worked out from the sign-in email when someone has no saved name (view-only people can't save one)
+function myName() { return uid && members[uid] ? norm(members[uid].name) : autoName; }
 function realAdmin() { return isOwner || team().some((t) => key(t.name) === key(myName()) && t.role === "admin"); }
 function asAdmin() { return realAdmin() && viewAs !== "contributor" && viewAs !== "viewer"; }
 // View-only people (projection, lights…) and admins previewing them with View as › Viewer.
@@ -2702,12 +2704,27 @@ function step(frames) { player.pause(); player.currentTime = Math.min(dur() || 0
 $("pc-back").onclick = () => step(-1); $("pc-fwd").onclick = () => step(1);
 $("pc-speed").onclick = () => { const i = (SPEEDS.indexOf(player.playbackRate) + 1) % SPEEDS.length; player.playbackRate = SPEEDS[i]; $("pc-speed").textContent = SPEEDS[i] + "×"; };
 $("pc-mute").onclick = () => { player.muted = !player.muted; $("pc-mute").textContent = player.muted ? "Unmute" : "Mute"; $("pc-mute").setAttribute("aria-pressed", String(player.muted)); };
+// iPhones can't put a page element full screen, only the video itself (with the phone's own controls).
+// Elsewhere the whole stage goes full screen; if the browser refuses, fall back to the video.
+function videoFull() {
+  try {
+    if (player.webkitEnterFullscreen) { player.webkitEnterFullscreen(); return true; }
+    const r = player.requestFullscreen || player.webkitRequestFullscreen;
+    if (r) { const p = r.call(player); if (p && p.catch) p.catch(() => toast("Full screen isn't available here.")); return true; }
+  } catch {}
+  return false;
+}
 $("pc-full").onclick = () => {
-  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
-  if (!stage.requestFullscreen) { toast("Full screen isn't available here."); return; }
-  stage.requestFullscreen().catch(() => toast("Full screen isn't available here."));
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) { const x = document.exitFullscreen || document.webkitExitFullscreen; if (x) { const p = x.call(document); if (p && p.catch) p.catch(() => {}); } return; }
+  const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+  if (!req) { if (!videoFull()) toast("Full screen isn't available here."); return; }
+  try { const p = req.call(stage); if (p && p.catch) p.catch(() => { if (!videoFull()) toast("Full screen isn't available here."); }); }
+  catch { if (!videoFull()) toast("Full screen isn't available here."); }
 };
 document.addEventListener("fullscreenchange", () => setTimeout(sizeStage, 60));
+document.addEventListener("webkitfullscreenchange", () => setTimeout(sizeStage, 60));
+player.addEventListener("webkitendfullscreen", () => setTimeout(sizeStage, 60));
 function renderQ() {
   const h = Math.min(player.videoWidth || 0, player.videoHeight || 0);
   $("pc-q").textContent = h ? h + "P" : "Quality";
@@ -4022,6 +4039,10 @@ function nameInput(r, label) {
 function renamesOf(rows) {
   return rows.filter((r) => r._orig && norm(r.name) && r._orig !== norm(r.name)).map((r) => [r._orig, norm(r.name)]);
 }
+function swapMap(obj, pairs) {
+  const map = new Map((pairs || []).map(([a, b]) => [key(a), b]));
+  return Object.fromEntries(Object.entries(obj || {}).map(([k, n]) => [k, map.get(key(n)) || n]));
+}
 function swapNames(people, pairs) {
   const map = new Map(pairs.map(([a, b]) => [key(a), b]));
   let hit = false;
@@ -4147,21 +4168,29 @@ async function exportSheet() {
   catch { toast("Couldn't export. Try again."); }
 }
 $("btn-export").onclick = exportSheet;
-let accRows = {};
+let accRows = {}, accNames = {}, accLoaded = false;
 let logins = {};   // email → { lastAt, name }
 const seenText = (email) => { const l = logins[email]; if (!l || !l.lastAt) return null; const d = new Date(l.lastAt), today = new Date().toDateString() === d.toDateString(); return `✓ signed in · last seen ${today ? "today, " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`; };
 function renderAccess() {
   const order = { admin: 0, editor: 1, viewer: 2, social: 3 };
   $("t-access").replaceChildren(...Object.entries(accRows).sort((a, b) => order[a[1]] - order[b[1]] || a[0].localeCompare(b[0])).map(([email, role]) => el("div", { class: "file" }, [
-    el("div", { style: "min-width:0" }, [
-      el("div", { class: "small strong", style: "overflow-wrap:anywhere", text: email }),
+    el("div", { style: "min-width:0; flex:1 1 180px" }, [
+      (() => {
+        const roster = role === "social" ? (sPeople().find((p) => key(p.email) === email) || {}).name : "";
+        const i = el("input", { class: "nameedit", list: "acc-namelist", maxlength: "60", value: accNames[email] || roster || "", "aria-label": `Name for ${email}`,
+          placeholder: role === "viewer" ? "Their name (optional)" : "Their name", title: "The dashboard uses this name when they sign in" });
+        i.oninput = () => { const v = norm(i.value); if (v) accNames[email] = v; else delete accNames[email]; };
+        return i;
+      })(),
+      el("div", { class: "small muted", style: "overflow-wrap:anywhere", text: email }),
       seenText(email) ? el("div", { class: "small", style: "color:var(--ok)", text: seenText(email) }) : el("div", { class: "muted small", text: "not signed in yet" }),
     ]),
     el("div", { class: "inline" }, [
       (() => { const s = el("select", { "aria-label": `Access for ${email}`, style: "width:auto; padding:6px 8px" }, [el("option", { value: "editor", text: "Editor" }), el("option", { value: "viewer", text: "View only" }), el("option", { value: "admin", text: "Admin" }), el("option", { value: "social", text: "Social media only" })]); s.value = role; s.onchange = () => (accRows[email] = s.value); return s; })(),
       el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { delete accRows[email]; renderAccess(); } }),
     ]),
-  ])).concat(Object.keys(accRows).length ? [] : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet. Only the owner can sign in." })]));
+  ])).concat(Object.keys(accRows).length ? [] : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet. Only the owner can sign in." })]),
+  el("datalist", { id: "acc-namelist" }, [...new Set([...team().map((t) => t.name), ...sTeamNames()])].map((n) => el("option", { value: n }))));
 }
 $("t-acc-add").onclick = () => {
   const e = $("t-acc-new").value.trim().toLowerCase();
@@ -4173,7 +4202,8 @@ $("btn-team").onclick = () => {
   $("t-tg-on").checked = false; db.doc("settings/telegram").get().then((s) => { $("t-tg-on").checked = !!(s.exists && s.data().on); }).catch(() => {});
   $("t-access-wrap").hidden = !window.lgAccess; $("t-import-wrap").hidden = !isOwner;
   if (window.lgAccess) {
-    window.lgAccess.get().then((m) => { accRows = { ...m }; renderAccess(); }).catch(() => { accRows = {}; renderAccess(); });
+    accNames = {}; accLoaded = false;
+    Promise.all([window.lgAccess.get(), window.lgAccess.names()]).then(([m, n]) => { accRows = { ...m }; accNames = { ...n }; accLoaded = true; renderAccess(); }).catch(() => { accRows = {}; renderAccess(); });
     db.collection("logins").get().then((snap) => { logins = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); renderAccess(); }).catch(() => {});
   } tRows = team().map((t) => ({ ...t, _orig: t.name })); $("t-drive").value = settings.driveFolder || ""; $("t-folders").replaceChildren(...Object.entries(DRIVE_FOLDERS).map(([c, n]) => el("label", { class: "inline", style: "gap:8px" }, [el("span", { class: "small", style: "width:150px; flex:none", text: n }), el("input", { type: "url", inputmode: "url", "data-folder": c, value: (settings.folders || {})[c] || "", placeholder: "https://drive.google.com/drive/folders/…", style: "flex:1" })]))); $("t-err").textContent = ""; renderTRows(); tdlg.showModal(); };
 $("t-import").addEventListener("change", async (e) => {
@@ -4207,7 +4237,8 @@ $("tform").addEventListener("submit", async (e) => {
   const renames = renamesOf(tRows);
   if (renames.length && !confirm(`Rename ${renames.map(([a, b]) => `${a} → ${b}`).join(", ")}? Their videos, posts and sign-in move to the new name.`)) return;
   const cleanTeam = tRows.map(({ _orig, ...t }) => ({ ...t, name: norm(t.name) }));
-  if (window.lgAccess) { try { await window.lgAccess.save(accRows); } catch { $("t-err").textContent = "Couldn't save who can sign in. Only admins can change it."; return; } }
+  if (window.lgAccess && !accLoaded) { $("t-err").textContent = "Still loading who can sign in. Try again in a second."; return; }
+  if (window.lgAccess) { try { await window.lgAccess.save(accRows, swapMap(accNames, renames)); } catch { $("t-err").textContent = "Couldn't save who can sign in. Only admins can change it."; return; } }
   try { await db.doc("settings/telegram").set({ on: $("t-tg-on").checked, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); } catch {}
   try { await db.doc("settings/main").set({ team: cleanTeam, driveFolder: drive, folders, screens: screensList(), venues: venuesList(), updatedAt: new Date().toISOString() });
     if (renames.length) {
@@ -4355,20 +4386,36 @@ $("w-none").onclick = async () => {
 /* First sign-in: match the person to their name without asking. Social team members by the
    email on the social roster; editors when their Google name starts with exactly one free team name
    (e.g. "Desmond Lee" → Desmond). Only if that fails do they see the name picker. */
-async function autoClaim() {
-  if (!uid || members[uid] || !db || !writeAccess) return false;
-  const email = key(me && me.email), g = key(me && me.name);
-  const taken = new Set(Object.entries(members).filter(([id]) => id !== uid).map(([, m]) => key(m.name)));
-  let pick = "";
-  if (socialOnly && email) { const p = sPeople().find((x) => key(x.email) === email); if (p) pick = norm(p.name); }
-  if (!pick && g) {
-    const pool = socialOnly ? sTeamNames() : team().map((t) => t.name);
-    const hits = pool.filter((n) => !taken.has(key(n)) && (g === key(n) || g.startsWith(key(n) + " ")));
-    if (hits.length === 1) pick = norm(hits[0]);
+/* Who is this? Worked out from the Google sign-in, so nobody has to pick their name:
+   1. the name an admin linked to their email (Team › Who can sign in)
+   2. the social team roster, by email
+   3. their Google name, when it matches exactly one team name ("Desmond Lee" → Desmond)
+   4. otherwise their Google name as it is */
+function resolveName() {
+  if (me && me.listed) return norm(me.listed);
+  const email = key(me && me.email), g = norm(me && me.name);
+  if (email) { const p = sPeople().find((x) => key(x.email) === email); if (p) return norm(p.name); }
+  if (g) {
+    const gk = key(g);
+    const hits = [...new Set([...team().map((t) => t.name), ...sTeamNames()].map(norm))].filter((n) => gk === key(n) || gk.startsWith(key(n) + " "));
+    if (hits.length === 1) return hits[0];
   }
-  if (!pick || taken.has(key(pick))) return false;
-  try { await db.doc("members/" + uid).set({ name: pick, claimedAt: new Date().toISOString(), auto: true }); members[uid] = { name: pick }; render(); return true; }
-  catch { return false; }
+  return g;
+}
+async function syncMyName() {
+  if (!uid) return false;
+  for (let i = 0; i < 25 && !socialLoaded; i++) await new Promise((r) => setTimeout(r, 200));   // the roster has the emails
+  const want = resolveName(), cur = members[uid];
+  autoName = want;
+  if (!want) { render(); return false; }
+  // Someone who picked their own name before keeps it, unless an admin linked a name to their email.
+  if (cur && (key(cur.name) === key(want) || (!cur.auto && !(me && me.listed)))) { render(); return false; }
+  if (!db || !writeAccess) { render(); return false; }
+  const iso = new Date().toISOString();
+  try {
+    await db.doc("members/" + uid).set({ name: want, auto: true, ...(cur ? { renamedAt: iso } : { claimedAt: iso }), ...(me && me.email ? { email: key(me.email) } : {}) }, { merge: true });
+    members[uid] = { ...(cur || {}), name: want, auto: true }; render(); return !cur;
+  } catch { render(); return false; }
 }
 $("wform").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -5311,7 +5358,9 @@ $("stform").addEventListener("submit", async (e) => {
       const acc = { ...(await window.lgAccess.get()) };
       for (const r of stRows) if (r.email && !acc[r.email]) acc[r.email] = "social";
       for (const r of before) if (r.email && acc[r.email] === "social" && !stRows.some((x) => x.email === r.email)) delete acc[r.email];
-      await window.lgAccess.save(acc);
+      const names = swapMap(await window.lgAccess.names(), renames);
+      for (const r of people) if (r.email) names[r.email] = r.name;
+      await window.lgAccess.save(acc, names);
     }
     await db.doc("settings/social").set({ people, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" });
     const failed = renames.length ? await renameEverywhere(renames) : 0;
@@ -5405,13 +5454,11 @@ async function checkFinalReminders() {
     members = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
     if (!snap.metadata.fromCache && !firstMembers) {
       firstMembers = true;
-      if (uid && !members[uid] && writeAccess) setTimeout(async () => {
-        if (members[uid]) return;
-        if (socialOnly) for (let i = 0; i < 25 && !socialLoaded; i++) await new Promise((r) => setTimeout(r, 200));   // the roster has the emails
-        if (await autoClaim()) { if (!socialOnly) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 400); }
-        else if (!members[uid]) openWelcome();
+      if (uid) setTimeout(async () => {
+        // New here: their name comes from the sign-in, then a quick photo and Telegram prompt for editors.
+        if (await syncMyName() && canWrite && !socialOnly) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 400);
       }, 300);
-      else if (uid && members[uid] && !members[uid].profileAt && canWrite && !socialOnly) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 600);
+      if (uid && members[uid] && !members[uid].profileAt && canWrite && !socialOnly) setTimeout(() => { if (members[uid] && !members[uid].profileAt && !pdlg.open) openProfile(); }, 600);
     }
     render();
   }, () => {});
