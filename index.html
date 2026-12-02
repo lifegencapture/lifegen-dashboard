@@ -126,6 +126,17 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
   nav.main > a:first-child { margin-left: 0; }
 }
 /* Phones: the buttons on the right wrap onto a second line instead of pushing the page wider. */
+.pllist { display: grid; gap: 8px; }
+.sbox { min-width: 0; }
+.plpost { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.plpost > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 76px minmax(0, 1fr) auto 18px; gap: 12px; align-items: center; padding: 12px 14px; }
+.plchev { color: var(--muted); transition: transform .15s; text-align: center; }
+.plpost[open] .plchev { transform: rotate(180deg); }
+.plpost > summary::-webkit-details-marker { display: none; }
+.plshort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plpost[open] > summary { border-bottom: 1px solid var(--line); }
+.plbody { padding: 14px; display: grid; gap: 12px; }
+@media (max-width: 640px) { .plpost > summary { grid-template-columns: 64px minmax(0, 1fr) 18px; gap: 8px 10px; } .plright { grid-column: 2 / 4; grid-row: 2; justify-self: start; } .plchev { grid-column: 3; grid-row: 1; } }
 .nameedit { font-weight: 600; width: 150px; max-width: 100%; padding: 6px 8px; }
 @media (max-width: 640px) {
   .top-in { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
@@ -4784,50 +4795,88 @@ function renderSCamps() {
     el("div", {}, [el("div", { class: "eyebrow label", text: "Campaign" }), el("h2", { class: "h2", text: c.name }),
       el("p", { class: "muted", style: "margin:8px 0 0", text: [c.start || c.end ? `${fmtDate(c.start, false) || "?"} – ${fmtDate(c.end) || "?"}` : "", c.archived ? "Archived" : ""].filter(Boolean).join(" · ") })]),
     el("div", { class: "headactions" }, [
-      sApprover() ? el("button", { class: "btn line", type: "button", text: "Edit details", onclick: () => openCampEdit(c) }) : cIsPic(c) ? el("button", { class: "btn line", type: "button", text: "Pick your team", onclick: () => openCampEdit(c) }) : null,
+      sApprover() ? el("button", { class: "btn line", type: "button", text: "Edit details", onclick: () => openCampEdit(c) }) : null,
       cCanBrief(c) ? el("button", { class: "btn", type: "button", text: "+ New post", onclick: () => openPost(null, false, { campaignId: c.id }) }) : null,
     ]),
   ]));
   kids.push(el("div", { class: "grid2" }, [
     el("div", { class: "sbox" }, [el("span", { class: "label", text: "PICs" }), el("div", { text: (c.pics || []).join(", ") || "None yet" })]),
-    el("div", { class: "sbox" }, [el("span", { class: "label", text: "Team" }), el("div", { text: (c.team || []).join(", ") || (cIsPic(c) ? "Pick your team with the button above." : "Not picked yet") })]),
+    (() => { const crew = campCrew(c, items); return el("div", { class: "sbox" }, [el("span", { class: "label", text: "Working on posts" }), el("div", { class: crew.length ? "" : "muted", text: crew.join(", ") || "Each post gets its own team. Pick them per post in the content plan." })]); })(),
   ]));
   // the plan
   const canSubmit = cCanPlan(c) && (ps === "Draft" || ps === "Changes needed");
-  const planKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
-    el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", text: "Content plan" }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), pl.v ? el("span", { class: "chipt", text: `V${pl.v}` }) : null]),
-    el("span", { class: "inline", style: "flex-wrap:wrap" }, [
-      // PICs can keep editing while it waits for approval, or take it back to work on it.
-      cCanPlan(c) ? el("button", { class: "btn sm line", type: "button", text: pl.objective || pl.look || items.length ? "Edit content plan" : "Write the content plan", onclick: () => openPlan(c) }) : null,
-      cIsPic(c) && !sApprover() && ps === "In review" ? el("button", { class: "btn sm quiet", type: "button", text: "Withdraw", title: "Take it back from review to keep working on it", onclick: () => withdrawPlan(c) }) : null,
-      canSubmit && items.length ? el("button", { class: "btn sm", type: "button", text: "Send for approval", onclick: () => submitPlan(c) }) : null,
+  const decideNow = sApprover() && ps === "In review";
+  const itemNotes = (id) => (Array.isArray(c.planComments) ? c.planComments : []).filter((m) => m.itemId === id).length;
+  // 1. Status of the content plan (the campaign brief and the planned posts, approved together)
+  kids.push(el("div", { class: "sbox planbar" }, [
+    el("div", { class: "filters", style: "justify-content:space-between" }, [
+      el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Content plan" }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] }), pl.v ? el("span", { class: "chipt", text: `V${pl.v}` }) : null]),
+      el("span", { class: "inline", style: "flex-wrap:wrap" }, [
+        // PICs can keep editing while it waits for approval, or take it back to work on it.
+        cIsPic(c) && !sApprover() && ps === "In review" ? el("button", { class: "btn sm quiet", type: "button", text: "Withdraw", title: "Take it back from review to keep working on it", onclick: () => withdrawPlan(c) }) : null,
+        canSubmit && items.length ? el("button", { class: "btn sm", type: "button", text: "Send for approval", onclick: () => submitPlan(c) }) : null,
+        decideNow ? el("button", { class: "btn sm late", type: "button", text: "Send back", onclick: () => planFeedback(c, "", "changes") }) : null,
+        decideNow ? el("button", { class: "btn sm ok", type: "button", text: "Approve", onclick: () => planComment(c, "approved") }) : null,
+      ]),
     ]),
+    el("p", { class: "muted small", style: "margin:0", text: "The campaign brief and the planned posts below make up the content plan. It's approved once, as a whole. After that, each planned post becomes its own post with drafts and feedback." }),
+  ]));
+  // 2. Campaign brief
+  const briefHas = pl.objective || pl.look || (pl.refs || []).length || (pl.files || []).length;
+  const briefKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: "Campaign brief" }),
+    cCanPlan(c) ? el("button", { class: "btn sm line", type: "button", text: briefHas ? "Edit brief" : "Write the brief", onclick: () => openPlan(c) }) : null,
   ])];
-  planKids.push(el("span", { class: "label", style: "margin-top:4px; color:var(--ink)", text: "Campaign brief" }));
-  if (pl.objective || pl.look || (pl.refs || []).length || (pl.files || []).length) {
-    planKids.push(el("div", { class: "stack" }, [
+  if (briefHas) {
+    briefKids.push(el("div", { class: "stack" }, [
       pl.objective ? el("div", { class: "field" }, [el("span", { class: "label", text: "Objective" }), el("p", { class: "strong", style: "margin:0; white-space:pre-wrap", text: pl.objective })]) : null,
       pl.look ? el("div", { class: "field" }, [el("span", { class: "label", text: "Description / brief" }), el("p", { style: "margin:0; white-space:pre-wrap", text: pl.look })]) : null,
       (pl.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...pl.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
       (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
     ]));
-  } else planKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write your content plan (the objective and the posts you're planning; a description and reference links are optional), then send it for approval. Briefs open up once it's approved." : "The PICs haven't written the content plan yet." }));
-  kids.push(el("div", { class: "sbox" }, planKids));
-  // the planned posts, in their own box
+  } else briefKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write the objective (a description and reference links are optional), then add the posts you're planning below and send the content plan for approval." : "The PICs haven't written the brief yet." }));
+  briefKids.push(el("div", {}, el("button", { class: "btn sm quiet", type: "button", text: "Comment on the brief", onclick: () => planFeedback(c, "") })));
+  kids.push(el("div", { class: "sbox" }, briefKids));
+  // 3. Planned posts, each with its own team and comments
   const postKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
     el("span", { class: "label", style: "color:var(--ink)", text: `Planned posts · ${items.length}` }),
     cCanPlan(c) ? el("button", { class: "btn sm line", type: "button", text: items.length ? "Add or change posts" : "+ Add posts", onclick: () => openPlan(c, true) }) : null,
   ])];
-  postKids.push(items.length ? el("div", { class: "files" }, items.map((it) => {
+  postKids.push(items.length ? el("div", { class: "pllist" }, items.map((it) => {
     const post = it.postId && sposts.find((p) => p.id === it.postId);
     const right = post ? el("button", { class: "btn sm line", type: "button", text: `${S_LABEL[sStatus(post)]} ›`, onclick: () => openPost(post) })
-      : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: it.idea || "", brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", fromItem: it.id }) })
+      : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: it.idea || "", brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", assignees: [...(it.team || [])], fromItem: it.id }) })
       : el("span", { class: "muted small", text: "Planned" });
-    return el("div", { class: "plrow" }, [
-      el("div", { class: "pld" }, [el("b", { text: it.date ? fmtDate(it.date, false) : "No date" }), it.time ? el("span", { class: "muted small", text: it.time }) : null]),
-      el("div", { style: "min-width:0" }, [el("div", { style: "overflow-wrap:anywhere; white-space:pre-wrap", text: it.idea || "(no description yet)" }), el("div", { class: "muted small", text: [it.format, acctShort(it.account), it.platform].filter(Boolean).join(" · ") }), it.ref ? el("a", { class: "sref small", href: it.ref, target: "_blank", rel: "noopener noreferrer", text: it.ref }) : null]),
-      right,
+    const notes = (Array.isArray(c.planComments) ? c.planComments : []).filter((m) => m.itemId === it.id);
+    const short = (it.idea || "(no description yet)").replace(/\s+/g, " ");
+    // Tap a row to open its details, so a plan with 8+ posts stays easy to scan.
+    const det = el("details", { class: "plpost", "data-item": it.id }, [
+      el("summary", {}, [
+        el("div", { class: "pld" }, [el("b", { text: it.date ? fmtDate(it.date, false) : "No date" }), it.time ? el("span", { class: "muted small", text: it.time }) : null]),
+        el("div", { style: "min-width:0" }, [
+          el("div", { class: "plshort", text: short }),
+          el("div", { class: "muted small", text: [it.format, acctShort(it.account), it.platform, (it.team || []).length ? `${it.team.length} on team` : "", notes.length ? `${notes.length} comment${notes.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") }),
+        ]),
+        el("span", { class: "plright", onclick: (e) => e.stopPropagation() }, [right]),
+        el("span", { class: "plchev", "aria-hidden": "true", text: "▾" }),
+      ]),
+      el("div", { class: "plbody" }, [
+        el("div", { class: "field" }, [el("span", { class: "label", text: "What is it?" }), el("p", { style: "margin:0; overflow-wrap:anywhere; white-space:pre-wrap", text: it.idea || "(no description yet)" })]),
+        el("div", { class: "grid3" }, [
+          sInfo("Post date", it.date ? fmtDate(it.date) + (it.time ? " · " + it.time : "") : "Not set"), sInfo("Type", it.format), sInfo("Account", acctShort(it.account)), sInfo("Platform", it.platform),
+          sInfo("Team", (it.team || []).join(", ") || "Not picked yet"),
+        ]),
+        it.ref ? el("div", { class: "field" }, [el("span", { class: "label", text: "Reference" }), el("a", { class: "sref", href: it.ref, target: "_blank", rel: "noopener noreferrer", text: it.ref })]) : null,
+        notes.length ? el("div", { style: "display:grid; gap:8px" }, notes.map((m) => el("div", { class: "scomment" + (m.kind === "changes" ? " chg" : "") }, [el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), el("span", { text: fmtDate(m.at) })]), m.text ? el("p", { text: m.text }) : null]))) : null,
+        el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+          post ? null : el("button", { class: "btn sm line", type: "button", text: "Comment on this post", onclick: () => planFeedback(c, it.id) }),
+          cCanPlan(c) && !post ? el("button", { class: "btn sm quiet", type: "button", text: "Edit", onclick: () => openPlan(c, true) }) : null,
+        ]),
+      ]),
     ]);
+    if (plOpen.has(it.id)) det.open = true;
+    det.addEventListener("toggle", () => { if (det.open) plOpen.add(it.id); else plOpen.delete(it.id); });
+    return det;
   })) : el("p", { class: "muted small", style: "margin:0", text: "No posts planned yet." }));
   kids.push(el("div", { class: "sbox" }, postKids));
   // plan comments
@@ -4843,7 +4892,7 @@ function renderSCamps() {
   }
   if (sMe()) {
     const cm = el("textarea", { id: "pc-cm", rows: "3", placeholder: sApprover() ? "Feedback on the content plan or one of the posts. Be specific and kind." : "Write a comment" }); cm.value = keepCm;
-    const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:auto; max-width:100%" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
+    const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:100%; max-width:100%; min-width:0; flex:1 1 200px" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
     const decide = sApprover() && ps === "In review";
     fb.push(cm, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
       itemSel,
@@ -4905,6 +4954,21 @@ function openPlan(c, toPosts = false) {
   pldlg.showModal();
   if (toPosts) setTimeout(() => { $("pl-count").scrollIntoView({ block: "start" }); }, 50);
 }
+const plOpen = new Set();   // planned posts left open, kept when the page refreshes
+// Everyone working on this campaign's posts: picked per planned post, and on the post briefs.
+function campCrew(c, items) {
+  const its = items || cPlan(c).items || [];
+  return [...new Set([...its.flatMap((it) => it.team || []), ...sposts.filter((p) => p.campaignId === c.id).flatMap((p) => p.assignees || [])].map(norm).filter(Boolean))].sort();
+}
+// Jump to the comment box, already pointed at the brief ("") or one planned post.
+function planFeedback(c, itemId, kind) {
+  const sel = $("pc-item"), cm = $("pc-cm");
+  if (!cm) return;
+  if (sel) sel.value = itemId || "";
+  cm.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => cm.focus(), 300);
+  if (kind === "changes") toast("Write what needs changing, then tap Send back.");
+}
 async function withdrawPlan(c) {
   if (!confirm("Take the content plan back from review? You can edit it and send it again.")) return;
   const at = new Date().toISOString(), v = cPlan(c).v || 0;
@@ -4928,11 +4992,12 @@ function drawPlItems() {
       el("label", { class: "field" }, [el("span", { class: "lbl", text: "Platform" }), bind(el("select", {}, opt(S_PLATFORMS, it.platform || "Instagram")), "platform")]),
       el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "What is it?" }), desc]),
       el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "Reference link" }), bind(el("input", { type: "url", inputmode: "url", value: it.ref || "", placeholder: "https://www.instagram.com/reel/…" }), "ref")]),
+      (() => { if (!Array.isArray(it.team)) it.team = []; const box = el("div", { class: "chips", role: "group", "aria-label": `Team for post ${i + 1}` }); chipGroup(box, sTeamNames(), it.team); return el("div", { class: "field plwide" }, [el("span", { class: "lbl", text: "Team for this post" }), box]); })(),
     ]);
   }) : [el("p", { class: "hint", style: "margin:0", text: "Type how many posts you're planning above, or add them one by one." })]));
 }
-const blankItem = () => { const last = plW.items[plW.items.length - 1]; return { id: sid(), date: "", time: "", format: "Reel", account: last ? last.account : S_ACCOUNTS[0], platform: last ? last.platform : "Instagram", idea: "", ref: "" }; };
-const itemEmpty = (it) => !it.date && !(it.idea || "").trim() && !(it.ref || "").trim() && !it.postId;
+const blankItem = () => { const last = plW.items[plW.items.length - 1]; return { id: sid(), date: "", time: "", format: "Reel", account: last ? last.account : S_ACCOUNTS[0], platform: last ? last.platform : "Instagram", idea: "", ref: "", team: [] }; };
+const itemEmpty = (it) => !it.date && !(it.idea || "").trim() && !(it.ref || "").trim() && !(it.team || []).length && !it.postId;
 $("pl-add").onclick = () => {
   const it = blankItem(); plW.items.push(it); drawPlItems();
   const n = document.querySelector(`#pl-items [data-idea="${it.id}"]`); if (n) n.focus();
@@ -4969,7 +5034,7 @@ async function savePlan(submit) {
   if (bad) { $("pl-err").textContent = `This reference isn't a full link: ${bad}. Links start with https://`; return; }
   const badRef = plW.items.find((it) => (it.ref || "").trim() && !validUrl(it.ref.trim()));
   if (badRef) { $("pl-err").textContent = `Post ${plW.items.indexOf(badRef) + 1}: the reference isn't a full link. Links start with https://`; return; }
-  const items = plW.items.filter((it) => it.date || (it.idea || "").trim() || (it.ref || "").trim() || it.postId).map((it) => ({ id: it.id, date: it.date || "", time: it.time || "", format: it.format || "Reel", account: it.account || S_ACCOUNTS[0], platform: it.platform || "Instagram", idea: (it.idea || "").trim(), ref: (it.ref || "").trim(), ...(it.postId ? { postId: it.postId } : {}) }))
+  const items = plW.items.filter((it) => it.date || (it.idea || "").trim() || (it.ref || "").trim() || (it.team || []).length || it.postId).map((it) => ({ id: it.id, date: it.date || "", time: it.time || "", format: it.format || "Reel", account: it.account || S_ACCOUNTS[0], platform: it.platform || "Instagram", idea: (it.idea || "").trim(), ref: (it.ref || "").trim(), team: [...(it.team || [])], ...(it.postId ? { postId: it.postId } : {}) }))
     .sort((x, y) => String(x.date || "9").localeCompare(String(y.date || "9")));
   if (submit && !items.length) { $("pl-err").textContent = "Add at least one post to the content calendar first."; return; }
   const at = new Date().toISOString();
@@ -5013,10 +5078,7 @@ function openPost(p, edit = false, preset = null) {
   if (!spdlg.open) spdlg.showModal();
   setPostAddress(p ? p.id : null);
 }
-function spAssignNames() {
-  const c = sCamp($("sp-camp").value);
-  return c ? [...new Set([...(c.pics || []), ...(c.team || [])])] : sTeamNames();
-}
+function spAssignNames() { return [...sTeamNames()]; }   // each post has its own team, picked from the whole social team
 function drawAssign() {
   const c = sCamp($("sp-camp").value);
   $("sp-pics-wrap").hidden = !!c;
@@ -5024,7 +5086,7 @@ function drawAssign() {
   const names = spAssignNames();
   for (const n of spSel.assign) if (!inList(names, n)) names.push(n);
   chipGroup($("sp-assign"), names, spSel.assign);
-  $("sp-assign-hint").textContent = c ? `Shows ${c.name}'s PICs and team. PICs add people to the team under Campaigns.` : "";
+  $("sp-assign-hint").textContent = "Pick the team for this post.";
 }
 function fillPostForm(p, preset) {
   const d = p || preset || {};
@@ -5324,7 +5386,7 @@ function renderSTeam() {
   const rows = [...sHeads().map((n) => ({ name: n, role: "head" })), ...sPeople()];
   const roleText = { head: "Head", core: "Core", member: "Member" }, rolePill = { head: "p-prog", core: "p-review", member: "p-idle" };
   $("steam-rows").replaceChildren(...rows.map((r) => {
-    const live = liveCamps(), picOf = live.filter((c) => inList(c.pics, r.name)).map((c) => c.name), onTeam = live.filter((c) => inList(c.team, r.name)).map((c) => c.name);
+    const live = liveCamps(), picOf = live.filter((c) => inList(c.pics, r.name)).map((c) => c.name), onTeam = live.filter((c) => inList(campCrew(c), r.name)).map((c) => c.name);
     const mine = sposts.filter((p) => inList(p.assignees, r.name));
     const seen = r.email ? seenText(r.email) : null;
     return el("tr", {}, [
@@ -5342,26 +5404,23 @@ function renderSTeam() {
 /* ---------- campaign details (name, dates, PICs, team) ---------- */
 const scdlg = $("scdlg");
 let scEdit = null;
-const scSel = { pics: [], team: [] };
+const scSel = { pics: [] };
 function openCampEdit(c) { scEdit = c; $("sc-err").textContent = ""; drawCampEdit(); if (!scdlg.open) scdlg.showModal(); }
 function drawCampEdit() {
   const c = scEdit, full = sApprover(), body = $("sc-body"), foot = $("sc-foot");
   $("sc-title").textContent = c.id ? c.name : "New campaign";
-  scSel.pics = [...(c.pics || [])]; scSel.team = [...(c.team || [])];
+  scSel.pics = [...(c.pics || [])];
   const nameI = el("input", { id: "sc-name", maxlength: "80", value: c.name || "", placeholder: "e.g. Christmas 2026", disabled: !full });
   const startI = el("input", { id: "sc-start", type: "date", value: c.start || "", disabled: !full });
   const endI = el("input", { id: "sc-end", type: "date", value: c.end || "", disabled: !full });
   const notesI = el("textarea", { id: "sc-notes", rows: "3", placeholder: "Anything the team should know" }); notesI.value = c.notes || "";
-  const picsBox = el("div", { class: "chips" }), teamBox = el("div", { class: "chips" });
-  const drawTeam = () => chipGroup(teamBox, sTeamNames().filter((n) => !inList(scSel.pics, n)), scSel.team);
-  if (full) chipGroup(picsBox, sTeamNames(), scSel.pics, () => { scSel.team = scSel.team.filter((n) => !inList(scSel.pics, n)); drawTeam(); });
+  const picsBox = el("div", { class: "chips" });
+  if (full) chipGroup(picsBox, sTeamNames(), scSel.pics);
   else picsBox.append(el("span", { text: scSel.pics.join(", ") || "None" }));
-  drawTeam();
   body.replaceChildren(
     el("div", { class: "field" }, [el("label", { for: "sc-name", text: "Name" }), nameI]),
     el("div", { class: "grid2" }, [el("div", { class: "field" }, [el("label", { for: "sc-start", text: "Starts" }), startI]), el("div", { class: "field" }, [el("label", { for: "sc-end", text: "Ends" }), endI])]),
     el("div", { class: "field" }, [el("span", { class: "lbl", text: "PICs" }), picsBox]),
-    el("div", { class: "field" }, [el("span", { class: "lbl", text: "Team" }), teamBox, el("p", { class: "hint", style: "margin:0", text: "The people the PICs can assign posts to. Missing someone? Ask Maxine to add them to the social team." })]),
     el("div", { class: "field" }, [el("label", { for: "sc-notes", text: "Notes" }), notesI]),
   );
   foot.replaceChildren(
@@ -5378,15 +5437,14 @@ async function saveCampaign(c) {
   const name = norm($("sc-name").value);
   if (full && !name) { $("sc-err").textContent = "Give the campaign a name."; return; }
   const iso = new Date().toISOString();
-  const data = full ? { name, start: $("sc-start").value || "", end: $("sc-end").value || "", pics: [...scSel.pics], team: [...scSel.team], notes: $("sc-notes").value.trim(), updatedAt: iso }
-    : { team: [...scSel.team], notes: $("sc-notes").value.trim(), updatedAt: iso };
+  const data = full ? { name, start: $("sc-start").value || "", end: $("sc-end").value || "", pics: [...scSel.pics], notes: $("sc-notes").value.trim(), updatedAt: iso }
+    : { notes: $("sc-notes").value.trim(), updatedAt: iso };
   try {
     let id = c.id;
     if (id) await db.doc("socialCampaigns/" + id).update(data);
     else { const ref = db.collection("socialCampaigns").doc(); id = ref.id; await ref.set({ ...data, archived: false, plan: { status: "Draft", v: 0, items: [] }, createdBy: sMe() || "", createdAt: iso }); }
     const camp = { id, name: data.name || c.name };
     cNotify("campaign", camp, (data.pics || []).filter((n) => !inList(c.pics, n)), `You're a PIC for ${camp.name}. Start with the content plan: the objective and the posts you're planning. A description and reference links are optional.`);
-    cNotify("campaign", camp, data.team.filter((n) => !inList(c.team, n)), `You're on the ${camp.name} team.`);
     scdlg.close(); toast("Campaign saved");
     if (!c.id) campLink(camp);
   } catch { $("sc-err").textContent = "Couldn't save. Try again."; }
