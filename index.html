@@ -6128,9 +6128,10 @@ function upRow({ date, to, title, sub, pill, cls, go }) {
 }
 // Only things that are yours: when you're serving and what you need to hand in.
 function upCard(rows) {
+  const wk = isoAdd(todayISO(), 6);   // this week only (anything overdue stays until it's done)
+  rows = rows.filter((r) => r.dataset.d <= wk).sort((a, b) => a.dataset.d.localeCompare(b.dataset.d));
   if (!rows.length) return null;
-  rows = [...rows].sort((a, b) => a.dataset.d.localeCompare(b.dataset.d));
-  return el("div", { class: "upnext" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Coming up for you" }), el("div", { class: "uplist" }, rows)]);
+  return el("div", { class: "upnext" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Coming up this week" }), el("div", { class: "uplist" }, rows)]);
 }
 const kdRows = (space) => kdFor(space, 21).slice(0, 8).map((k) => upRow({ date: k.date, to: k.to, title: k.title, sub: k.note, pill: KD_KINDS[k.kind] || "Event", cls: KD_PILL[k.kind] }));
 function renderVideoUpnext() {
