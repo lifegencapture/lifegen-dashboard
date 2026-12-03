@@ -83,6 +83,12 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // Phone notifications: each person's own device subscriptions. Only they can read or change theirs;
+    // the pushAlert function (admin access) reads them to send.
+    match /push/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     // Last sign-in per person (shown on the Team page). Each person writes only their own.
     match /logins/{addr} {
       allow read: if isAnyone();

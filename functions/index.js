@@ -16,6 +16,9 @@ const admin = require("firebase-admin");
 admin.initializeApp();
 const TOKEN = defineSecret("TELEGRAM_TOKEN");
 const CHAT = defineSecret("TELEGRAM_CHAT_ID");
+const VAPID_PRIVATE = defineSecret("VAPID_PRIVATE");
+const VAPID_PUBLIC = "BOlRli_gvShPVGKyn81VTKwkPbzP5ZSOOguX04_5sRgLS2MIaYUiEuy0kV7qcWPt1-Sq8YBsu3gMG-VA1oSjtxU";
+const SITE = "https://lifegenvideo.my/";
 const LINK = defineString("DASHBOARD_URL", { default: "https://lifegen-video-dashboard.web.app" });
 
 const esc = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -65,8 +68,11 @@ exports.telegramAlert = onDocumentCreated(
     // The media heads get their updates in the bell only; Maxine is in charge for now.
     // Remove a name here to include them again.
     const TG_SKIP = ["maxine", "li jin", "lijin", "mie chelle", "chelle", "michelle"];
-    const to = (n.to || []).filter((name) => !TG_SKIP.includes(key(name)));
-    if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram" }); return; }
+    // People who turned on phone notifications get those instead of a Telegram tag (less spam in the group).
+    const pushed = new Set();
+    (await db.collection("push").get()).forEach((p) => { const d = p.data() || {}; if ((d.subs || []).length) pushed.add(key(d.name)); });
+    const to = (n.to || []).filter((name) => !TG_SKIP.includes(key(name)) && !pushed.has(key(name)));
+    if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram or on phone notifications" }); return; }
     const people = to.map((name) => {
       const first = esc(String(name).trim());
       return tg[key(name)] ? `<b>${first}</b> (@${tg[key(name)]})` : `<b>${first}</b>`;
@@ -124,15 +130,13 @@ async function removeApprovedDrafts(db) {
   for (const d of snap.docs) {
     const v = d.data(), cut = v.cut;
     if (!cut || !cut.id || v.demo) continue;
-    // Old drafts from the claude.ai version (no "~" in the id) were never moved to this storage and can't play.
-    // Once the video is approved with its finals in, just clear the dead link.
+    // Maxine's rule: once a video is approved, its drafts go (no waiting for the final files).
+    // Old drafts from the claude.ai version (no "~" in the id) were never in this storage: just clear the link.
     if (!String(cut.id).includes("~")) {
-      const anyFinal = validUrl(v.finalLink) || (v.ratios || []).some((r) => r.status !== "requested" && validUrl(r.link));
-      if (anyFinal) await d.ref.update({ cut: admin.firestore.FieldValue.delete(), draftRemoved: { v: cut.v || v.cutVersion || 1, name: cut.name || "", size: cut.size || 0, at: new Date().toISOString() } });
+      await d.ref.update({ cut: admin.firestore.FieldValue.delete(), draftRemoved: { v: cut.v || v.cutVersion || 1, name: cut.name || "", size: cut.size || 0, at: new Date().toISOString() } });
       continue;
     }
-    const approved = Date.parse(v.approvedAt || v.updatedAt || "") || 0;
-    if (!finalDone(v) || !approved || Date.now() - approved < GRACE) continue;
+
     const name = String(cut.id).split("~")[0];
     try { await bucket.file("assets/" + name).delete({ ignoreNotFound: true }); } catch (e) { console.warn("draft delete failed", d.id, e.message); continue; }
     await d.ref.update({
@@ -226,3 +230,36 @@ exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-
   }
   await ref.set(doc);
 });
+
+/* Phone notifications (Web Push). Anyone who tapped "Turn on" in the bell (on iPhone: from the Home Screen app)
+   has subscriptions in push/{uid}. Every new notification goes to the phones of the people it's for,
+   social and video alike. The private key is the VAPID_PRIVATE secret, never in this code. */
+exports.pushAlert = onDocumentCreated(
+  { document: "notify/{id}", region: "asia-southeast1", secrets: [VAPID_PRIVATE], retry: false },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const n = snap.data() || {};
+    const names = new Set((n.to || []).map(key));
+    if (!names.size) return;
+    const db = admin.firestore();
+    if (n.videoId) { const vd = await db.doc("videos/" + n.videoId).get(); if (vd.exists && vd.data().demo) return; }
+    const webpush = require("web-push");
+    webpush.setVapidDetails("https://lifegenvideo.my", VAPID_PUBLIC, VAPID_PRIVATE.value());
+    const hash = n.rosterId ? "#sroster" : n.campId ? "#camp/" + n.campId : n.postId ? "#post/" + n.postId : n.videoId ? "#video/" + n.videoId : n.social ? "#shome" : "#home";
+    const payload = JSON.stringify({ title: n.title ? `LifeGen · ${n.title}` : "LifeGen", body: String(n.text || "").slice(0, 300), url: SITE + hash, tag: snap.id });
+    const docs = await db.collection("push").get();
+    let sent = 0;
+    for (const p of docs.docs) {
+      const d = p.data() || {};
+      if (!names.has(key(d.name))) continue;
+      const keep = [];
+      for (const sub of d.subs || []) {
+        try { await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 86400 }); sent++; keep.push(sub); }
+        catch (e) { if (![404, 410].includes(e.statusCode)) keep.push(sub); }   // 404/410: that phone unsubscribed
+      }
+      if (keep.length !== (d.subs || []).length) await p.ref.update({ subs: keep });
+    }
+    if (sent) await snap.ref.update({ pushed: sent });
+  }
+);

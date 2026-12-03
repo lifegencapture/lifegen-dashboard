@@ -6,6 +6,12 @@
 <title>LifeGen Video Dashboard</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LifeGen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap">
@@ -136,6 +142,7 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .plshort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plpost[open] > summary { border-bottom: 1px solid var(--line); }
 .plbody { padding: 14px; display: grid; gap: 12px; }
+.pushbox { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 8px 0; border-radius: 10px; background: var(--info-soft); color: var(--ink); }
 .upnext { display: grid; gap: 10px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid #f1b9b4; border-radius: 14px; background: #fbdcd9; color: #3b1412; min-width: 0; }
 /* pastel red in both day and night mode, so the text and pills inside always use the light colours */
 .upnext .label { color: #3b1412 !important; }
@@ -632,6 +639,28 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .row, .chip, nav.main a { transition: background-color .15s, color .15s, border-color .15s; }
 }
+
+/* ================= Christmas (on until 26 Dec, then switches itself off) ================= */
+body.xmas, body.xmas dialog { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 4 L19 19 A5 5 0 1 0 26 12' fill='none' stroke='%235a0d15' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M4 4 L19 19 A5 5 0 1 0 26 12' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M4 4 L19 19 A5 5 0 1 0 26 12' fill='none' stroke='%23d6283a' stroke-width='5' stroke-dasharray='3 3.5'/%3E%3C/svg%3E") 3 3, auto; }
+body.xmas a, body.xmas button, body.xmas [role="button"], body.xmas summary, body.xmas label, body.xmas .row, body.xmas .chip, body.xmas select { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 L9 13 h4 L6 22 h5 L4 29 h24 L21 22 h5 L19 13 h4 Z' fill='%231f8a4c' stroke='%230d3d22' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='3' r='2.6' fill='%23ffd34d' stroke='%238a6a00'/%3E%3Ccircle cx='12' cy='18' r='1.6' fill='%23d6283a'/%3E%3Ccircle cx='20' cy='24' r='1.6' fill='%23ffd34d'/%3E%3Ccircle cx='18' cy='15' r='1.4' fill='%23fff'/%3E%3C/svg%3E") 16 2, pointer; }
+body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), body.xmas textarea, body.xmas [contenteditable] { cursor: text; }
+#snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
+.xlights { position: absolute; left: 0; right: 0; bottom: -9px; height: 14px; pointer-events: none; overflow: hidden; display: flex; justify-content: space-around; }
+.xlights::before { content: ""; position: absolute; left: 0; right: 0; top: 1px; height: 6px; border-bottom: 1.5px solid rgba(60, 90, 60, 0.6); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.xlights i { position: relative; width: 6px; height: 10px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; margin-top: 3px; animation: xblink 2.4s infinite ease-in-out; }
+.xlights i:nth-child(4n+1) { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
+.xlights i:nth-child(4n+2) { background: #ffd34d; box-shadow: 0 0 8px #ffd34d; animation-delay: .6s; }
+.xlights i:nth-child(4n+3) { background: #3fd17a; box-shadow: 0 0 8px #3fd17a; animation-delay: 1.2s; }
+.xlights i:nth-child(4n) { background: #5cb8ff; box-shadow: 0 0 8px #5cb8ff; animation-delay: 1.8s; }
+@keyframes xblink { 0%, 100% { opacity: 1; } 50% { opacity: .35; box-shadow: none; } }
+.xbar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 20px; padding: 14px 18px; border-radius: var(--radius); background: linear-gradient(120deg, #7d1220, #b3202f 55%, #1e6b3c); color: #fff; overflow: hidden; }
+.xbar b { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: .01em; }
+.xbar .small { color: rgba(255,255,255,.85); }
+.xbar .xorn { font-size: 1.5rem; letter-spacing: 6px; white-space: nowrap; }
+.xbar button { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; }
+.xbar button:hover { background: rgba(255,255,255,.28); }
+@media (max-width: 560px) { .xbar .xorn { display: none; } }
+@media (prefers-reduced-motion: reduce) { .xlights i { animation: none; } }
 </style>
 
 <header class="top">
@@ -675,6 +704,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
         </button>
         <div class="bellpanel" id="bellpanel" hidden>
           <div class="label">Notifications</div>
+          <div class="pushbox" id="pushbox" hidden></div>
           <div class="nlist" id="bell-list"></div>
         </div>
       </div>
@@ -1567,6 +1597,63 @@ function swatches(text, showText = true) {
   ]);
 }
 
+
+/* ================= Christmas fun =================
+   Snow on the two Home pages, fairy lights under the top bar, a greeting, and a candy-cane cursor.
+   Switches itself off after 26 Dec 2026 (Malaysia time); nothing to remove by hand. */
+const XMAS_ON = Date.now() < Date.parse("2026-12-27T00:00:00+08:00");
+let snowOn = true; try { snowOn = localStorage.getItem("lg-snow") !== "off"; } catch {}
+const snow = { cv: null, ctx: null, flakes: [], raf: 0, w: 0, h: 0 };
+function snowSize() { const r = devicePixelRatio || 1; snow.w = innerWidth; snow.h = innerHeight; snow.cv.width = snow.w * r; snow.cv.height = snow.h * r; snow.ctx.setTransform(r, 0, 0, r, 0, 0); }
+function snowStart() {
+  if (snow.raf || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!snow.cv) { snow.cv = el("canvas", { id: "snow", "aria-hidden": "true" }); document.body.append(snow.cv); snow.ctx = snow.cv.getContext("2d"); addEventListener("resize", () => snow.cv && snowSize()); }
+  snow.cv.hidden = false; snowSize();
+  const n = Math.round(Math.min(140, snow.w / 9));
+  snow.flakes = Array.from({ length: n }, () => ({ x: Math.random() * snow.w, y: Math.random() * snow.h, r: 1 + Math.random() * 2.6, v: 0.4 + Math.random() * 1.1, d: Math.random() * 6.28, s: 0.2 + Math.random() * 0.6 }));
+  let last = performance.now();
+  const tick = (t) => {
+    const k = Math.min(3, (t - last) / 16.7); last = t;
+    const dark = effectiveDark(), c = snow.ctx;
+    c.clearRect(0, 0, snow.w, snow.h);
+    c.fillStyle = dark ? "rgba(255,255,255,0.85)" : "rgba(150,185,225,0.75)";
+    c.beginPath();
+    for (const f of snow.flakes) {
+      f.y += f.v * k; f.d += 0.01 * k; f.x += Math.sin(f.d) * f.s * k;
+      if (f.y > snow.h + 4) { f.y = -4; f.x = Math.random() * snow.w; }
+      if (f.x > snow.w + 4) f.x = -4; else if (f.x < -4) f.x = snow.w + 4;
+      c.moveTo(f.x + f.r, f.y); c.arc(f.x, f.y, f.r, 0, 6.283);
+    }
+    c.fill();
+    snow.raf = requestAnimationFrame(tick);
+  };
+  snow.raf = requestAnimationFrame(tick);
+}
+function snowStop() { if (snow.raf) cancelAnimationFrame(snow.raf); snow.raf = 0; if (snow.cv) snow.cv.hidden = true; }
+function xmasDays() { const now = new Date(Date.now() + 8 * 3600e3), d = Math.ceil((Date.UTC(2026, 11, 25) - Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) / 864e5); return d; }
+function drawXbar() {
+  const bar = $("xbar"); if (!bar) return;
+  const d = xmasDays();
+  const sub = d > 1 ? `${d} days to Christmas. Thank you for serving this season!` : d === 1 ? "Christmas is tomorrow. Thank you for all your hard work!" : d === 0 ? "Merry Christmas! Thank you for everything you've made this season." : "Hope you had a lovely Christmas. Thank you for serving!";
+  bar.replaceChildren(
+    el("div", {}, [el("b", { text: d >= 0 ? "Merry Christmas, LifeGen! 🎄" : "Merry Christmas! 🎄" }), el("div", { class: "small", text: sub })]),
+    el("span", { class: "xorn", "aria-hidden": "true", text: "🎁⭐❄️" }),
+    el("button", { type: "button", text: snowOn ? "❄️ Stop the snow" : "❄️ Let it snow", onclick: () => { snowOn = !snowOn; try { localStorage.setItem("lg-snow", snowOn ? "on" : "off"); } catch {} xmasUpdate(); } }));
+}
+function xmasUpdate() {
+  if (!XMAS_ON) return;
+  const home = currentView === "home" || currentView === "shome";
+  const bar = $("xbar"); if (bar) { bar.hidden = !home; if (home) drawXbar(); }
+  if (home && snowOn) snowStart(); else snowStop();
+}
+if (XMAS_ON) {
+  document.body.classList.add("xmas");
+  const top = document.querySelector("header.top");
+  if (top) top.append(el("div", { class: "xlights", "aria-hidden": "true" }, Array.from({ length: 36 }, () => el("i"))));
+  const bar = el("div", { class: "xbar", id: "xbar", role: "note", hidden: true });
+  const noticeEl = $("notice"); noticeEl.after(bar);
+}
+
 /* ================= theme ================= */
 function effectiveDark() {
   const m = document.documentElement.dataset.mode;
@@ -1622,6 +1709,7 @@ function route() {
   for (const v of ["shome", "scal", "sposts", "scamps", "steam", "sroster"]) $("v-" + v).hidden = currentView !== v;
   document.querySelectorAll("nav.main a").forEach((a) => (a.dataset.view === currentView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   render();
+  xmasUpdate();
 }
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
@@ -6253,6 +6341,59 @@ $("stform").addEventListener("submit", async (e) => {
 
 route();
 
+
+/* ================= phone notifications =================
+   Works in Chrome/Android and, on iPhone, once the site is added to the Home Screen (iOS 16.4+).
+   Each person's phone subscriptions live in push/{uid}; the pushAlert function sends to them. */
+const VAPID_PUBLIC = "BOlRli_gvShPVGKyn81VTKwkPbzP5ZSOOguX04_5sRgLS2MIaYUiEuy0kV7qcWPt1-Sq8YBsu3gMG-VA1oSjtxU";
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let swReg = null, pushOn = false;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then((r) => { swReg = r; refreshPush(); }).catch(() => {});
+function b64ToBytes(b) { const p = "=".repeat((4 - (b.length % 4)) % 4), s = atob((b + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, (c) => c.charCodeAt(0)); }
+async function savePushSub(sub) {
+  const nm = isSocialView(currentView) ? sMe() : myName();
+  if (!db || !uid || !nm || !sub) return;
+  const j = sub.toJSON(), ref = db.doc("push/" + uid);
+  const cur = (await ref.get().catch(() => null)), subs = ((cur && cur.exists && cur.data().subs) || []).filter((x) => x.endpoint !== j.endpoint);
+  await ref.set({ name: nm, subs: [...subs, { endpoint: j.endpoint, keys: j.keys, ua: navigator.userAgent.slice(0, 120), at: new Date().toISOString() }].slice(-5), updatedAt: new Date().toISOString() });
+}
+async function refreshPush() {
+  if (!pushSupported() || !swReg) { pushOn = false; drawPushBox(); return; }
+  const sub = await swReg.pushManager.getSubscription().catch(() => null);
+  pushOn = !!sub && Notification.permission === "granted";
+  if (pushOn) savePushSub(sub).catch(() => {});   // keeps the name up to date if it changed
+  drawPushBox();
+}
+async function turnOnPush() {
+  try {
+    if (Notification.permission === "denied") { toast("Notifications are blocked for this site. Turn them on in your phone's Settings, then try again."); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("No problem. You can turn them on later from the bell."); return; }
+    const reg = swReg || (await navigator.serviceWorker.ready);
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) }));
+    await savePushSub(sub); pushOn = true; drawPushBox(); toast("Phone notifications are on");
+  } catch (e) { toast("Couldn't turn on notifications on this device."); }
+}
+async function turnOffPush() {
+  try {
+    const sub = swReg && (await swReg.pushManager.getSubscription());
+    if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); const ref = db.doc("push/" + uid), cur = await ref.get(); if (cur.exists) await ref.update({ subs: (cur.data().subs || []).filter((x) => x.endpoint !== ep) }); }
+    pushOn = false; drawPushBox(); toast("Phone notifications are off on this device");
+  } catch { toast("Couldn't turn them off. Try again."); }
+}
+function drawPushBox() {
+  const box = $("pushbox"); if (!box) return;
+  const nm = myName() || sMe();
+  if (!uid || !nm || isViewer()) { box.hidden = true; return; }
+  box.hidden = false;
+  if (pushOn) box.replaceChildren(el("span", { class: "small", text: "🔔 Phone notifications are on for this device." }), el("button", { class: "btn quiet sm", type: "button", text: "Turn off", onclick: turnOffPush }));
+  else if (isIOS && !isStandalone()) box.replaceChildren(el("span", { class: "small", text: "Get notifications on your iPhone: tap Share › Add to Home Screen, open LifeGen from your Home Screen, then tap the bell here." }));
+  else if (!pushSupported()) box.hidden = true;
+  else box.replaceChildren(el("span", { class: "small", text: "Get a notification on this device when something needs you." }), el("button", { class: "btn sm", type: "button", text: "Turn on", onclick: turnOnPush }));
+}
+
 /* ================= notifications ================= */
 // Each event writes one record to "notify". The bell reads it here; the Telegram relay sends the pop-ups.
 let notifs = [];
@@ -6280,7 +6421,7 @@ function renderBell() {
 $("bell").onclick = (e) => {
   e.stopPropagation();
   const open = $("bellpanel").hidden;
-  renderBell(); $("bellpanel").hidden = !open;
+  renderBell(); drawPushBox(); $("bellpanel").hidden = !open;
   if (open) { try { localStorage.setItem("lg-seen", new Date().toISOString()); } catch {} setTimeout(() => { $("bell-n").hidden = true; }, 600); }
 };
 document.addEventListener("click", (e) => { if (!$("bellpanel").hidden && !e.target.closest(".bellwrap")) $("bellpanel").hidden = true; });
@@ -6327,6 +6468,7 @@ async function checkFinalReminders() {
   }
   socialOnly = !!(window.lgAccess && window.lgAccess.role === "social");
   if (socialOnly) render();
+  setTimeout(refreshPush, 4000);   // re-save this phone's notification subscription under the person's current name
   let firstMembers = false;
   db.doc("settings/main").onSnapshot((s) => {
     if (s.exists) { const d = s.data(); settings = { team: Array.isArray(d.team) && d.team.length ? d.team : (Array.isArray(d.editors) ? d.editors.map((n) => ({ name: n, role: "contributor" })) : DEFAULT_TEAM), driveFolder: d.driveFolder || "", folders: d.folders && typeof d.folders === "object" ? d.folders : {}, screens: Array.isArray(d.screens) ? d.screens : null, venues: Array.isArray(d.venues) ? d.venues : null }; }
