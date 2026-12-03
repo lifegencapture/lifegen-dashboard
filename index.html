@@ -641,7 +641,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <a href="#overtures" data-view="overtures">Overtures</a>
       <a href="#others" data-view="others">Social &amp; YouTube</a>
       <a href="#shome" data-view="shome" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'/></svg><span>Home</span></a>
-      <a href="#scal" data-view="scal" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg><span>Calendar</span></a>
+      <a href="#scal" data-view="scal" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg><span>Content calendar</span></a>
       <a href="#sposts" data-view="sposts" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='4' width='5' height='16' rx='1'/><rect x='10' y='4' width='5' height='11' rx='1'/><rect x='17' y='4' width='4' height='7' rx='1'/></svg><span>Posts</span></a>
       <a href="#scamps" data-view="scamps" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 21V4M4 4h13l-2 4 2 4H4'/></svg><span>Campaigns</span></a>
       <a href="#sroster" data-view="sroster" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3'/></svg><span>Roster</span></a>
@@ -814,7 +814,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   </section>
   <section class="view" id="v-scal" hidden>
     <div class="pagehead">
-      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Calendar</h2><p class="muted" style="margin:8px 0 0">What's posting when. Faded items are planned ideas from content plans that don't have a brief yet.</p></div>
+      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Content calendar</h2><p class="muted" style="margin:8px 0 0">What's posting when. Faded items are planned ideas from content plans that don't have a brief yet.</p></div>
       <div class="headactions"><button class="btn" type="button" data-snew hidden>+ New post</button></div>
     </div>
     <div class="filters" style="justify-content:space-between">
@@ -1312,6 +1312,12 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 </dialog>
 
 <!-- SOCIAL TEAM DIALOG -->
+<dialog id="bddlg" aria-labelledby="bd-title">
+  <div class="dlg">
+    <div class="dlg-head"><div><div class="label">Social media team</div><h2 id="bd-title">Your bad dates</h2></div><button class="xbtn" type="button" id="bd-x" aria-label="Close">×</button></div>
+    <div class="dlg-body" id="bd-body"></div>
+  </div>
+</dialog>
 <dialog id="kddlg" aria-labelledby="kd-title">
   <form class="dlg" id="kdform" novalidate>
     <div class="dlg-head"><div><div class="label">Media heads</div><h2 id="kd-title">Key dates</h2></div><button class="xbtn" type="button" id="kd-x" aria-label="Close">×</button></div>
@@ -1930,6 +1936,7 @@ function renderHome(admin) {
 
   renderSpace(admin && realAdmin());
   renderVideoUpnext();
+  if (!isViewer()) setTimeout(maybeBadPopup, 0);
   if (isViewer()) { renderViewerHome(); return; }
   if (admin) {
     F.hEditor = fillSelect($("h-editor"), allEditorNames().sort((a, b) => a.localeCompare(b)).map((n) => ({ value: key(n), label: n })), F.hEditor, "Whole team");
@@ -4699,6 +4706,7 @@ function renderSHome() {
   const nm = sMe();
   $("sh-hello").textContent = nm ? `Hello, ${nm.split(" ")[0]}` : "Hello";
   renderSocialUpnext();
+  setTimeout(maybeBadPopup, 0);
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
   const month = todayISO().slice(0, 7);
   const cnt = (f) => sposts.filter(f).length;
@@ -5573,6 +5581,14 @@ const rBad = (qid, name) => ((badDates[rKey(qid, name)] || {}).ranges || []);
 const rAway = (qid, name, e) => { const a = typeof e === "string" ? e : e.date, b = typeof e === "string" ? e : e.to || e.date; return rBad(qid, name).find((x) => a <= (x.to || x.from) && b >= x.from); };
 const rOnRoster = (name) => !!name && rRostered().some((p) => key(p.name) === key(name));
 const rCanBuild = () => sApprover();
+// Bad dates are always open for the next quarter. Nobody has to set anything up first.
+function rBadQ() {
+  const { y, q } = nextQuarter(), id = `${y}-Q${q}`, [start, end] = qRange(y, q);
+  const r = rosters.find((x) => x.id === id) || null;
+  const def = new Date(Date.UTC(y, (q - 1) * 3 - 1, 6)).toISOString().slice(0, 10);
+  return { id, label: `Q${q} ${y}`, start, end, deadline: (socialCfg.badDatesDue || {})[id] || def, roster: r, events: [] };
+}
+let badLoaded = false;
 const rSorted = () => [...rosters].sort((a, b) => String(a.start).localeCompare(String(b.start)));
 function rCur() {
   const list = rSorted(), t = todayISO();
@@ -5603,52 +5619,61 @@ function rNotify(r, to, text) { sNotifyRaw("roster", `${r.label} roster`, to, te
 function renderSRoster(force = false) {
   const out = $("sroster-out");
   if (!force && out.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
-  const r = rCur(), me = sMe(), build = rCanBuild();
+  const me = sMe(), build = rCanBuild(), bq = rBadQ(), r = rCur();
   const list = rSorted();
-  const qSel = list.length > 1 ? el("select", { "aria-label": "Quarter", style: "width:auto" }, list.map((x) => { const o = el("option", { value: x.id, text: x.label }); if (r && x.id === r.id) o.selected = true; return o; })) : null;
+  const qSel = list.length > 1 ? el("select", { "aria-label": "Roster", style: "width:auto" }, list.map((x) => { const o = el("option", { value: x.id, text: `${x.label} roster` }); if (r && x.id === r.id) o.selected = true; return o; })) : null;
   if (qSel) qSel.onchange = () => { rQid = qSel.value; rEditing = false; rSheetMsg = ""; renderSRoster(true); };
   const kids = [el("div", { class: "pagehead" }, [
     el("div", {}, [el("div", { class: "eyebrow label", text: "Social media team" }), el("h2", { class: "h2", text: "Serving roster" }),
-      el("p", { class: "muted", style: "margin:8px 0 0", text: r ? `${r.label} · ${fmtDate(r.start, false)} – ${fmtDate(r.end)}` : "Each quarter: everyone enters their bad dates, then the cores put the roster together." })]),
-    el("div", { class: "headactions" }, [qSel,
-      build && r && r.end >= todayISO() && !rSetup ? el("button", { class: "btn quiet", type: "button", text: "+ Next quarter", onclick: () => { rSetup = rNewSetup(); renderSRoster(true); } }) : null]),
+      el("p", { class: "muted", style: "margin:8px 0 0", text: `Send your bad dates for ${bq.label} by ${dayText(bq.deadline)}. The heads and cores then do the scheduling.` })]),
+    el("div", { class: "headactions" }, [qSel]),
   ])];
-  if (build && !rSetup && (!r || r.end < todayISO())) rSetup = rNewSetup();   // nothing running: go straight to starting the next quarter
   if (rSetup && build) { kids.push(rSetupBox()); out.replaceChildren(...kids); return; }
-  if (!r) {
-    kids.push(el("p", { class: "emptyline", text: build ? "No roster yet. Start one with + New quarter." : "No roster yet. You'll get a notification when it's time to enter your bad dates." }));
-    out.replaceChildren(...kids); return;
-  }
-  const published = r.status === "published";
-  if (build) kids.push(rStepsBox(r));
-  if (me && rOnRoster(me)) {
-    if (published) kids.push(rMineBox(r, me));
-    else kids.push(rBadBox(r, me));
-  } else if (me && !build) kids.push(el("p", { class: "notice", style: "margin:0", text: "You're not on the serving roster yet. Ask Maxine, Lynn or Sandra to add your department under Team." }));
-  if (build && !published) kids.push(rWhoBox(r));
-  if (published || (build && r.status === "drafting")) kids.push(rGridBox(r));
-  else if (build) { const ob = rOtherBox(r.start, r.end, r.events, (ev) => rUpdate(r, { events: [...(r.events || []), ev] }, `Added ${ev.name}, ${fmtDate(ev.date, false)}`)); if (ob) kids.push(el("div", { class: "sbox" }, [el("span", { class: "label", style: "color:var(--ink)", text: `Services on the roster · ${rEvents(r).length}` }), el("p", { class: "muted small", style: "margin:0", text: rEvents(r).map((e) => `${fmtDate(e.date, false)} ${e.name}`).join(" · ") }), ob, el("div", {}, el("button", { class: "btn sm quiet", type: "button", text: "Services & people needed", onclick: () => { rSetup = rSetupFrom(r); renderSRoster(true); } }))])); }
-  else kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
+  // The published roster people are serving on right now comes first.
+  const live = r && r.status === "published" && r.end >= todayISO() ? r : null;
+  if (live && me && rOnRoster(me)) kids.push(rMineBox(live, me));
+  // Bad dates for the next quarter.
+  if (me && rOnRoster(me)) kids.push(rBadBox(bq, me));
+  else if (me && !build) kids.push(el("p", { class: "notice", style: "margin:0", text: "You're not on the serving roster yet. Ask Maxine, Lynn or Sandra to add your department under Team." }));
+  if (build) kids.push(rWhoBox(bq));
+  if (build && !bq.roster) kids.push(rMakeBox(bq));
+  if (r && (r.status === "published" || build)) { if (build) kids.push(rStepsBox(r)); kids.push(rGridBox(r)); }
   out.replaceChildren(...kids);
+}
+// One click once the bad dates are in: services come from the LifeGen calendars, names are auto-filled around bad dates.
+function rMakeBox(q) {
+  const ppl = rRostered(), inCount = ppl.filter((p) => badDates[rKey(q.id, p.name)]).length, ready = todayISO() > q.deadline || inCount === ppl.length;
+  return el("div", { class: "sbox" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: `Scheduling ${q.label}` }),
+    el("p", { style: "margin:0", text: ready ? "The bad dates are in. Make the roster: the services come from the LifeGen calendars and names are filled in around everyone's bad dates. You can change anything before publishing." : `Wait for the bad dates (due ${dayText(q.deadline)}), then make the roster here. It takes the services from the LifeGen calendars and fills in names around everyone's bad dates.` }),
+    el("div", {}, el("button", { class: ready ? "btn" : "btn line", type: "button", text: ready ? `Make the ${q.label} roster` : "Make the roster now anyway", onclick: () => rMake(q) })),
+  ]);
+}
+async function rMake(q) {
+  if (sBlock()) return;
+  const cal = rCalEvents(q.start, q.end), events = (cal.length ? cal : genEvents(q.start, q.end, { sunday: true, prayer: true })).map((e) => ({ id: e.id, date: e.date, to: e.to || "", kind: e.kind, name: e.name, need: { ...e.need } }));
+  const r = { id: q.id, label: q.label, start: q.start, end: q.end, deadline: q.deadline, status: "drafting", events, assign: {}, createdAt: new Date().toISOString(), createdBy: sMe() || "" };
+  try { await db.doc("rosters/" + q.id).set(r); rQid = q.id; rosters = [...rosters.filter((x) => x.id !== q.id), r]; await rAutoFill(r); }
+  catch { toast("Couldn't make the roster. Only cores and media heads can."); }
 }
 
 /* ---- what to do now (cores and heads): 1 bad dates → 2 build → 3 publish → 4 Google Sheet ---- */
 function rStep(r) {
   if (r.status === "published") return r.sheetSyncedAt ? 5 : 4;
-  if (r.status === "drafting") { const empty = rEvents(r).some((e) => R_ROLES.some((ro) => rPicks(r, e, ro.k).filter(Boolean).length < (Number((e.need || {})[ro.k]) || 0))); return empty ? 2 : 3; }
+  if (r.status !== "published") { const empty = rEvents(r).some((e) => R_ROLES.some((ro) => rPicks(r, e, ro.k).filter(Boolean).length < (Number((e.need || {})[ro.k]) || 0))); return empty ? 2 : 3; }
   return 1;
 }
 function rStepsBox(r) {
   const step = rStep(r), ppl = rRostered(), inCount = ppl.filter((p) => badDates[rKey(r.id, p.name)]).length;
   const late = r.deadline && todayISO() > r.deadline;
-  const names = ["Collect bad dates", "Build the roster", "Publish", "Update Google Sheet"];
+  const names = ["Bad dates in", "Check the names", "Publish", "Update Google Sheet"];
   const bar = el("ol", { class: "rsteps" }, names.map((n, i) => el("li", { class: i + 1 < step ? "done" : i + 1 === step ? "now" : "" }, [el("span", { class: "rnum", text: i + 1 < step ? "✓" : String(i + 1) }), el("span", { text: n })])));
   const now = {
     1: [`Everyone's been asked to mark the days they're away${r.deadline ? `, by ${dayText(r.deadline)}` : ""}. ${inCount} of ${ppl.length} have sent theirs.`,
       late || inCount === ppl.length ? "Bad dates are in. Build the roster next." : `Nothing to do until then. Use Nudge below to remind anyone who hasn't sent theirs.`,
       el("button", { class: "btn" + (late || inCount === ppl.length ? "" : " line"), type: "button", text: late || inCount === ppl.length ? "Build the roster" : "Build the roster now anyway", onclick: () => rUpdate(r, { status: "drafting" }) })],
-    2: ["Press Auto-fill empty spots to fill the roster around everyone's bad dates, then change any names you want in the roster below.", "", el("button", { class: "btn", type: "button", text: "Auto-fill empty spots", onclick: () => rAutoFill(r) })],
-    3: ["Every spot is filled. Check the roster below, then publish it. Everyone gets their serving dates.", "", el("button", { class: "btn ok", type: "button", text: "Publish", onclick: () => rPublish(r) })],
+    2: ["Some spots are still empty. Press Auto-fill empty spots, or pick names in the roster below. Late bad dates show up as red warnings.", "", el("button", { class: "btn", type: "button", text: "Auto-fill empty spots", onclick: () => rAutoFill(r) })],
+    3: ["Every spot is filled. Check the names below (red means a bad date or a clash), then publish. Everyone gets their serving dates.", "", el("button", { class: "btn ok", type: "button", text: "Publish", onclick: () => rPublish(r) })],
     4: ["The roster is out. Copy the names into the Google Sheet.", "", el("button", { class: "btn", type: "button", text: "Update Google Sheet", onclick: () => rToSheet(r) })],
     5: [`All done. The Google Sheet was updated ${fmtDate(r.sheetSyncedAt, false)}. If you change the roster, press Update Google Sheet again.`, "", null],
   }[step];
@@ -5689,7 +5714,17 @@ function rCalEvents(start, end) {
 }
 
 /* ---- bad dates: each person taps the days they're away on a calendar, gives a reason, and sends it ---- */
-let bdDraft = null;   // { id, days: Set, notes: {from: reason}, other }
+let bdDraft = null;
+function bdRefresh() { if ($("bddlg").open) drawBdDlg(); else renderSRoster(true); }
+function drawBdDlg() { const q = rBadQ(), me = sMe(); $("bd-title").textContent = `Your bad dates for ${q.label}`; $("bd-body").replaceChildren(me ? rBadBox(q, me) : el("p", { text: "Sign in to send your bad dates." })); }
+function openBadDates() { bdDraft = null; drawBdDlg(); if (!$("bddlg").open) $("bddlg").showModal(); }
+// Pops up once per visit for anyone on the roster who hasn't sent this quarter's bad dates yet.
+function maybeBadPopup() {
+  const me = sMe(); if (!me || !badLoaded || !socialLoaded || sPreview() || !rOnRoster(me) || document.querySelector("dialog[open]")) return;
+  const q = rBadQ(); if (badDates[rKey(q.id, me)]) return;
+  const k = "lg-bdpop-" + q.id; try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch {}
+  openBadDates();
+}   // { id, days: Set, notes: {from: reason}, other }
 const isoAdd = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 function daysToRanges(days) {
   const out = [];
@@ -5709,7 +5744,7 @@ function bdMonth(r, y, m) {
   for (let i = 1; i <= n; i++) {
     const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`, on = bdDraft.days.has(iso), ev = evOn[iso];
     const b = el("button", { type: "button", class: "bdday" + (on ? " on" : "") + (ev ? " ev" : ""), "aria-pressed": String(on), "aria-label": `${dayText(iso)}${ev ? ", " + ev.join(", ") : ""}`, title: ev ? ev.join(", ") : "", disabled: iso < r.start || iso > r.end }, [el("span", { text: String(i) }), ev ? el("i") : null]);
-    b.onclick = () => { if (on) bdDraft.days.delete(iso); else bdDraft.days.add(iso); renderSRoster(true); };
+    b.onclick = () => { if (on) bdDraft.days.delete(iso); else bdDraft.days.add(iso); bdRefresh(); };
     cells.push(b);
   }
   return el("div", { class: "bdmonth" }, [
@@ -5728,8 +5763,8 @@ function rBadBox(r, me) {
       rs.length ? el("div", { class: "files" }, rs.map((x) => el("div", { class: "file" }, [el("span", { class: "strong small", text: rangeText(x) }), el("span", { class: "small", style: "text-align:right", text: x.note || "" })])))
         : el("p", { class: "small", style: "margin:0", text: "You said you're free the whole quarter." }),
       doc.other ? el("p", { class: "small", style: "margin:0" }, [el("span", { class: "muted", text: "Also: " }), doc.other]) : null,
-      el("p", { class: "hint", style: "margin:0", text: "Sent to the heads and cores. Plans changed? You can still update it." }),
-      el("div", {}, el("button", { class: "btn line sm", type: "button", text: "Change my bad dates", onclick: () => { bdStart(r, me); bdDraft.editing = true; renderSRoster(true); } })),
+      el("p", { class: "hint", style: "margin:0", text: "Sent to the heads and cores, who do the scheduling. Plans changed? You can still update it here or in the Roster tab." }),
+      el("div", {}, el("button", { class: "btn line sm", type: "button", text: "Change my bad dates", onclick: () => { bdStart(r, me); bdDraft.editing = true; bdRefresh(); } })),
     ]);
   }
   if (!bdDraft || bdDraft.id !== k) { bdStart(r, me); bdDraft.editing = !!doc; }
@@ -5744,7 +5779,7 @@ function rBadBox(r, me) {
   const send = async (list) => {
     const final = list.map((x) => ({ ...x, note: norm(bdDraft.notes[x.from]) }));
     if (final.some((x) => !x.note)) { err.textContent = "Give a reason for each date you're away."; return; }
-    if (await rSaveBad(r, me, final, norm(bdDraft.other))) { bdDraft = null; renderSRoster(true); }
+    if (await rSaveBad(r, me, final, norm(bdDraft.other))) { bdDraft = null; if ($("bddlg").open) $("bddlg").close(); else bdRefresh(); }
   };
   return el("div", { class: "sbox" }, [head,
     el("p", { class: "muted", style: "margin:0", text: `Tap every day between ${fmtDate(r.start, false)} and ${fmtDate(r.end)} you can't serve (any day of the week). Away for a week? Tap each day. Then add a reason and send it to the heads and cores. You'll see your serving dates once the roster is out.` }),
@@ -5752,7 +5787,7 @@ function rBadBox(r, me) {
     ranges.length ? el("div", { class: "field" }, [el("span", { class: "lbl", text: "Why you're away" }), el("div", { class: "files" }, reasonRows)]) : null,
     el("div", { class: "field" }, [el("span", { class: "lbl", text: "Anything else the heads should know?" }), other]),
     el("div", { class: "inline", style: "flex-wrap:wrap; justify-content:flex-end" }, [err,
-      doc ? el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { bdDraft = null; renderSRoster(true); } }) : null,
+      doc ? el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { bdDraft = null; bdRefresh(); } }) : null,
       ranges.length ? null : el("button", { class: "btn line", type: "button", text: "I'm free the whole quarter", onclick: () => send([]) }),
       ranges.length ? el("button", { class: "btn", type: "button", text: `Send ${plural(bdDraft.days.size, "bad date")}`, onclick: () => send(ranges) }) : null,
     ]),
@@ -5791,10 +5826,11 @@ function rWhoBox(r) {
   const ppl = rRostered(), done = ppl.filter((p) => badDates[rKey(r.id, p.name)]), missing = ppl.filter((p) => !badDates[rKey(r.id, p.name)]);
   return el("div", { class: "sbox" }, [
     el("div", { class: "filters", style: "justify-content:space-between" }, [
-      el("span", { class: "label", style: "color:var(--ink)", text: `Bad dates · ${done.length} of ${ppl.length} in` }),
+      el("span", { class: "label", style: "color:var(--ink)", text: `${r.label} bad dates · ${done.length} of ${ppl.length} in` }),
       el("span", { class: "inline", style: "flex-wrap:wrap" }, [
-        r.deadline ? el("span", { class: "muted small", text: `Deadline ${dayText(r.deadline)}` }) : null,
-        missing.length && r.status !== "published" ? el("button", { class: "btn sm line", type: "button", text: `Nudge ${missing.length}`, onclick: () => { rNotify(r, missing.map((p) => p.name), `Please enter your bad dates for the ${r.label} roster${r.deadline ? ` by ${dayText(r.deadline)}` : ""}. Roster tab › Your bad dates.`); toast(`Reminder sent to ${plural(missing.length, "person", "people")}`); } }) : null,
+        realAdmin() && !r.status ? (() => { const d = el("input", { type: "date", value: r.deadline, "aria-label": "Bad dates deadline", style: "width:auto; padding:5px 8px" }); d.onchange = async () => { if (!d.value) return; try { await db.doc("settings/social").set({ badDatesDue: { [r.id]: d.value } }, { merge: true }); toast("Deadline changed"); } catch { toast("Couldn't change the deadline."); } }; return el("label", { class: "inline small muted" }, ["Due", d]); })()
+          : r.deadline ? el("span", { class: "muted small", text: `Deadline ${dayText(r.deadline)}` }) : null,
+        missing.length && r.status !== "published" ? el("button", { class: "btn sm line", type: "button", text: `Nudge ${missing.length}`, onclick: () => { rNotify(r, missing.map((p) => p.name), `Please send your bad dates for ${r.label}${r.deadline ? ` by ${dayText(r.deadline)}` : ""}. Open the dashboard: it pops up on your Home page.`); toast(`Reminder sent to ${plural(missing.length, "person", "people")}`); } }) : null,
       ]),
     ]),
     missing.length ? el("div", { class: "small" }, [el("span", { class: "muted", text: "Not in yet: " }), missing.map((p) => p.name).join(", ")]) : el("p", { class: "small", style: "margin:0; color:var(--ok)", text: "Everyone's bad dates are in." }),
@@ -6091,14 +6127,10 @@ function upRow({ date, to, title, sub, pill, cls, go }) {
     pill ? el("span", { class: `pill ${cls || "p-idle"}`, text: pill }) : el("span"),
   ]);
 }
-function upCard(rows, space) {
-  const edit = realAdmin() && !sPreview();
-  if (!rows.length && !edit) return null;
-  return el("div", { class: "upnext" }, [
-    el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Coming up" }),
-      edit ? el("button", { class: "btn quiet sm", type: "button", text: "Edit key dates", onclick: () => openKeyDates() }) : null]),
-    rows.length ? el("div", { class: "uplist" }, rows) : el("p", { class: "hint", style: "margin:0", text: "No reminders. Add events, rehearsals and mock runs with Edit key dates." }),
-  ]);
+// Only things that are yours: when you're serving and what you need to hand in.
+function upCard(rows) {
+  if (!rows.length) return null;
+  return el("div", { class: "upnext" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Coming up for you" }), el("div", { class: "uplist" }, rows)]);
 }
 const kdRows = (space) => kdFor(space, 21).slice(0, 8).map((k) => upRow({ date: k.date, to: k.to, title: k.title, sub: k.note, pill: KD_KINDS[k.kind] || "Event", cls: KD_PILL[k.kind] }));
 function renderVideoUpnext() {
@@ -6107,20 +6139,23 @@ function renderVideoUpnext() {
     const mine = videos.filter((v) => isMine(v) && OPEN.includes(st(v)) && v.dueDate).sort(byDue).slice(0, 3);
     for (const v of mine) { const late = daysUntil(v.dueDate) < 0; rows.push(upRow({ date: v.dueDate, title: videoTitle(v), sub: st(v) === "Needs changes" ? "Changes needed: see the feedback" : late ? "Overdue" : "Your next due date", pill: late ? "Overdue" : "Due", cls: late ? "p-late" : "p-soon", go: () => openDialog("edit", v) })); }
   }
-  const all = [...rows, ...kdRows("video")];
-  const card = upCard(all, "video");
+  { const me = myName(), t = todayISO();
+    if (me && rOnRoster(me)) { const q = rBadQ(); if (badLoaded && !badDates[rKey(q.id, me)]) { const late = t > q.deadline; rows.push(upRow({ date: q.deadline, title: `Send your bad dates for ${q.label}`, sub: `Every day you can't serve, ${fmtDate(q.start, false)} – ${fmtDate(q.end)}`, pill: late ? "Overdue" : "To do", cls: late ? "p-late" : "p-soon", go: openBadDates })); } }
+  }
+  const card = upCard(rows);
   $("upnext").replaceChildren(...(card ? [card] : [])); $("upnext").hidden = !card;
 }
 function renderSocialUpnext() {
   const rows = [], me = sMe(), t = todayISO();
-  if (me && rOnRoster(me)) for (const r of rSorted().filter((x) => x.end >= t)) {
-    if (r.status !== "published") {
-      if (!badDates[rKey(r.id, me)]) { const late = r.deadline && t > r.deadline; rows.push(upRow({ date: r.deadline || t, title: `Send your bad dates for ${r.label}`, sub: `Every day you can't serve, ${fmtDate(r.start, false)} – ${fmtDate(r.end)}`, pill: late ? "Overdue" : "To do", cls: late ? "p-late" : "p-soon", go: () => (location.hash = "#sroster") })); }
-      continue;
-    }
+  if (me && rOnRoster(me)) { const q = rBadQ(); if (badLoaded && !badDates[rKey(q.id, me)]) { const late = t > q.deadline; rows.push(upRow({ date: q.deadline, title: `Send your bad dates for ${q.label}`, sub: `Every day you can't serve, ${fmtDate(q.start, false)} – ${fmtDate(q.end)}`, pill: late ? "Overdue" : "To do", cls: late ? "p-late" : "p-soon", go: openBadDates })); } }
+  if (me && rOnRoster(me)) for (const r of rSorted().filter((x) => x.end >= t && x.status === "published")) {
     for (const e of rEvents(r)) if ((e.to || e.date) >= t) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) rows.push(upRow({ date: e.date, to: e.to, title: `You're serving: ${ro.label}`, sub: e.name, pill: "Serving", cls: "p-ok", go: () => (location.hash = "#sroster") }));
   }
-  const card = upCard([...rows.slice(0, 4), ...kdRows("social")], "social");
+  // Your next post drafts due.
+  if (me) for (const p of sposts.filter((p) => sIsMine(p) && S_OPEN.includes(sStatus(p)) && p.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3)) {
+    const late = p.dueDate < t; rows.push(upRow({ date: p.dueDate, title: sTitle(p), sub: sStatus(p) === "Changes needed" ? "Changes needed: see the comments" : late ? "Draft overdue" : "Draft due", pill: late ? "Overdue" : "Due", cls: late ? "p-late" : "p-soon", go: () => openPost(p) }));
+  }
+  const card = upCard(rows.slice(0, 7));
   $("sh-upnext").replaceChildren(...(card ? [card] : [])); $("sh-upnext").hidden = !card;
 }
 
@@ -6144,6 +6179,7 @@ function drawKeyDates() {
 function openKeyDates() { kdRowsEdit = keyDates.map((k) => ({ ...k })).sort((a, b) => String(a.date).localeCompare(String(b.date))); $("kd-err").textContent = ""; drawKeyDates(); $("kddlg").showModal(); }
 $("kd-add").onclick = () => { kdRowsEdit.push({ id: sid(), date: "", to: "", title: "", note: "", kind: "event", space: "both" }); drawKeyDates(); const rs = $("kd-rows").lastElementChild; if (rs) rs.scrollIntoView({ block: "nearest" }); };
 $("kd-x").onclick = $("kd-cancel").onclick = () => $("kddlg").close();
+$("bd-x").onclick = () => { $("bddlg").close(); render(); };
 $("kdform").addEventListener("submit", async (e) => {
   e.preventDefault();
   const items = kdRowsEdit.map((k) => ({ id: k.id || sid(), date: k.date || "", to: k.to && k.to > k.date ? k.to : "", title: norm(k.title), note: norm(k.note), kind: k.kind || "event", space: k.space || "both" }));
@@ -6314,7 +6350,7 @@ async function checkFinalReminders() {
     if (currentView === "home" || currentView === "shome" || currentView === "sroster") render();
   }, () => {});
   db.collection("rosters").onSnapshot((snap) => { rosters = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
-  db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
+  db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); badLoaded = true; if ($("bddlg").open && !bdDraft) drawBdDlg(); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
   db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; socialLoaded = true; render(); }, () => {});
   db.collection("socialCampaigns").onSnapshot((snap) => { scamps = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (spdlg.open && spPost && !spForm) drawPost(); render(); }, () => {});
   db.collection("socialPosts").limit(2000).onSnapshot((snap) => {

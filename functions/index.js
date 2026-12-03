@@ -158,22 +158,22 @@ async function rosterReminders(db) {
   const now = new Date(Date.now() + 8 * 3600e3);   // Malaysia time
   if (now.getUTCHours() !== 9) return;
   const today = now.toISOString().slice(0, 10);
-  const snap = await db.collection("rosters").where("status", "==", "collecting").get();
-  if (snap.empty) return;
+  // Bad dates are always open for the next quarter; the deadline defaults to the 6th of the month before it starts.
+  let y = now.getUTCFullYear(), q = Math.floor(now.getUTCMonth() / 3) + 2; if (q > 4) { q = 1; y++; }
+  const id = `${y}-Q${q}`, label = `Q${q} ${y}`;
   const cfg = (await db.doc("settings/social").get()).data() || {};
+  const deadline = (cfg.badDatesDue || {})[id] || new Date(Date.UTC(y, (q - 1) * 3 - 1, 6)).toISOString().slice(0, 10);
+  const left = Math.round((Date.parse(deadline) - Date.parse(today)) / 864e5);
+  if (![14, 7, 3, 1, 0].includes(left)) return;
+  const logRef = db.doc("settings/badDateReminders"), log = (await logRef.get()).data() || {};
+  if (log[id] === today) return;
   const people = [...(cfg.people || []).filter((p) => (p.depts || []).length).map((p) => p.name), ...Object.entries(cfg.headDepts || {}).filter(([, d]) => (d || []).length).map(([n]) => n)];
-  for (const d of snap.docs) {
-    const r = d.data();
-    if (!r.deadline) continue;
-    const left = Math.round((Date.parse(r.deadline) - Date.parse(today)) / 864e5);
-    if (![3, 1, 0].includes(left) || r.remindedOn === today) continue;
-    const bad = await db.collection("badDates").where("qid", "==", d.id).get();
-    const done = new Set(bad.docs.map((b) => b.id));
-    const to = people.filter((n) => !done.has(rKeyOf(d.id, n)));
-    const when = left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`;
-    if (to.length) await db.collection("notify").add({ type: "roster", social: true, postId: "", campId: "", videoId: "", rosterId: d.id, title: `${r.label} roster`, text: `Reminder: your bad dates for the ${r.label} roster are due ${when}. Roster tab › Your bad dates.`, to, by: "LifeGen Video Dashboard", at: new Date().toISOString(), sent: false });
-    await d.ref.update({ remindedOn: today });
-  }
+  const bad = await db.collection("badDates").where("qid", "==", id).get();
+  const done = new Set(bad.docs.map((b) => b.id));
+  const to = people.filter((n) => !done.has(rKeyOf(id, n)));
+  const when = left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`;
+  if (to.length) await db.collection("notify").add({ type: "roster", social: true, postId: "", campId: "", videoId: "", rosterId: id, title: `${label} bad dates`, text: `Please send your bad dates for ${label}: they're due ${when}. Open the dashboard and it pops up on your Home page.`, to, by: "LifeGen Video Dashboard", at: new Date().toISOString(), sent: false });
+  await logRef.set({ [id]: today }, { merge: true });
 }
 
 exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
