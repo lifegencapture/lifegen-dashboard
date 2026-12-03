@@ -151,12 +151,23 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .rname.me { background: var(--info-soft); color: var(--info); border-color: transparent; font-weight: 600; }
 .rsel { padding: 6px 8px; font-size: 0.85rem; min-width: 0; width: 100%; }
 .rsel.warn { border-color: var(--late); background: var(--late-soft); }
+.bdmonths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.bdgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.bdwd { font-size: 0.66rem; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 0; }
+.bdday { position: relative; font: inherit; font-size: 0.85rem; aspect-ratio: 1; min-height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.bdday i { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--info); }
+.bdday.ev { font-weight: 700; }
+.bdday.on { background: var(--late); border-color: var(--late); color: #fff; }
+.bdday.on i { background: #fff; }
+.bdday:disabled { opacity: 0.3; cursor: default; }
+.bdreason { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; }
+@media (max-width: 760px) { .bdmonths { grid-template-columns: 1fr; } .bdreason { grid-template-columns: 1fr; gap: 4px; } }
 .bdadd { display: grid; grid-template-columns: 160px 160px minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .bdadd .field { margin: 0; }
 .file.past { opacity: 0.55; }
 .rsetlist { display: grid; gap: 8px; }
 .rsetrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
-.rsetmain { display: flex; gap: 8px; flex: 1 1 280px; min-width: 0; }
+.rsetmain { display: flex; gap: 8px; flex: 1 1 280px; min-width: 0; align-items: center; }
 .rsetmain input[type=date] { width: 150px; flex: none; }
 .rsetneed { display: flex; flex-wrap: wrap; gap: 8px; }
 .rsetneed label { display: grid; gap: 2px; }
@@ -5525,7 +5536,7 @@ const rRostered = () => rPeople().filter((p) => p.depts.length);
 const rPool = (role) => rRostered().filter((p) => p.depts.includes(role.dept) && (!role.core || p.role === "core" || p.role === "head")).map((p) => p.name).sort((a, b) => a.localeCompare(b));
 const rKey = (qid, name) => `${qid}__${key(name).replace(/[^a-z0-9]+/g, "-")}`;
 const rBad = (qid, name) => ((badDates[rKey(qid, name)] || {}).ranges || []);
-const rAway = (qid, name, date) => rBad(qid, name).find((x) => date >= x.from && date <= (x.to || x.from));
+const rAway = (qid, name, e) => { const a = typeof e === "string" ? e : e.date, b = typeof e === "string" ? e : e.to || e.date; return rBad(qid, name).find((x) => a <= (x.to || x.from) && b >= x.from); };
 const rOnRoster = (name) => !!name && rRostered().some((p) => key(p.name) === key(name));
 const rCanBuild = () => sApprover();
 const rSorted = () => [...rosters].sort((a, b) => String(a.start).localeCompare(String(b.start)));
@@ -5536,6 +5547,7 @@ function rCur() {
 const rEvents = (r) => [...((r && r.events) || [])].sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)));
 const rPicks = (r, ev, k) => (((r.assign || {})[ev.id] || {})[k] || []);
 const wday = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" });
+const evText = (e) => (e.to && e.to !== e.date ? `${dayText(e.date)} – ${fmtDate(e.to, false)}` : dayText(e.date));
 const dayText = (iso) => `${wday(iso)} ${fmtDate(iso, false)}`;
 const rangeText = (x) => (x.to && x.to !== x.from ? `${fmtDate(x.from, false)} – ${fmtDate(x.to, false)}` : dayText(x.from));
 function qRange(y, q) { const m = (q - 1) * 3; return [new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), new Date(Date.UTC(y, m + 3, 0)).toISOString().slice(0, 10)]; }
@@ -5584,44 +5596,90 @@ function renderSRoster(force = false) {
 }
 
 /* ---- bad dates: each person ---- */
-function rBadBox(r, me) {
-  const doc = badDates[rKey(r.id, me)], ranges = (doc && doc.ranges) || [];
-  const late = r.deadline && todayISO() > r.deadline;
-  const from = el("input", { type: "date", id: "bd-from", min: r.start, max: r.end, "aria-label": "From" });
-  const to = el("input", { type: "date", id: "bd-to", min: r.start, max: r.end, "aria-label": "To (optional)" });
-  const note = el("input", { id: "bd-note", maxlength: "80", placeholder: "Note (optional), e.g. overseas", "aria-label": "Note" });
-  from.onchange = () => { to.min = from.value || r.start; if (to.value && to.value < from.value) to.value = ""; };
-  const err = el("span", { class: "err" });
-  const missed = rEvents(r).filter((e) => ranges.some((x) => e.date >= x.from && e.date <= (x.to || x.from)));
-  return el("div", { class: "sbox" }, [
-    el("div", { class: "filters", style: "justify-content:space-between" }, [
-      el("span", { class: "label", style: "color:var(--ink)", text: "Your bad dates" }),
-      el("span", { class: `pill ${doc ? "p-ok" : late ? "p-late" : "p-due"}`, text: doc ? `Sent ${fmtDate(doc.submittedAt, false)}` : late ? "Overdue" : r.deadline ? `Due ${dayText(r.deadline)}` : "Not sent yet" }),
-    ]),
-    el("p", { class: "muted", style: "margin:0", text: `Add every day you can't serve between ${fmtDate(r.start, false)} and ${fmtDate(r.end)}. Away for a few days? Pick the first and last day. Each one saves straight away.` }),
-    ranges.length ? el("div", { class: "files" }, ranges.map((x, i) => el("div", { class: "file" }, [
-      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: rangeText(x) }), x.note ? el("div", { class: "muted small", text: x.note }) : null]),
-      el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => rSaveBad(r, me, ranges.filter((_, j) => j !== i)) }),
-    ]))) : el("p", { class: "hint", style: "margin:0", text: doc ? "No bad dates: you can serve any day this quarter." : "No bad dates added yet." }),
-    el("div", { class: "bdadd" }, [
-      el("label", { class: "field" }, [el("span", { class: "lbl", text: "From" }), from]),
-      el("label", { class: "field" }, [el("span", { class: "lbl", text: "To (if more than a day)" }), to]),
-      el("label", { class: "field bdnote" }, [el("span", { class: "lbl", text: "Note" }), note]),
-      el("button", { class: "btn sm", type: "button", text: "Add", onclick: () => {
-        if (!from.value) { err.textContent = "Pick a date first."; return; }
-        const t = to.value && to.value > from.value ? to.value : "";
-        rSaveBad(r, me, [...ranges, { from: from.value, to: t, note: note.value.trim() }].sort((a, b) => a.from.localeCompare(b.from)));
-      } }),
-    ]),
-    err,
-    missed.length ? el("p", { class: "small", style: "margin:0", text: `You'll miss ${plural(missed.length, "serving day")}: ${missed.map((e) => `${fmtDate(e.date, false)} (${e.name})`).join(", ")}.` }) : null,
-    !doc ? el("div", {}, el("button", { class: "btn line sm", type: "button", text: "I can serve every day this quarter", onclick: () => rSaveBad(r, me, []) })) : null,
+/* ---- bad dates: each person taps the days they're away on a calendar, gives a reason, and sends it ---- */
+let bdDraft = null;   // { id, days: Set, notes: {from: reason}, other }
+const isoAdd = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function daysToRanges(days) {
+  const out = [];
+  for (const d of [...days].sort()) { const last = out[out.length - 1]; if (last && isoAdd(last.to || last.from, 1) === d) last.to = d; else out.push({ from: d, to: "" }); }
+  return out;
+}
+function rangesToDays(ranges) { const s = new Set(); for (const x of ranges || []) for (let d = x.from; d <= (x.to || x.from); d = isoAdd(d, 1)) s.add(d); return s; }
+function bdStart(r, me) {
+  const doc = badDates[rKey(r.id, me)] || {};
+  const notes = {}; for (const x of doc.ranges || []) for (let d = x.from; d <= (x.to || x.from); d = isoAdd(d, 1)) notes[d] = x.note || "";
+  bdDraft = { id: rKey(r.id, me), days: rangesToDays(doc.ranges), notes, other: doc.other || "" };
+}
+function bdMonth(r, y, m) {
+  const first = new Date(Date.UTC(y, m, 1)), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), t = todayISO();
+  const evOn = {}; for (const e of rEvents(r)) for (let d = e.date; d <= (e.to || e.date); d = isoAdd(d, 1)) (evOn[d] = evOn[d] || []).push(e.name);
+  const cells = Array.from({ length: first.getUTCDay() }, () => el("span"));
+  for (let i = 1; i <= n; i++) {
+    const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`, on = bdDraft.days.has(iso), ev = evOn[iso];
+    const b = el("button", { type: "button", class: "bdday" + (on ? " on" : "") + (ev ? " ev" : ""), "aria-pressed": String(on), "aria-label": `${dayText(iso)}${ev ? ", " + ev.join(", ") : ""}`, title: ev ? ev.join(", ") : "", disabled: iso < r.start || iso > r.end }, [el("span", { text: String(i) }), ev ? el("i") : null]);
+    b.onclick = () => { if (on) bdDraft.days.delete(iso); else bdDraft.days.add(iso); renderSRoster(true); };
+    cells.push(b);
+  }
+  return el("div", { class: "bdmonth" }, [
+    el("div", { class: "strong small", style: "margin-bottom:6px", text: first.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" }) }),
+    el("div", { class: "bdgrid" }, [..."SMTWTFS"].map((c) => el("span", { class: "bdwd", text: c })).concat(cells)),
   ]);
 }
-async function rSaveBad(r, me, ranges) {
-  if (sBlock()) return;
-  try { await db.doc("badDates/" + rKey(r.id, me)).set({ qid: r.id, name: me, ranges, submittedAt: new Date().toISOString() }); toast(ranges.length ? "Bad dates saved" : "Saved: you can serve any day"); }
-  catch { toast("Couldn't save. Check your connection and try again."); }
+function rBadBox(r, me) {
+  const k = rKey(r.id, me), doc = badDates[k], late = r.deadline && todayISO() > r.deadline;
+  const editing = !doc || (bdDraft && bdDraft.id === k && bdDraft.editing);
+  const pill = el("span", { class: `pill ${doc ? "p-ok" : late ? "p-late" : "p-soon"}`, text: doc ? `Sent ${fmtDate(doc.submittedAt, false)}` : late ? "Overdue" : r.deadline ? `Due ${dayText(r.deadline)}` : "Not sent yet" });
+  const head = el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Your bad dates" }), pill]);
+  const missedOf = (ranges) => rEvents(r).filter((e) => ranges.some((x) => e.date <= (x.to || x.from) && (e.to || e.date) >= x.from));
+  if (!editing) {
+    const rs = doc.ranges || [], missed = missedOf(rs);
+    return el("div", { class: "sbox" }, [head,
+      rs.length ? el("div", { class: "files" }, rs.map((x) => el("div", { class: "file" }, [el("span", { class: "strong small", text: rangeText(x) }), el("span", { class: "small", style: "text-align:right", text: x.note || "" })])))
+        : el("p", { class: "small", style: "margin:0", text: "You said you can serve any day this quarter." }),
+      doc.other ? el("p", { class: "small", style: "margin:0" }, [el("span", { class: "muted", text: "Also: " }), doc.other]) : null,
+      missed.length ? el("p", { class: "muted small", style: "margin:0", text: `Serving days you'll miss: ${missed.map((e) => `${fmtDate(e.date, false)} ${e.name}`).join(", ")}` }) : null,
+      el("p", { class: "hint", style: "margin:0", text: "Sent to the heads and cores. Plans changed? You can still update it." }),
+      el("div", {}, el("button", { class: "btn line sm", type: "button", text: "Change my bad dates", onclick: () => { bdStart(r, me); bdDraft.editing = true; renderSRoster(true); } })),
+    ]);
+  }
+  if (!bdDraft || bdDraft.id !== k) { bdStart(r, me); bdDraft.editing = !!doc; }
+  const months = []; for (let d = r.start.slice(0, 7); d <= r.end.slice(0, 7);) { const [y, m] = d.split("-").map(Number); months.push(bdMonth(r, y, m - 1)); d = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; }
+  const ranges = daysToRanges(bdDraft.days), err = el("span", { class: "err" });
+  const reasonRows = ranges.map((x) => {
+    const i = el("input", { maxlength: "80", placeholder: "Reason, e.g. overseas, exams, wedding", value: bdDraft.notes[x.from] || "", "aria-label": `Reason for ${rangeText(x)}` });
+    i.oninput = () => { for (let d = x.from; d <= (x.to || x.from); d = isoAdd(d, 1)) bdDraft.notes[d] = i.value; };
+    return el("div", { class: "bdreason" }, [el("span", { class: "strong small", text: rangeText(x) }), i]);
+  });
+  const other = el("textarea", { rows: "2", maxlength: "300", placeholder: "Optional, e.g. I can only serve one Sunday in March", "aria-label": "Anything else" }); other.value = bdDraft.other; other.oninput = () => (bdDraft.other = other.value);
+  const send = async (list) => {
+    const final = list.map((x) => ({ ...x, note: norm(bdDraft.notes[x.from]) }));
+    if (final.some((x) => !x.note)) { err.textContent = "Give a reason for each date you're away."; return; }
+    if (await rSaveBad(r, me, final, norm(bdDraft.other))) { bdDraft = null; renderSRoster(true); }
+  };
+  const missed = missedOf(ranges);
+  return el("div", { class: "sbox" }, [head,
+    el("p", { class: "muted", style: "margin:0", text: "Tap every day you can't serve. Days with a dot are serving days. Away for a week? Tap each day. Then add a reason and send it to the heads and cores." }),
+    el("div", { class: "bdmonths" }, months),
+    ranges.length ? el("div", { class: "field" }, [el("span", { class: "lbl", text: "Why you're away" }), el("div", { class: "files" }, reasonRows)]) : null,
+    missed.length ? el("p", { class: "small", style: "margin:0", text: `You'll miss ${plural(missed.length, "serving day")}: ${missed.map((e) => `${fmtDate(e.date, false)} ${e.name}`).join(", ")}.` }) : null,
+    el("div", { class: "field" }, [el("span", { class: "lbl", text: "Anything else the heads should know?" }), other]),
+    el("div", { class: "inline", style: "flex-wrap:wrap; justify-content:flex-end" }, [err,
+      doc ? el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { bdDraft = null; renderSRoster(true); } }) : null,
+      ranges.length ? null : el("button", { class: "btn line", type: "button", text: "I can serve any day", onclick: () => send([]) }),
+      ranges.length ? el("button", { class: "btn", type: "button", text: `Send ${plural(bdDraft.days.size, "bad date")}`, onclick: () => send(ranges) }) : null,
+    ]),
+  ]);
+}
+async function rSaveBad(r, me, ranges, other = "") {
+  if (sBlock()) return false;
+  const again = !!badDates[rKey(r.id, me)];
+  try {
+    await db.doc("badDates/" + rKey(r.id, me)).set({ qid: r.id, name: me, ranges, other, submittedAt: new Date().toISOString() });
+    const what = ranges.length ? ranges.map((x) => `${rangeText(x)} (${x.note})`).join(", ") : "can serve any day";
+    rNotify(r, [...sHeads(), ...sCores()], `${me} ${again ? "updated" : "sent"} bad dates: ${what}${other ? `. Also: ${other}` : ""}`);
+    toast(again ? "Updated and sent to the heads and cores" : "Sent to the heads and cores. Thank you!");
+    return true;
+  } catch { toast("Couldn't send. Check your connection and try again."); return false; }
 }
 
 /* ---- my serving days (after the roster is out) ---- */
@@ -5632,7 +5690,7 @@ function rMineBox(r, me) {
   return el("div", { class: "sbox" }, [
     el("span", { class: "label", style: "color:var(--ink)", text: `You're serving · ${mine.length}` }),
     mine.length ? el("div", { class: "files" }, mine.map(([e, ro]) => el("div", { class: "file" + (e.date < todayISO() ? " past" : "") }, [
-      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: dayText(e.date) }), el("div", { class: "muted small", text: e.name })]),
+      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: evText(e) }), el("div", { class: "muted small", text: e.name })]),
       el("span", { class: "pill p-prog", text: ro.label }),
     ]))) : el("p", { class: "hint", style: "margin:0", text: "You're not on this quarter's roster." }),
     up.length ? null : mine.length ? el("p", { class: "hint", style: "margin:0", text: "All done for this quarter. Thank you!" }) : null,
@@ -5653,7 +5711,7 @@ function rWhoBox(r) {
     ]),
     missing.length ? el("div", { class: "small" }, [el("span", { class: "muted", text: "Not in yet: " }), missing.map((p) => p.name).join(", ")]) : el("p", { class: "small", style: "margin:0; color:var(--ok)", text: "Everyone's bad dates are in." }),
     done.length ? el("details", {}, [el("summary", { class: "small muted", text: "See everyone's bad dates" }),
-      el("div", { class: "files", style: "margin-top:8px" }, done.map((p) => { const rs = rBad(r.id, p.name); return el("div", { class: "file" }, [el("span", { class: "strong small", text: p.name }), el("span", { class: "small " + (rs.length ? "" : "muted"), style: "text-align:right", text: rs.length ? rs.map((x) => rangeText(x) + (x.note ? ` (${x.note})` : "")).join(", ") : "free all quarter" })]); }))]) : null,
+      el("div", { class: "files", style: "margin-top:8px" }, done.map((p) => { const rs = rBad(r.id, p.name); return el("div", { class: "file" }, [el("span", { class: "strong small", text: p.name }), el("span", { class: "small " + (rs.length ? "" : "muted"), style: "text-align:right", text: (rs.length ? rs.map((x) => rangeText(x) + (x.note ? ` (${x.note})` : "")).join(", ") : "free all quarter") + (badDates[rKey(r.id, p.name)].other ? ` · ${badDates[rKey(r.id, p.name)].other}` : "") })]); }))]) : null,
   ]);
 }
 
@@ -5680,7 +5738,7 @@ function rGridBox(r) {
   const rows = evs.map((e) => {
     const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
     return el("div", { class: "rrow" + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
-      el("div", { class: "rdate" }, [el("b", { text: dayText(e.date) }), el("span", { class: "muted small", text: e.name })]),
+      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), el("span", { class: "muted small", text: e.name })]),
       ...R_ROLES.map((ro) => {
         const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
         if (!need && !picks.filter(Boolean).length) return el("div", { class: "rcell none" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "muted small", text: "–" })]);
@@ -5688,10 +5746,10 @@ function rGridBox(r) {
         const pool = rPool(ro);
         return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...Array.from({ length: Math.max(need, picks.length) }, (_, i) => {
           const cur = picks[i] || "";
-          const away = cur && rAway(r.id, cur, e.date), dup = cur && inEvent.filter((n) => key(n) === key(cur)).length > 1;
+          const away = cur && rAway(r.id, cur, e), dup = cur && inEvent.filter((n) => key(n) === key(cur)).length > 1;
           const s = el("select", { class: "rsel" + (away || dup ? " warn" : ""), "aria-label": `${ro.label} ${i + 1} on ${dayText(e.date)}`, title: away ? `${cur} has a bad date${away.note ? ": " + away.note : ""}` : dup ? `${cur} is already serving this day` : "" },
             [el("option", { value: "", text: "—" }), ...[...new Set([...pool, ...(cur && !inList(pool, cur) ? [cur] : [])])].map((n) => {
-              const a = rAway(r.id, n, e.date), busy = key(n) !== key(cur) && inEvent.some((x) => key(x) === key(n));
+              const a = rAway(r.id, n, e), busy = key(n) !== key(cur) && inEvent.some((x) => key(x) === key(n));
               const o = el("option", { value: n, text: n + (a ? " · bad date" : busy ? " · already on" : "") }); if (n === cur) o.selected = true; return o;
             })]);
           s.onchange = () => { const arr = [...picks]; while (arr.length <= i) arr.push(""); arr[i] = s.value; rUpdate(r, { [`assign.${e.id}.${ro.k}`]: arr }); };
@@ -5733,7 +5791,7 @@ async function rAutoFill(r) {
       for (let i = 0; i < need; i++) {
         if (arr[i]) continue;
         const taken = R_ROLES.flatMap((x) => (x.k === ro.k ? arr : slot[x.k] || [])).filter(Boolean);
-        const cands = rPool(ro).filter((n) => !rAway(r.id, n, e.date) && !inList(taken, n));
+        const cands = rPool(ro).filter((n) => !rAway(r.id, n, e) && !inList(taken, n));
         if (!cands.length) { short++; continue; }
         cands.sort((a, b) => {
           const sa = (byRole[a + "|" + ro.k] || 0) * 10 + (all[a] || 0) * 3 + (last[a] && days(last[a], e.date) < 7 ? 25 : 0) + jitter(a + e.date);
@@ -5776,9 +5834,10 @@ function rSetupBox() {
   const err = el("span", { class: "err", id: "rs-err" });
   const evRows = [...st.events].sort((a, b) => a.date.localeCompare(b.date)).map((e) => {
     const d = el("input", { type: "date", value: e.date, min: start, max: end, "aria-label": "Date" }); d.onchange = () => (e.date = d.value);
+    const d2 = el("input", { type: "date", value: e.to || "", min: start, max: end, "aria-label": "Last day, if it runs over several days", title: "Last day (only for events over several days)" }); d2.onchange = () => (e.to = d2.value > e.date ? d2.value : "");
     const n = el("input", { value: e.name, maxlength: "60", "aria-label": "Event name" }); n.oninput = () => (e.name = n.value);
     return el("div", { class: "rsetrow" }, [
-      el("div", { class: "rsetmain" }, [d, n]),
+      el("div", { class: "rsetmain" }, [d, el("span", { class: "muted small", text: "to" }), d2, n]),
       el("div", { class: "rsetneed" }, R_ROLES.map((ro) => { const i = el("input", { type: "number", min: "0", max: "4", value: String((e.need || {})[ro.k] || 0), "aria-label": `${ro.label} needed`, style: "width:56px" }); i.onchange = () => (e.need[ro.k] = Math.max(0, Math.min(4, Number(i.value) || 0))); return el("label", { class: "small" }, [el("span", { class: "muted", text: ro.label }), i]); })),
       el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { st.events = st.events.filter((x) => x !== e); renderSRoster(true); } }),
     ]);
@@ -5803,7 +5862,7 @@ function rSetupBox() {
 }
 async function rSaveSetup() {
   const st = rSetup, [start, end] = qRange(st.y, st.q), err = $("rs-err");
-  const events = st.events.filter((e) => e.date).map((e) => ({ id: e.id, date: e.date, kind: e.kind || "special", name: norm(e.name) || "Service", need: { director: 0, stories: 0, slides: 0, chat: 0, ...e.need } }));
+  const events = st.events.filter((e) => e.date).map((e) => ({ id: e.id, date: e.date, to: e.to && e.to > e.date ? e.to : "", kind: e.kind || "special", name: norm(e.name) || "Service", need: { director: 0, stories: 0, slides: 0, chat: 0, ...e.need } }));
   if (events.some((e) => e.date < start || e.date > end)) { err.textContent = `Keep every date between ${fmtDate(start, false)} and ${fmtDate(end)}.`; return; }
   if (!events.length) { err.textContent = "Add at least one serving day."; return; }
   if (!st.deadline) { err.textContent = "Set the bad dates deadline."; return; }
