@@ -143,6 +143,7 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .plpost[open] > summary { border-bottom: 1px solid var(--line); }
 .plbody { padding: 14px; display: grid; gap: 12px; }
 .pushbox { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 8px 0; border-radius: 10px; background: var(--info-soft); color: var(--ink); }
+.ccard.locked { cursor: default; opacity: .85; }
 .upnext { display: grid; gap: 10px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid #f1b9b4; border-radius: 14px; background: #fbdcd9; color: #3b1412; min-width: 0; }
 /* pastel red in both day and night mode, so the text and pills inside always use the light colours */
 .upnext .label { color: #3b1412 !important; }
@@ -4743,13 +4744,17 @@ const cPlan = (c) => ({ status: "Draft", objective: "", look: "", refs: [], file
 const cPStatus = (c) => (P_STATUSES.includes(cPlan(c).status) ? cPlan(c).status : "Draft");
 const cIsPic = (c) => inList(c.pics, sMe());
 const cCanPlan = (c) => !!sMe() && (sApprover() || cIsPic(c));
+// Until a content plan is approved, only its PICs, the cores and the heads can open it (Maxine: members
+// shouldn't see their names on ideas that aren't final). Comments stay with PICs, cores and heads.
+const cCanSee = (c) => sApprover() || cIsPic(c) || cPStatus(c) === "Approved";
+const cCanTalk = (c) => !!sMe() && (sApprover() || cIsPic(c));
 const cCanBrief = (c) => !!sMe() && (sApprover() || (cIsPic(c) && cPStatus(c) === "Approved"));
 const sCanBrief = () => !!sMe() && (sApprover() || scamps.some((c) => !c.archived && cCanBrief(c)));
 const liveCamps = () => scamps.filter((c) => !c.archived).sort((a, b) => String(a.start || "9").localeCompare(String(b.start || "9")) || String(a.name).localeCompare(String(b.name)));
 const itemBriefed = (it) => !!it.postId && sposts.some((p) => p.id === it.postId);
 function plannedItems() {
   const out = [];
-  for (const c of liveCamps()) for (const it of cPlan(c).items || []) if (!itemBriefed(it)) out.push({ ...it, camp: c });
+  for (const c of liveCamps()) if (cCanSee(c)) for (const it of cPlan(c).items || []) if (!itemBriefed(it)) out.push({ ...it, camp: c });
   return out;
 }
 const campLink = (c) => { scOpen = c.id; location.hash = `#camp/${c.id}`; };
@@ -4977,6 +4982,11 @@ function renderSCamps() {
   if (!c) {
     const card = (c) => {
       const ps = cPStatus(c), items = cPlan(c).items || [], n = sposts.filter((p) => p.campaignId === c.id).length;
+      if (!cCanSee(c)) return el("div", { class: "ccard locked", title: "Opens once the content plan is approved" }, [
+        el("div", { class: "filters", style: "justify-content:space-between" }, [el("b", { text: c.name }), el("span", { class: "pill p-idle", text: "Being planned" })]),
+        el("span", { class: "muted small", text: c.start || c.end ? `${fmtDate(c.start, false) || "?"} – ${fmtDate(c.end) || "?"}` : "No dates yet" }),
+        el("span", { class: "small muted", text: "🔒 The PICs are still planning this. You'll see the ideas once the content plan is approved." }),
+      ]);
       return el("button", { class: "ccard", type: "button", onclick: () => campLink(c) }, [
         el("div", { class: "filters", style: "justify-content:space-between" }, [el("b", { text: c.name }), el("span", { class: `pill ${P_PILL[ps]}`, text: P_LABEL[ps] })]),
         el("span", { class: "muted small", text: c.start || c.end ? `${fmtDate(c.start, false) || "?"} – ${fmtDate(c.end) || "?"}` : "No dates yet" }),
@@ -4993,6 +5003,12 @@ function renderSCamps() {
       live.length ? el("div", { class: "cgrid" }, live.map(card)) : el("p", { class: "emptyline", text: connected ? "No campaigns yet." : "Loading…" }),
       old.length ? el("details", {}, [el("summary", { class: "small muted", text: `Archived (${old.length})` }), el("div", { class: "cgrid", style: "margin-top:12px" }, old.map(card))]) : "",
     );
+    return;
+  }
+  if (!cCanSee(c)) {
+    $("scamps-out").replaceChildren(
+      el("button", { class: "linkbtn", type: "button", style: "justify-self:start; padding-left:0", text: "‹ All campaigns", onclick: () => { scOpen = null; location.hash = "#scamps"; } }),
+      el("div", { class: "panel empty" }, [el("h3", { text: `🔒 ${c.name} is still being planned` }), el("p", { text: "The PICs are working on the content plan. You'll be able to see the ideas once it's approved." })]));
     return;
   }
   const pl = cPlan(c), ps = cPStatus(c), items = [...(pl.items || [])].sort((x, y) => String(x.date || "9").localeCompare(String(y.date || "9")) || String(x.time || "").localeCompare(String(y.time || "")));
@@ -5043,7 +5059,7 @@ function renderSCamps() {
       (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
     ]));
   } else briefKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write the objective (a description and reference links are optional), then add the posts you're planning below and send the content plan for approval." : "The PICs haven't written the brief yet." }));
-  briefKids.push(el("div", {}, el("button", { class: "btn sm quiet", type: "button", text: "Comment on the brief", onclick: () => planFeedback(c, "") })));
+  if (cCanTalk(c)) briefKids.push(el("div", {}, el("button", { class: "btn sm quiet", type: "button", text: "Comment on the brief", onclick: () => planFeedback(c, "") })));
   kids.push(el("div", { class: "sbox" }, briefKids));
   // 3. Planned posts, each with its own team and comments
   const postKids = [el("div", { class: "filters", style: "justify-content:space-between" }, [
@@ -5077,7 +5093,7 @@ function renderSCamps() {
         it.ref ? el("div", { class: "field" }, [el("span", { class: "label", text: "Reference" }), el("a", { class: "sref", href: it.ref, target: "_blank", rel: "noopener noreferrer", text: it.ref })]) : null,
         notes.length ? el("div", { style: "display:grid; gap:8px" }, notes.map((m) => el("div", { class: "scomment" + (m.kind === "changes" ? " chg" : "") }, [el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), el("span", { text: fmtDate(m.at) })]), m.text ? el("p", { text: m.text }) : null]))) : null,
         el("div", { class: "inline", style: "flex-wrap:wrap" }, [
-          post ? null : el("button", { class: "btn sm line", type: "button", text: "Comment on this post", onclick: () => planFeedback(c, it.id) }),
+          post || !cCanTalk(c) ? null : el("button", { class: "btn sm line", type: "button", text: "Comment on this post", onclick: () => planFeedback(c, it.id) }),
           cCanPlan(c) && !post ? el("button", { class: "btn sm quiet", type: "button", text: "Edit", onclick: () => openPlan(c, true) }) : null,
         ]),
       ]),
@@ -5098,7 +5114,7 @@ function renderSCamps() {
       m.text ? el("p", { text: m.text }) : null,
     ]));
   }
-  if (sMe()) {
+  if (cCanTalk(c)) {
     const cm = el("textarea", { id: "pc-cm", rows: "3", placeholder: sApprover() ? "Feedback on the content plan or one of the posts. Be specific and kind." : "Write a comment" }); cm.value = keepCm;
     const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:100%; max-width:100%; min-width:0; flex:1 1 200px" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
     const decide = sApprover() && ps === "In review";
@@ -5109,7 +5125,7 @@ function renderSCamps() {
       decide ? el("button", { class: "btn sm ok", type: "button", text: "Approve content plan", onclick: () => planComment(c, "approved") }) : null,
     ]));
   }
-  kids.push(el("div", { class: "sbox" }, fb));
+  if (cCanTalk(c)) kids.push(el("div", { class: "sbox" }, fb));   // the plan discussion is for PICs, cores and heads
   const posts = sposts.filter((p) => p.campaignId === c.id).sort(sSort);
   kids.push(sSection("Briefs in this campaign", posts.map((p) => sRow(p, "")), ps === "Approved" ? "No briefs yet. Use Make brief on the planned posts above." : "Briefs open up once the content plan is approved."));
   $("scamps-out").replaceChildren(...kids);
