@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// LifeGen Video Dashboard: who can read and change what.
+// LifeGen Media: who can read and change what.
 // Paste this into Firebase console › Firestore Database › Rules, replace
 // PASTE_OWNER_EMAIL with the owner's Google email (lowercase), and Publish.
 // Keep the real email out of this public file: only edit it in the console.

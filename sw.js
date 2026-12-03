@@ -1,4 +1,4 @@
-/* LifeGen Video Dashboard: shows phone notifications (sent by the pushAlert function)
+/* LifeGen Media: shows phone notifications (sent by the pushAlert function)
    and opens the right page when one is tapped. It doesn't cache anything. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

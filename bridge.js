@@ -1,4 +1,4 @@
-/* LifeGen Video Dashboard: Firebase bridge.
+/* LifeGen Media: Firebase bridge.
  *
  * The dashboard was first built as a claude.ai artifact, where it asks for its
  * services with claude.use("db" | "user" | "assets" | "downloads"). This file
@@ -40,7 +40,7 @@
   if (!configured) {
     document.addEventListener("DOMContentLoaded", () => gate(`
       <h1 style="font:800 1.8rem var(--font-display,system-ui);margin:0">Almost ready</h1>
-      <p style="margin:0;color:var(--muted,#9b9b9b);line-height:1.5">This copy of the LifeGen Video Dashboard isn't connected to Firebase yet. Paste the Firebase web config into <b>firebase-config.js</b> (see README.md).</p>`));
+      <p style="margin:0;color:var(--muted,#9b9b9b);line-height:1.5">This copy of LifeGen Media isn't connected to Firebase yet. Paste the Firebase web config into <b>firebase-config.js</b> (see README.md).</p>`));
     return;   // leave window.claude undefined: the dashboard shows its own notice
   }
 
@@ -128,7 +128,7 @@
   /* ---------- sign-in flow ---------- */
   function showSignIn(msg) {
     const g = gate(`
-      <h1 style="font:800 2rem var(--font-display,system-ui);margin:0">LifeGen Video Dashboard</h1>
+      <h1 style="font:800 2rem var(--font-display,system-ui);margin:0">LifeGen Media</h1>
       <p style="margin:0;color:var(--muted,#9b9b9b);line-height:1.5">${msg || "Sign in with the Google account Maxine added for you."}</p>
       <button type="button" id="lg-signin" style="${btn}">Sign in with Google</button>`);
     g.querySelector("#lg-signin").onclick = () => {

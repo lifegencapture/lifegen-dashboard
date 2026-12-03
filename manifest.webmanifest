@@ -1,6 +1,6 @@
 {
-  "name": "LifeGen Video Dashboard",
-  "short_name": "LifeGen",
+  "name": "LifeGen Media",
+  "short_name": "LifeGen Media",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

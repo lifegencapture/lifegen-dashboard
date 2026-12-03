@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// LifeGen Video Dashboard: uploaded files (review copies, screenshots, fonts, photos).
+// LifeGen Media: uploaded files (review copies, screenshots, fonts, photos).
 // Paste into Firebase console › Storage › Rules, replace PASTE_OWNER_EMAIL with the
 // owner's Google email (lowercase), and Publish. Firebase asks to let Storage read
 // Firestore (for the "who can sign in" list): allow it.

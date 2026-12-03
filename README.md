@@ -1,4 +1,4 @@
-# LifeGen Video Dashboard (web version)
+# LifeGen Media (web version)
 
 The same dashboard as the claude.ai version, running on **GitHub Pages** with **Google Firebase** for sign-in, data and files. People sign in with their Google account; no Claude account needed.
 
@@ -19,7 +19,7 @@ The data export (`lifegen-export/`) is kept **outside** this folder on purpose, 
 ## Step 1: Create the Firebase project (about 15 minutes)
 
 1. Go to **console.firebase.google.com** and sign in with the Google account that should own the dashboard (ideally a church or media-team account).
-2. **Create a project** called `LifeGen Video Dashboard`. Google Analytics: you can turn it off.
+2. **Create a project** called `LifeGen Video Dashboard` (the Firebase project keeps this name; the app is now called LifeGen Media). Google Analytics: you can turn it off.
 3. **Add a web app:** on the project home, click the `</>` (Web) icon, name it `dashboard`, don't tick Firebase Hosting, then **Register app**. Firebase shows a block like `const firebaseConfig = { apiKey: "...", ... }`. **Copy it and send it to Claude** (it's not a password).
 4. **Sign-in:** Build › **Authentication** › Get started › **Google** › Enable › pick a support email › Save.
 5. **Database:** Build › **Firestore Database** › Create database › choose a location close to you (e.g. `asia-southeast1` Singapore) › start in **production mode**.

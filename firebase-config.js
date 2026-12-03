@@ -1,4 +1,4 @@
-// Firebase settings for the LifeGen Video Dashboard.
+// Firebase settings for LifeGen Media.
 // These values are not secret: they only say which Firebase project to talk to.
 // Who can read or change anything is decided by the Firestore and Storage rules,
 // which live in the Firebase console (the owner's email is set there, not here).

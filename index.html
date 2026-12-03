@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LifeGen Video Dashboard</title>
+<title>LifeGen Media</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0b0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="LifeGen">
+<meta name="apple-mobile-web-app-title" content="LifeGen Media">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -6447,7 +6447,7 @@ async function checkFinalReminders() {
     for (const e of editorsOf(v)) { if (FORMER_EDITORS.some((f) => key(f) === key(e))) continue; const k = key(e); const due = videoDue(v), prev = byEditor.get(k); byEditor.set(k, { name: e, count: (prev?.count || 0) + 1, due: prev && prev.due < due ? prev.due : due }); }
   }
   for (const { name, count, due } of byEditor.values()) {
-    try { await db.doc(`notify/files-${key(name).replace(/[^a-z0-9]+/g, "-")}-${today}`).set({ type: "files-reminder", videoId: "", title: "Finished videos", to: [name], by: "LifeGen Video Dashboard", at: iso, sent: false, count, due, text: `Reminder: ${count} finished video${count === 1 ? " still needs" : "s still need"} files from you (due ${fmtDate(due)}). Your list is on your Home page.` }); } catch {}
+    try { await db.doc(`notify/files-${key(name).replace(/[^a-z0-9]+/g, "-")}-${today}`).set({ type: "files-reminder", videoId: "", title: "Finished videos", to: [name], by: "LifeGen Media", at: iso, sent: false, count, due, text: `Reminder: ${count} finished video${count === 1 ? " still needs" : "s still need"} files from you (due ${fmtDate(due)}). Your list is on your Home page.` }); } catch {}
   }
   for (const v of videos.filter((x) => needsFinal(x) && !x.demo)) {
     const approved = Date.parse(v.approvedAt || "") || 0, last = Date.parse(v.lastFinalReminderAt || "") || 0;
@@ -6455,7 +6455,7 @@ async function checkFinalReminders() {
     try {
       await db.doc("videos/" + v.id).update({ lastFinalReminderAt: iso });
       await db.doc(`notify/final-${v.id}-${today}`).set({
-        type: "final-reminder", videoId: v.id, title: videoTitle(v), to: editorsOf(v), by: "LifeGen Video Dashboard", at: iso, sent: false,
+        type: "final-reminder", videoId: v.id, title: videoTitle(v), to: editorsOf(v), by: "LifeGen Media", at: iso, sent: false,
         text: `Reminder: ${videoTitle(v)} is approved but its last step isn't done yet: ${finalStepText(v)}.`,
       });
     } catch { /* someone else may have just sent it */ }
@@ -6465,9 +6465,9 @@ async function checkFinalReminders() {
 /* ================= connect ================= */
 (async () => {
   if (!window.claude || !window.claude.use) { notice("The dashboard isn't connected to Firebase yet. See README.md."); $("btn-log").disabled = true; return; }
-  const timer = setTimeout(() => notice("Can't reach the video dashboard yet. Videos will appear once it connects."), 10000);
+  const timer = setTimeout(() => notice("Can't reach the dashboard yet. Videos will appear once it connects."), 10000);
   [db, user, assets, downloads] = await Promise.all(["db", "user", "assets", "downloads"].map((n) => claude.use(n)));
-  if (!db) { clearTimeout(timer); notice("Sign in to use the video dashboard."); $("btn-log").disabled = true; return; }
+  if (!db) { clearTimeout(timer); notice("Sign in to use the dashboard."); $("btn-log").disabled = true; return; }
   if (user) {
     [uid, me, isOwner] = await Promise.all([user.id(), user.me(), user.isOwner()]);
     if ((await user.can("data.write")) === false) { writeAccess = false; canWrite = false; notice("You have view-only access: you can look up any video, its colours, fonts and screenshots, and download the files. Ask a media head if you need to hand in videos."); }
@@ -6523,7 +6523,7 @@ async function checkFinalReminders() {
     openPendingVideo();
   }, (e) => {
     clearTimeout(timer);
-    notice(e.code === "revoked" ? "Your access to this page changed. Reload to continue." : "Lost connection to the video dashboard. Reload the page to reconnect.");
+    notice(e.code === "revoked" ? "Your access to this page changed. Reload to continue." : "Lost connection to the dashboard. Reload the page to reconnect.");
   });
 })();
 </script>

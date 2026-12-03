@@ -1,4 +1,4 @@
-/* LifeGen Video Dashboard: Telegram alerts.
+/* LifeGen Media: Telegram alerts.
  *
  * Whenever the dashboard writes a notification (new brief, draft for review,
  * changes needed, approval, final files…), this function posts it to the team's
@@ -80,7 +80,7 @@ exports.telegramAlert = onDocumentCreated(
     const greet = people.length ? `Hey ${people.length > 1 ? people.slice(0, -1).join(", ") + " and " + people[people.length - 1] : people[0]} 👋` : "Hey team 👋";
     const count = Number(n.count) || 0, vids = `${count} finished video${count === 1 ? "" : "s"}`;
     const due = n.due ? dueLine(n.due, count) : null;
-    const link = `👉 <a href="${LINK.value()}">Open the LifeGen Video Dashboard</a>`;
+    const link = `👉 <a href="${LINK.value()}">Open LifeGen Media</a>`;
     let lines;
     if (n.type === "files" && count) lines = [
       greet, "",
@@ -183,7 +183,7 @@ async function rosterReminders(db) {
   const done = new Set(bad.docs.map((b) => b.id));
   const to = people.filter((n) => !done.has(rKeyOf(id, n)));
   const when = left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`;
-  if (to.length) await db.collection("notify").add({ type: "roster", social: true, postId: "", campId: "", videoId: "", rosterId: id, title: `${label} bad dates`, text: `Please send your bad dates for ${label}: they're due ${when}. Open the dashboard and it pops up on your Home page.`, to, by: "LifeGen Video Dashboard", at: new Date().toISOString(), sent: false });
+  if (to.length) await db.collection("notify").add({ type: "roster", social: true, postId: "", campId: "", videoId: "", rosterId: id, title: `${label} bad dates`, text: `Please send your bad dates for ${label}: they're due ${when}. Open the dashboard and it pops up on your Home page.`, to, by: "LifeGen Media", at: new Date().toISOString(), sent: false });
   await logRef.set({ [id]: today }, { merge: true });
 }
 
@@ -203,7 +203,7 @@ async function serveReminders(db, force) {
     for (const r of await buildServeReminders(today, mode, people)) {
       const id = `${mode}|${r.dates[0]}|${r.dates.join(",")}|${r.name}`;
       if (log[id]) continue;
-      await db.collection("notify").add({ type: "serve", social: true, postId: "", campId: "", videoId: "", title: r.title, text: r.text, to: [r.name], by: "LifeGen Video Dashboard", at: new Date().toISOString(), sent: false });
+      await db.collection("notify").add({ type: "serve", social: true, postId: "", campId: "", videoId: "", title: r.title, text: r.text, to: [r.name], by: "LifeGen Media", at: new Date().toISOString(), sent: false });
       log[id] = new Date().toISOString();
     }
   }
@@ -250,7 +250,7 @@ exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-
   if (warn.length) {
     const s = await db.doc("settings/main").get();
     const to = ((s.exists && s.data().team) || []).filter((t) => t.role === "admin").map((t) => t.name);
-    if (to.length) await db.collection("notify").add({ type: "storage", videoId: "", title: "Upload space", text: warn.join(" "), to, by: "LifeGen Video Dashboard", at: doc.at, sent: false });
+    if (to.length) await db.collection("notify").add({ type: "storage", videoId: "", title: "Upload space", text: warn.join(" "), to, by: "LifeGen Media", at: doc.at, sent: false });
   }
   await ref.set(doc);
 });
