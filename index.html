@@ -136,6 +136,16 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .plshort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plpost[open] > summary { border-bottom: 1px solid var(--line); }
 .plbody { padding: 14px; display: grid; gap: 12px; }
+.upnext { display: grid; gap: 10px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); min-width: 0; }
+.uplist { display: grid; gap: 2px; }
+.uprow { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 6px; border-radius: 10px; text-align: left; font: inherit; color: inherit; background: none; border: 0; width: 100%; }
+button.uprow { cursor: pointer; }
+button.uprow:hover { background: var(--surface); }
+.update { display: grid; gap: 1px; }
+.kdrow { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.kdrow.past { opacity: 0.55; }
+.kdrow input[type=date] { width: 150px; }
+@media (max-width: 640px) { .uprow { grid-template-columns: 74px minmax(0, 1fr); } .uprow > .pill { grid-column: 2; justify-self: start; } .kdrow input[type=date] { width: 100%; } }
 .rosterpage { display: grid; gap: 16px; min-width: 0; }
 .rgrid { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
 .rrow { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
@@ -677,6 +687,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
         <button class="btn" type="button" id="btn-brief" hidden>+ New brief</button>
       </div>
     </div>
+    <div id="upnext" hidden></div>
     <div class="demobar" id="demobar" hidden><span><b>Demo mode.</b> Only the practice DEMO videos are showing. Nothing here notifies anyone.</span><span class="inline"><button class="btn sm quiet" type="button" id="demo-reset">Reset demo</button><button class="btn sm quiet" type="button" id="demo-off">Leave demo</button></span></div>
     <div class="filesalert" id="filesalert" role="alert" hidden></div>
     <div class="stats" id="stats"></div>
@@ -787,6 +798,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <div><div class="eyebrow label">Social media team</div><h1 class="hero" id="sh-hello">Hello</h1></div>
       <div class="headactions"><button class="btn" type="button" data-snew hidden>+ New post</button></div>
     </div>
+    <div id="sh-upnext" hidden></div>
     <div class="stats" id="sh-stats"></div>
     <div id="sh-out" class="view" style="gap:36px"></div>
   </section>
@@ -1290,6 +1302,17 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 </dialog>
 
 <!-- SOCIAL TEAM DIALOG -->
+<dialog id="kddlg" aria-labelledby="kd-title">
+  <form class="dlg" id="kdform" novalidate>
+    <div class="dlg-head"><div><div class="label">Media heads</div><h2 id="kd-title">Key dates</h2></div><button class="xbtn" type="button" id="kd-x" aria-label="Close">×</button></div>
+    <div class="dlg-body">
+      <p class="muted" style="margin:0">Events, rehearsals and mock runs. Each one shows under Coming up on the home page for the team you pick, for the 3 weeks before.</p>
+      <div class="files" id="kd-rows"></div>
+      <div><button class="btn sm line" type="button" id="kd-add">+ Add a date</button></div>
+    </div>
+    <div class="dlg-foot"><span class="err" id="kd-err"></span><div class="inline"><button class="btn quiet" type="button" id="kd-cancel">Cancel</button><button class="btn" type="submit">Save</button></div></div>
+  </form>
+</dialog>
 <dialog id="stdlg" aria-labelledby="st-title">
   <form class="dlg" id="stform" novalidate>
     <div class="dlg-head"><div><div class="label">Media heads</div><h2 id="st-title">Social team</h2></div><button class="xbtn" type="button" id="st-x" aria-label="Close">×</button></div>
@@ -1896,6 +1919,7 @@ function renderHome(admin) {
   $("h-editor").hidden = !admin;
 
   renderSpace(admin && realAdmin());
+  renderVideoUpnext();
   if (isViewer()) { renderViewerHome(); return; }
   if (admin) {
     F.hEditor = fillSelect($("h-editor"), allEditorNames().sort((a, b) => a.localeCompare(b)).map((n) => ({ value: key(n), label: n })), F.hEditor, "Whole team");
@@ -4664,6 +4688,7 @@ document.querySelectorAll("[data-snew]").forEach((b) => (b.onclick = () => openP
 function renderSHome() {
   const nm = sMe();
   $("sh-hello").textContent = nm ? `Hello, ${nm.split(" ")[0]}` : "Hello";
+  renderSocialUpnext();
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
   const month = todayISO().slice(0, 7);
   const cnt = (f) => sposts.filter(f).length;
@@ -4698,7 +4723,6 @@ function renderSHome() {
     ...plannedItems().filter((it) => inWeek(it.date)).map((it) => ({ d: it.date + (it.time || ""), n: ideaRow(it) })),
   ].sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.n);
   $("sh-out").replaceChildren(...[
-    (() => { const rr = rHomeRows(); return rr.length ? sSection("Serving roster", rr) : null; })(),
     plans.length ? sSection("Content plans", plans) : null,
     sSection("My to-dos", todo, "Nothing assigned to you right now."),
     review.length ? sSection("Waiting for review", review) : null,
@@ -5517,7 +5541,7 @@ const R_ROLES = [
 const R_DEPTS = [["socmed", "Social media"], ["design", "Design"], ["writer", "Writers"]];
 const R_KINDS = {
   sunday: { label: "Sunday service", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
-  youth: { label: "LifeGen Youth", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
+  youth: { label: "LifeGen Youth", need: { director: 1, stories: 1, slides: 0, chat: 0 } },
   prayer: { label: "LifeGen Prayer", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
   special: { label: "Special event", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
 };
@@ -5590,8 +5614,8 @@ function renderSRoster(force = false) {
     else kids.push(rBadBox(r, me));
   } else if (me && !build) kids.push(el("p", { class: "notice", style: "margin:0", text: "You're not on the serving roster yet. Ask Maxine, Lynn or Sandra to add your department under Team." }));
   if (build) kids.push(rWhoBox(r));
-  if (build) kids.push(rGridBox(r));
-  else if (!published) kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
+  if (published || build) kids.push(rGridBox(r));
+  else kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
   out.replaceChildren(...kids);
 }
 
@@ -5963,27 +5987,83 @@ async function rToSheet(r) {
 // Video editors who also serve on the social roster (e.g. a designer) can open the social space.
 const socialAlso = () => !socialOnly && !realAdmin() && rOnRoster(myName());
 
-/* ---- social home: a reminder for bad dates, and your next serving days ---- */
-function rHomeRows() {
-  const me = sMe(), out = [];
-  if (!me || !rOnRoster(me)) return out;
-  const go = () => (location.hash = "#sroster");
-  const row = (title, why, pill, cls) => el("div", { class: "row", role: "button", tabindex: "0", onclick: go, onkeydown: (e) => { if (e.key === "Enter") go(); } }, [
-    el("div", {}, [el("div", { class: "rt", text: title }), el("div", { class: "rmeta" }, [el("span", { class: "strong", style: "color:var(--ink)", text: why }), el("span", { class: "chipt", text: "Roster" })])]),
-    el("div", { class: "rright" }, [el("span", { class: `pill ${cls}`, text: pill }), el("span", { class: "arrow", text: "›" })]),
+
+/* ================= coming up (both home pages) =================
+   Key dates the heads keep (events, rehearsals, mock runs) plus each person's own reminders. */
+let keyDates = [];
+const KD_KINDS = { event: "Event", rehearsal: "Rehearsal", mockrun: "Mock run", deadline: "Deadline" };
+const KD_PILL = { event: "p-prog", rehearsal: "p-review", mockrun: "p-review", deadline: "p-soon" };
+const kdFor = (space, days = 35) => { const t = todayISO(), end = isoAdd(t, days); return keyDates.filter((k) => k.date && (k.to || k.date) >= t && k.date <= end && (k.space === "both" || k.space === space)).sort((a, b) => a.date.localeCompare(b.date)); };
+const whenText = (iso) => { const n = Math.round((Date.parse(iso) - Date.parse(todayISO())) / 864e5); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 0 ? `${-n} day${n === -1 ? "" : "s"} ago` : n < 7 ? `In ${n} days` : ""; };
+function upRow({ date, to, title, sub, pill, cls, go }) {
+  const w = whenText(date);
+  return el(go ? "button" : "div", { class: "uprow", type: go ? "button" : null, onclick: go || null }, [
+    el("div", { class: "update" }, [el("b", { text: fmtDate(date, false) + (to && to !== date ? ` – ${fmtDate(to, false)}` : "") }), el("span", { class: "muted small", text: w || wday(date) })]),
+    el("div", { style: "min-width:0" }, [el("div", { class: "strong", text: title }), sub ? el("div", { class: "muted small", text: sub }) : null]),
+    pill ? el("span", { class: `pill ${cls || "p-idle"}`, text: pill }) : el("span"),
   ]);
-  const t = todayISO();
-  for (const r of rSorted().filter((x) => x.end >= t)) {
+}
+function upCard(rows, space) {
+  const edit = realAdmin() && !sPreview();
+  if (!rows.length && !edit) return null;
+  return el("div", { class: "upnext" }, [
+    el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Coming up" }),
+      edit ? el("button", { class: "btn quiet sm", type: "button", text: "Edit key dates", onclick: () => openKeyDates() }) : null]),
+    rows.length ? el("div", { class: "uplist" }, rows) : el("p", { class: "hint", style: "margin:0", text: "No reminders. Add events, rehearsals and mock runs with Edit key dates." }),
+  ]);
+}
+const kdRows = (space) => kdFor(space, 21).slice(0, 8).map((k) => upRow({ date: k.date, to: k.to, title: k.title, sub: k.note, pill: KD_KINDS[k.kind] || "Event", cls: KD_PILL[k.kind] }));
+function renderVideoUpnext() {
+  const rows = [];
+  if (!isViewer() && !asAdmin() && myName()) {
+    const mine = videos.filter((v) => isMine(v) && OPEN.includes(st(v)) && v.dueDate).sort(byDue).slice(0, 3);
+    for (const v of mine) { const late = daysUntil(v.dueDate) < 0; rows.push(upRow({ date: v.dueDate, title: videoTitle(v), sub: st(v) === "Needs changes" ? "Changes needed: see the feedback" : late ? "Overdue" : "Your next due date", pill: late ? "Overdue" : "Due", cls: late ? "p-late" : "p-soon", go: () => openDialog("edit", v) })); }
+  }
+  const all = [...rows, ...kdRows("video")];
+  const card = upCard(all, "video");
+  $("upnext").replaceChildren(...(card ? [card] : [])); $("upnext").hidden = !card;
+}
+function renderSocialUpnext() {
+  const rows = [], me = sMe(), t = todayISO();
+  if (me && rOnRoster(me)) for (const r of rSorted().filter((x) => x.end >= t)) {
     if (r.status !== "published") {
-      if (!badDates[rKey(r.id, me)]) { const late = r.deadline && t > r.deadline; out.push(row(`${r.label} roster: your bad dates`, r.deadline ? `Enter the days you can't serve by ${dayText(r.deadline)}` : "Enter the days you can't serve", late ? "Overdue" : "To do", late ? "p-late" : "p-soon")); }
+      if (!badDates[rKey(r.id, me)]) { const late = r.deadline && t > r.deadline; rows.push(upRow({ date: r.deadline || t, title: `Send your bad dates for ${r.label}`, sub: `Every day you can't serve, ${fmtDate(r.start, false)} – ${fmtDate(r.end)}`, pill: late ? "Overdue" : "To do", cls: late ? "p-late" : "p-soon", go: () => (location.hash = "#sroster") })); }
       continue;
     }
-    const mine = [];
-    for (const e of rEvents(r)) if (e.date >= t) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) mine.push(`${dayText(e.date)} · ${ro.label}`);
-    if (mine.length) out.push(row(`You're serving: ${mine[0]}`, mine.length > 1 ? `Then ${mine.slice(1, 4).join(", ")}${mine.length > 4 ? ` and ${mine.length - 4} more` : ""}` : `${r.label} roster`, `${mine.length} to go`, "p-prog"));
+    for (const e of rEvents(r)) if ((e.to || e.date) >= t) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) rows.push(upRow({ date: e.date, to: e.to, title: `You're serving: ${ro.label}`, sub: e.name, pill: "Serving", cls: "p-ok", go: () => (location.hash = "#sroster") }));
   }
-  return out;
+  const card = upCard([...rows.slice(0, 4), ...kdRows("social")], "social");
+  $("sh-upnext").replaceChildren(...(card ? [card] : [])); $("sh-upnext").hidden = !card;
 }
+
+/* ---- heads edit the key dates ---- */
+let kdRowsEdit = [];
+function drawKeyDates() {
+  const t = todayISO();
+  $("kd-rows").replaceChildren(...(kdRowsEdit.length ? kdRowsEdit.map((k, i) => {
+    const d = el("input", { type: "date", value: k.date || "", "aria-label": "Date" }); d.onchange = () => (k.date = d.value);
+    const d2 = el("input", { type: "date", value: k.to || "", "aria-label": "Last day (optional)", title: "Last day (only if it runs over several days)" }); d2.onchange = () => (k.to = d2.value);
+    const ti = el("input", { value: k.title || "", maxlength: "70", placeholder: "e.g. Easter mock run", "aria-label": "What" }); ti.oninput = () => (k.title = ti.value);
+    const no = el("input", { value: k.note || "", maxlength: "90", placeholder: "Note (optional), e.g. 7pm, main hall", "aria-label": "Note" }); no.oninput = () => (k.note = no.value);
+    const sel = (opts, cur, set, label) => { const s = el("select", { "aria-label": label, style: "width:auto" }, Object.entries(opts).map(([v, l]) => el("option", { value: v, text: l }))); s.value = cur; s.onchange = () => set(s.value); return s; };
+    return el("div", { class: "kdrow" + ((k.to || k.date) && (k.to || k.date) < t ? " past" : "") }, [
+      el("div", { class: "inline", style: "flex-wrap:wrap" }, [d, el("span", { class: "muted small", text: "to" }), d2,
+        sel(KD_KINDS, k.kind || "event", (v) => (k.kind = v), "Kind"), sel({ both: "Both teams", video: "Video team", social: "Social team" }, k.space || "both", (v) => (k.space = v), "Who sees it")]),
+      el("div", { class: "inline" }, [ti, el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { kdRowsEdit.splice(i, 1); drawKeyDates(); } })]), no,
+    ]);
+  }) : [el("p", { class: "hint", style: "margin:0", text: "No key dates yet." })]));
+}
+function openKeyDates() { kdRowsEdit = keyDates.map((k) => ({ ...k })).sort((a, b) => String(a.date).localeCompare(String(b.date))); $("kd-err").textContent = ""; drawKeyDates(); $("kddlg").showModal(); }
+$("kd-add").onclick = () => { kdRowsEdit.push({ id: sid(), date: "", to: "", title: "", note: "", kind: "event", space: "both" }); drawKeyDates(); const rs = $("kd-rows").lastElementChild; if (rs) rs.scrollIntoView({ block: "nearest" }); };
+$("kd-x").onclick = $("kd-cancel").onclick = () => $("kddlg").close();
+$("kdform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const items = kdRowsEdit.map((k) => ({ id: k.id || sid(), date: k.date || "", to: k.to && k.to > k.date ? k.to : "", title: norm(k.title), note: norm(k.note), kind: k.kind || "event", space: k.space || "both" }));
+  if (items.some((k) => !k.date || !k.title)) { $("kd-err").textContent = "Each key date needs a date and a name."; return; }
+  const keep = items.filter((k) => (k.to || k.date) >= isoAdd(todayISO(), -60));   // tidy away anything over two months old
+  try { await db.doc("settings/dates").set({ items: keep, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); $("kddlg").close(); toast("Key dates saved"); }
+  catch { $("kd-err").textContent = "Couldn't save. Only media heads can change key dates."; }
+});
 
 /* ---------- social team (heads only) ---------- */
 const stdlg = $("stdlg");
@@ -6140,8 +6220,9 @@ async function checkFinalReminders() {
   db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
   db.doc("content/sop-social").onSnapshot((s) => { sopSocial = s.exists ? s.data() : null; render(); }, () => {});
+  db.doc("settings/dates").onSnapshot((s) => { keyDates = (s.exists && s.data().items) || []; if (currentView === "home" || currentView === "shome") render(); }, () => {});
   db.collection("rosters").onSnapshot((snap) => { rosters = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
-  db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); if (currentView === "sroster") render(); }, () => {});
+  db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
   db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; socialLoaded = true; render(); }, () => {});
   db.collection("socialCampaigns").onSnapshot((snap) => { scamps = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (spdlg.open && spPost && !spForm) drawPost(); render(); }, () => {});
   db.collection("socialPosts").limit(2000).onSnapshot((snap) => {
