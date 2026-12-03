@@ -5685,7 +5685,7 @@ function rStepsBox(r) {
 function rOtherCal(start, end, events) {
   const have = new Set((events || []).map((e) => e.date + "|" + key(e.name)));
   const seen = new Set();
-  return keyDates.filter((k) => k.date >= start && k.date <= end && !have.has(k.date + "|" + key(k.title)))
+  return keyDates.filter((k) => k.space !== "video" && k.date >= start && k.date <= end && !have.has(k.date + "|" + key(k.title)))
     .filter((k) => { const id = k.date + key(k.title); if (seen.has(id)) return false; seen.add(id); return true; })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -5704,7 +5704,7 @@ function rOtherBox(start, end, events, onAdd) {
 function rCalEvents(start, end) {
   const serve = /service|prayer|anniversary|weekend|youth|lgy|easter|christmas|camp|conference|festival|baptism/i, skip = /rehears|meet|training|connect group|orientation|party|outing/i;
   const seen = new Set();
-  return keyDates.filter((k) => k.date >= start && k.date <= end && serve.test(k.title) && !skip.test(k.title))
+  return keyDates.filter((k) => k.space !== "video" && k.date >= start && k.date <= end && serve.test(k.title) && !skip.test(k.title))
     .filter((k) => { const id = k.date + key(k.title); if (seen.has(id)) return false; seen.add(id); return true; })
     .map((k) => {
       const wd = new Date(k.date + "T00:00:00Z").getUTCDay();
@@ -6121,7 +6121,7 @@ const kdFor = (space, days = 35) => { const t = todayISO(), end = isoAdd(t, days
 const whenText = (iso) => { const n = Math.round((Date.parse(iso) - Date.parse(todayISO())) / 864e5); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 0 ? `${-n} day${n === -1 ? "" : "s"} ago` : n < 7 ? `In ${n} days` : ""; };
 function upRow({ date, to, title, sub, pill, cls, go }) {
   const w = whenText(date);
-  return el(go ? "button" : "div", { class: "uprow", type: go ? "button" : null, onclick: go || null }, [
+  return el(go ? "button" : "div", { class: "uprow", type: go ? "button" : null, onclick: go || null, "data-d": date }, [
     el("div", { class: "update" }, [el("b", { text: fmtDate(date, false) + (to && to !== date ? ` – ${fmtDate(to, false)}` : "") }), el("span", { class: "muted small", text: w || wday(date) })]),
     el("div", { style: "min-width:0" }, [el("div", { class: "strong", text: title }), sub ? el("div", { class: "muted small", text: sub }) : null]),
     pill ? el("span", { class: `pill ${cls || "p-idle"}`, text: pill }) : el("span"),
@@ -6130,6 +6130,7 @@ function upRow({ date, to, title, sub, pill, cls, go }) {
 // Only things that are yours: when you're serving and what you need to hand in.
 function upCard(rows) {
   if (!rows.length) return null;
+  rows = [...rows].sort((a, b) => a.dataset.d.localeCompare(b.dataset.d));
   return el("div", { class: "upnext" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Coming up for you" }), el("div", { class: "uplist" }, rows)]);
 }
 const kdRows = (space) => kdFor(space, 21).slice(0, 8).map((k) => upRow({ date: k.date, to: k.to, title: k.title, sub: k.note, pill: KD_KINDS[k.kind] || "Event", cls: KD_PILL[k.kind] }));
@@ -6142,6 +6143,8 @@ function renderVideoUpnext() {
   { const me = myName(), t = todayISO();
     if (me && rOnRoster(me)) { const q = rBadQ(); if (badLoaded && !badDates[rKey(q.id, me)]) { const late = t > q.deadline; rows.push(upRow({ date: q.deadline, title: `Send your bad dates for ${q.label}`, sub: `Every day you can't serve, ${fmtDate(q.start, false)} – ${fmtDate(q.end)}`, pill: late ? "Overdue" : "To do", cls: late ? "p-late" : "p-soon", go: openBadDates })); } }
   }
+  // Production dates for editors (drafts due, rehearsals, mock runs) the heads add for the video team.
+  if (!isViewer() && myName()) { const t = todayISO(), end = isoAdd(t, 28); for (const k of keyDates.filter((k) => k.space === "video" && (k.to || k.date) >= t && k.date <= end).sort((a, b) => a.date.localeCompare(b.date))) rows.push(upRow({ date: k.date, to: k.to, title: k.title, sub: k.note, pill: KD_KINDS[k.kind] || "Event", cls: KD_PILL[k.kind] })); }
   const card = upCard(rows);
   $("upnext").replaceChildren(...(card ? [card] : [])); $("upnext").hidden = !card;
 }
