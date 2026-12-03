@@ -5590,8 +5590,8 @@ function renderSRoster(force = false) {
     else kids.push(rBadBox(r, me));
   } else if (me && !build) kids.push(el("p", { class: "notice", style: "margin:0", text: "You're not on the serving roster yet. Ask Maxine, Lynn or Sandra to add your department under Team." }));
   if (build) kids.push(rWhoBox(r));
-  if (published || build) kids.push(rGridBox(r));
-  else kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
+  if (build) kids.push(rGridBox(r));
+  else if (!published) kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
   out.replaceChildren(...kids);
 }
 
@@ -5612,7 +5612,7 @@ function bdStart(r, me) {
 }
 function bdMonth(r, y, m) {
   const first = new Date(Date.UTC(y, m, 1)), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), t = todayISO();
-  const evOn = {}; for (const e of rEvents(r)) for (let d = e.date; d <= (e.to || e.date); d = isoAdd(d, 1)) (evOn[d] = evOn[d] || []).push(e.name);
+  const evOn = {};   // members mark every day they're away; which days are serving days isn't shown
   const cells = Array.from({ length: first.getUTCDay() }, () => el("span"));
   for (let i = 1; i <= n; i++) {
     const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`, on = bdDraft.days.has(iso), ev = evOn[iso];
@@ -5630,14 +5630,12 @@ function rBadBox(r, me) {
   const editing = !doc || (bdDraft && bdDraft.id === k && bdDraft.editing);
   const pill = el("span", { class: `pill ${doc ? "p-ok" : late ? "p-late" : "p-soon"}`, text: doc ? `Sent ${fmtDate(doc.submittedAt, false)}` : late ? "Overdue" : r.deadline ? `Due ${dayText(r.deadline)}` : "Not sent yet" });
   const head = el("div", { class: "filters", style: "justify-content:space-between" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Your bad dates" }), pill]);
-  const missedOf = (ranges) => rEvents(r).filter((e) => ranges.some((x) => e.date <= (x.to || x.from) && (e.to || e.date) >= x.from));
   if (!editing) {
-    const rs = doc.ranges || [], missed = missedOf(rs);
+    const rs = doc.ranges || [];
     return el("div", { class: "sbox" }, [head,
       rs.length ? el("div", { class: "files" }, rs.map((x) => el("div", { class: "file" }, [el("span", { class: "strong small", text: rangeText(x) }), el("span", { class: "small", style: "text-align:right", text: x.note || "" })])))
-        : el("p", { class: "small", style: "margin:0", text: "You said you can serve any day this quarter." }),
+        : el("p", { class: "small", style: "margin:0", text: "You said you're free the whole quarter." }),
       doc.other ? el("p", { class: "small", style: "margin:0" }, [el("span", { class: "muted", text: "Also: " }), doc.other]) : null,
-      missed.length ? el("p", { class: "muted small", style: "margin:0", text: `Serving days you'll miss: ${missed.map((e) => `${fmtDate(e.date, false)} ${e.name}`).join(", ")}` }) : null,
       el("p", { class: "hint", style: "margin:0", text: "Sent to the heads and cores. Plans changed? You can still update it." }),
       el("div", {}, el("button", { class: "btn line sm", type: "button", text: "Change my bad dates", onclick: () => { bdStart(r, me); bdDraft.editing = true; renderSRoster(true); } })),
     ]);
@@ -5656,16 +5654,14 @@ function rBadBox(r, me) {
     if (final.some((x) => !x.note)) { err.textContent = "Give a reason for each date you're away."; return; }
     if (await rSaveBad(r, me, final, norm(bdDraft.other))) { bdDraft = null; renderSRoster(true); }
   };
-  const missed = missedOf(ranges);
   return el("div", { class: "sbox" }, [head,
-    el("p", { class: "muted", style: "margin:0", text: "Tap every day you can't serve. Days with a dot are serving days. Away for a week? Tap each day. Then add a reason and send it to the heads and cores." }),
+    el("p", { class: "muted", style: "margin:0", text: `Tap every day between ${fmtDate(r.start, false)} and ${fmtDate(r.end)} you can't serve (any day of the week). Away for a week? Tap each day. Then add a reason and send it to the heads and cores. You'll see your serving dates once the roster is out.` }),
     el("div", { class: "bdmonths" }, months),
     ranges.length ? el("div", { class: "field" }, [el("span", { class: "lbl", text: "Why you're away" }), el("div", { class: "files" }, reasonRows)]) : null,
-    missed.length ? el("p", { class: "small", style: "margin:0", text: `You'll miss ${plural(missed.length, "serving day")}: ${missed.map((e) => `${fmtDate(e.date, false)} ${e.name}`).join(", ")}.` }) : null,
     el("div", { class: "field" }, [el("span", { class: "lbl", text: "Anything else the heads should know?" }), other]),
     el("div", { class: "inline", style: "flex-wrap:wrap; justify-content:flex-end" }, [err,
       doc ? el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { bdDraft = null; renderSRoster(true); } }) : null,
-      ranges.length ? null : el("button", { class: "btn line", type: "button", text: "I can serve any day", onclick: () => send([]) }),
+      ranges.length ? null : el("button", { class: "btn line", type: "button", text: "I'm free the whole quarter", onclick: () => send([]) }),
       ranges.length ? el("button", { class: "btn", type: "button", text: `Send ${plural(bdDraft.days.size, "bad date")}`, onclick: () => send(ranges) }) : null,
     ]),
   ]);
