@@ -626,12 +626,17 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   .plitem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .plrow { grid-template-columns: 60px minmax(0, 1fr); }
   .plrow > :last-child { grid-column: 1 / -1; justify-self: start; }
-  body.sspace nav.main { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; gap: 0; justify-content: space-around; background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); }
-  body.sspace nav.main a { flex: 1 1 0; flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 0.56rem; letter-spacing: 0.06em; border: 0; margin: 0 !important; min-width: 0; }
+  /* Social tabs on phones: a big bottom bar you swipe sideways (Maxine: the squashed 7-across bar was too small). */
+  body.sspace nav.main { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; margin: 0; gap: 2px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  body.sspace nav.main::-webkit-scrollbar { display: none; }
+  body.sspace nav.main a { flex: 0 0 auto; min-width: 88px; flex-direction: column; align-items: center; gap: 5px; padding: 9px 12px; font-size: 0.72rem; letter-spacing: 0.05em; border: 0; border-radius: 12px; margin: 0 !important; scroll-snap-align: start; white-space: nowrap; }
+  body.sspace nav.main a[aria-current="page"] { background: var(--panel); }
   body.sspace nav.main a[aria-current="page"]::before { display: none; }
-  body.sspace nav.main a span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  body.sspace .nico { display: block; }
-  body.sspace .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  body.sspace nav.main a span { white-space: nowrap; }
+  body.sspace .nico { display: block; width: 25px; height: 25px; }
+  body.sspace .wrap { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+  /* Notifications: fill the phone's width instead of hanging off the left edge. */
+  .bellpanel { position: fixed; left: 12px; right: 12px; width: auto; top: var(--bell-top, 110px); max-height: calc(100dvh - var(--bell-top, 110px) - 24px); z-index: 60; }
   body.sspace .top-in { grid-template-areas: "logo right"; }
   body.sspace .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
   #sviewas button { padding: 5px 6px; }
@@ -1710,6 +1715,9 @@ function route() {
   document.querySelectorAll("nav.main a").forEach((a) => (a.dataset.view === currentView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   render();
   xmasUpdate();
+  // Keep the open social tab in view on the phone's swipeable bottom bar.
+  const cur = document.querySelector('body.sspace nav.main a[aria-current="page"]');
+  if (cur && innerWidth <= 640) cur.scrollIntoView({ block: "nearest", inline: "center" });
 }
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
@@ -2085,7 +2093,7 @@ function renderHome(admin) {
       stat("Approved", approved.filter((v) => thisMonth(v.approvedAt || v.deliveredAt)).length, `${plural(mine.filter((v) => st(v) === "Approved").length, "video")} all time`),
     );
     if (!myName()) {
-      fillKids($("sections"), el("div", { class: "panel empty" }, [el("h3", { text: "Pick your name to see your videos" }), el("p", { text: "Your briefs, deadlines and feedback show here once you choose your name." }), el("button", { class: "btn", type: "button", text: "Choose my name", onclick: openWelcome })]));
+      fillKids($("sections"), el("div", { class: "panel empty" }, [el("h3", { text: "Loading your videos…" }), el("p", { text: "Your briefs, deadlines and feedback show here in a moment." })]));
       return;
     }
     const finals = mine.filter(needsFinal);
@@ -4493,20 +4501,17 @@ $("sform").addEventListener("submit", async (e) => {
 
 /* ================= welcome / name claim ================= */
 const wdlg = $("wdlg"); let wPick = "";
-function openWelcome() {
-  if (!uid) { toast("Sign in to claude.ai to choose your name."); return; }
-  wPick = myName();
-  const taken = new Map(Object.entries(members).filter(([id]) => id !== uid).map(([, m]) => [key(m.name), true]));
-  const names = socialOnly ? sTeamNames().map((n) => ({ name: n })) : team();
-  const draw = () => $("w-names").replaceChildren(...names.map((t) => el("button", {
-    class: "chip", type: "button", "aria-pressed": String(key(t.name) === key(wPick)), disabled: taken.has(key(t.name)),
-    title: taken.has(key(t.name)) ? "Already taken" : "", text: t.name + (taken.has(key(t.name)) ? " (taken)" : ""),
-    onclick: () => { wPick = t.name; draw(); },
-  })));
-  draw(); $("w-err").textContent = ""; wdlg.showModal();
+// The name picker is gone for good (Maxine, 3 Dec 2026): everyone's name comes from their Google sign-in.
+// If it hasn't loaded yet, this just works it out again and opens their profile.
+async function openWelcome() {
+  if (myName()) { openProfile(); return; }
+  if (!uid) { toast("Still signing you in. Try again in a moment."); return; }
+  toast("Getting your name from your sign-in…");
+  await syncMyName();
+  if (myName()) { render(); openProfile(); } else toast("Couldn't work out your name. Ask Maxine to link your email in Team › Who can sign in.");
 }
 // Once a name is picked it's locked to that Claude account. Only the dashboard owner (Maxine) can reset it, in Team › Manage team & Drive.
-$("avatar").onclick = () => (myName() ? openProfile() : openWelcome());
+$("avatar").onclick = () => openWelcome();
 
 /* profile: photo and Telegram username, kept on the person's own members record */
 const pdlg = $("pdlg"); let pPhoto = "", pOldPhoto = "";
@@ -6422,6 +6427,7 @@ $("bell").onclick = (e) => {
   e.stopPropagation();
   const open = $("bellpanel").hidden;
   renderBell(); drawPushBox(); $("bellpanel").hidden = !open;
+  if (open) document.documentElement.style.setProperty("--bell-top", Math.round($("bell").getBoundingClientRect().bottom + 8) + "px");
   if (open) { try { localStorage.setItem("lg-seen", new Date().toISOString()); } catch {} setTimeout(() => { $("bell-n").hidden = true; }, 600); }
 };
 document.addEventListener("click", (e) => { if (!$("bellpanel").hidden && !e.target.closest(".bellwrap")) $("bellpanel").hidden = true; });
