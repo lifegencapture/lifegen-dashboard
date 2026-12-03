@@ -187,10 +187,34 @@ async function rosterReminders(db) {
   await logRef.set({ [id]: today }, { merge: true });
 }
 
+// Serving reminders (social team), from the Google Sheet: Monday 9am "you're on this week",
+// 7pm the day before "you're on tomorrow". Bell + phone notification (social alerts skip Telegram).
+const { buildServeReminders } = require("./serve.js");
+async function serveReminders(db, force) {
+  const now = new Date(Date.now() + 8 * 3600e3);   // Malaysia time
+  const today = now.toISOString().slice(0, 10), hour = now.getUTCHours(), monday = now.getUTCDay() === 1;
+  const modes = force ? [force] : [...(monday && hour === 9 ? ["week"] : []), ...(hour === 19 ? ["tomorrow"] : [])];
+  if (!modes.length) return;
+  const people = ((await db.doc("settings/social").get()).data() || {}).people || [];
+  const logRef = db.doc("settings/serveReminders"), log = ((await logRef.get()).data() || {}).sent || {};
+  const old = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+  for (const k of Object.keys(log)) if ((k.split("|")[1] || "") < old) delete log[k];
+  for (const mode of modes) {
+    for (const r of await buildServeReminders(today, mode, people)) {
+      const id = `${mode}|${r.dates[0]}|${r.dates.join(",")}|${r.name}`;
+      if (log[id]) continue;
+      await db.collection("notify").add({ type: "serve", social: true, postId: "", campId: "", videoId: "", title: r.title, text: r.text, to: [r.name], by: "LifeGen Video Dashboard", at: new Date().toISOString(), sent: false });
+      log[id] = new Date().toISOString();
+    }
+  }
+  await logRef.set({ sent: log, updatedAt: new Date().toISOString() });
+}
+
 exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
   const db = admin.firestore();
   await removeApprovedDrafts(db);
   try { await rosterReminders(db); } catch (e) { console.warn("roster reminders failed", e.message); }
+  try { await serveReminders(db); } catch (e) { console.warn("serving reminders failed", e.message); }
   const [files] = await admin.storage().bucket().getFiles({ autoPaginate: true });
   let bytes = 0;
   for (const f of files) bytes += Number(f.metadata.size) || 0;

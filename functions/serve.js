@@ -1,0 +1,101 @@
+/* Serving reminders for the social media team, straight from the Google Sheet
+ * "LIFEGEN MEDIA SERVICE SCHEDULE", tab "MEDIA SERVING SCHEDULE <year>" (shared as anyone-with-the-link).
+ * Rows used: EVENT DATE (with the event name in the row above), SLIDES, LIVE CHAT, SOCMED DIRECTOR, SOCMED.
+ * Edits in the sheet are picked up automatically, and next year's tab works the same way.
+ *
+ *   Monday 9am:      "You're serving this week" for everyone on Mon–Sun.
+ *   Day before, 7pm: "You're serving tomorrow".
+ */
+const SHEET_ID = "1gL2nmJuMsi6jqOCmjCTzWYppAPDeNPRqoUG7GsfL158";
+const ROLES = [
+  { row: "SOCMED DIRECTOR", label: "Socmed director" },
+  { row: "SOCMED", label: "IG stories" },
+  { row: "SLIDES", label: "Slides" },
+  { row: "LIVE CHAT", label: "Live chat" },
+];
+const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const key = (s) => String(s || "").trim().toLowerCase();
+
+function parseCsv(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// One year's tab → [{ date: "2026-12-06", name: "Sunday service", roles: { "Socmed director": ["Lynn"], ... } }]
+async function readYear(year) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent("MEDIA SERVING SCHEDULE " + year)}`;
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  const rows = parseCsv(await res.text());
+  const find = (label) => rows.findIndex((r) => key(r[0]).replace(/\s+/g, " ") === key(label));
+  const dateRow = find("EVENT DATE");
+  const roleRows = ROLES.map((ro) => ({ ...ro, i: find(ro.row) }));
+  // A missing tab makes Google send the first tab instead (an old schedule): only trust a tab with all the social rows.
+  if (dateRow < 1 || roleRows.some((r) => r.i < 0)) return [];
+  const out = [];
+  for (let c = 1; c < rows[dateRow].length; c++) {
+    const m = /^(\d{1,2})-([A-Za-z]{3})/.exec(String(rows[dateRow][c]).trim());
+    if (!m || MON[key(m[2])] === undefined) continue;
+    const date = new Date(Date.UTC(year, MON[key(m[2])], Number(m[1]))).toISOString().slice(0, 10);
+    const raw = String(rows[dateRow - 1][c] || "").replace(/\s+/g, " ").trim();
+    const wd = new Date(date + "T00:00:00Z").getUTCDay();
+    const name = raw ? raw.replace(/\b[A-Z][A-Z']+\b/g, (w) => (/^(LGY|LG|NYE|PFC|YA)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())) : wd === 0 ? "Sunday service" : "Service";
+    const roles = {};
+    for (const ro of roleRows) {
+      const names = String((rows[ro.i] || [])[c] || "").split(/[\n\/,&]+/).map((s) => s.trim()).filter(Boolean);
+      if (names.length) roles[ro.label] = names;
+    }
+    if (Object.keys(roles).length) out.push({ date, name, roles });
+  }
+  return out;
+}
+
+// "Sandra (1st half)" → { name: "Sandra", note: "1st half" }; "Max" → "Maximilian" via the social roster's short names.
+function canon(raw, people) {
+  const note = (/\(([^)]*)\)/.exec(raw) || [])[1] || "";
+  const bare = raw.replace(/\([^)]*\)/g, "").trim();
+  const k = key(bare);
+  const p = people.find((x) => key(x.name) === k) || people.find((x) => key(x.short) === k) || people.find((x) => key(x.name).split(" ")[0] === k);
+  return { name: p ? p.name : bare, note: note.trim() };
+}
+
+const dayText = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+// Who gets what. mode "week": events Mon–Sun of the week `today` is in; mode "tomorrow": events on today + 1.
+async function buildServeReminders(today, mode, people) {
+  const t = new Date(today + "T00:00:00Z");
+  let from, to;
+  if (mode === "week") { const back = (t.getUTCDay() + 6) % 7; from = new Date(t - back * 864e5); to = new Date(+from + 6 * 864e5); }
+  else { from = new Date(+t + 864e5); to = from; }
+  const a = from.toISOString().slice(0, 10), b = to.toISOString().slice(0, 10);
+  const years = [...new Set([a.slice(0, 4), b.slice(0, 4)])].map(Number);
+  const events = (await Promise.all(years.map(readYear))).flat().filter((e) => e.date >= a && e.date <= b).sort((x, y) => x.date.localeCompare(y.date));
+  const per = new Map();   // name → [{ e, role, note, with }]
+  for (const e of events) for (const [role, list] of Object.entries(e.roles)) {
+    const ppl = list.map((n) => canon(n, people));
+    for (const p of ppl) {
+      if (!per.has(p.name)) per.set(p.name, []);
+      per.get(p.name).push({ e, role, note: p.note, with: ppl.filter((x) => x.name !== p.name).map((x) => x.name) });
+    }
+  }
+  const line = (s) => `${dayText(s.e.date)}, ${s.e.name}: ${s.role}${s.note ? ` (${s.note})` : ""}${s.with.length ? ` with ${s.with.join(" & ")}` : ""}`;
+  const hi = (name) => { const p = people.find((x) => x.name === name); return (p && p.short) || name; };
+  return [...per.entries()].map(([name, slots]) => ({
+    name, dates: [...new Set(slots.map((s) => s.e.date))],
+    title: mode === "week" ? "You're serving this week" : "You're serving tomorrow",
+    text: mode === "week"
+      ? `Hi ${hi(name)}! You're serving this week 🙌 ${slots.map(line).join(" · ")}. Thank you for serving!`
+      : `Reminder: you're serving tomorrow, ${slots.map(line).join(" · ")}. See you there! 🙏`,
+  }));
+}
+
+module.exports = { buildServeReminders, readYear };
