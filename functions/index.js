@@ -151,9 +151,35 @@ async function removeApprovedDrafts(db) {
   }
 }
 
+// Bad dates for the serving roster: a reminder in the bell 3 days before, 1 day before and on the deadline (9am),
+// to everyone on the roster who hasn't sent theirs.
+const rKeyOf = (qid, name) => `${qid}__${String(name || "").trim().replace(/\s+/g, " ").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+async function rosterReminders(db) {
+  const now = new Date(Date.now() + 8 * 3600e3);   // Malaysia time
+  if (now.getUTCHours() !== 9) return;
+  const today = now.toISOString().slice(0, 10);
+  const snap = await db.collection("rosters").where("status", "==", "collecting").get();
+  if (snap.empty) return;
+  const cfg = (await db.doc("settings/social").get()).data() || {};
+  const people = [...(cfg.people || []).filter((p) => (p.depts || []).length).map((p) => p.name), ...Object.entries(cfg.headDepts || {}).filter(([, d]) => (d || []).length).map(([n]) => n)];
+  for (const d of snap.docs) {
+    const r = d.data();
+    if (!r.deadline) continue;
+    const left = Math.round((Date.parse(r.deadline) - Date.parse(today)) / 864e5);
+    if (![3, 1, 0].includes(left) || r.remindedOn === today) continue;
+    const bad = await db.collection("badDates").where("qid", "==", d.id).get();
+    const done = new Set(bad.docs.map((b) => b.id));
+    const to = people.filter((n) => !done.has(rKeyOf(d.id, n)));
+    const when = left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`;
+    if (to.length) await db.collection("notify").add({ type: "roster", social: true, postId: "", campId: "", videoId: "", rosterId: d.id, title: `${r.label} roster`, text: `Reminder: your bad dates for the ${r.label} roster are due ${when}. Roster tab › Your bad dates.`, to, by: "LifeGen Video Dashboard", at: new Date().toISOString(), sent: false });
+    await d.ref.update({ remindedOn: today });
+  }
+}
+
 exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
   const db = admin.firestore();
   await removeApprovedDrafts(db);
+  try { await rosterReminders(db); } catch (e) { console.warn("roster reminders failed", e.message); }
   const [files] = await admin.storage().bucket().getFiles({ autoPaginate: true });
   let bytes = 0;
   for (const f of files) bytes += Number(f.metadata.size) || 0;

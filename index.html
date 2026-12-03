@@ -136,6 +136,42 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .plshort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plpost[open] > summary { border-bottom: 1px solid var(--line); }
 .plbody { padding: 14px; display: grid; gap: 12px; }
+.rosterpage { display: grid; gap: 16px; min-width: 0; }
+.rgrid { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.rrow { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
+.rrow:first-child { border-top: 0; }
+.rhead { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--surface); }
+.rrow.past { opacity: 0.55; }
+.rrow.mine { box-shadow: inset 3px 0 0 var(--info); }
+.rdate { display: grid; gap: 2px; min-width: 0; }
+.rcell { display: grid; gap: 6px; min-width: 0; }
+.rlab { display: none; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rnames { display: flex; flex-wrap: wrap; gap: 4px; }
+.rname { font-size: 0.85rem; padding: 2px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+.rname.me { background: var(--info-soft); color: var(--info); border-color: transparent; font-weight: 600; }
+.rsel { padding: 6px 8px; font-size: 0.85rem; min-width: 0; width: 100%; }
+.rsel.warn { border-color: var(--late); background: var(--late-soft); }
+.bdadd { display: grid; grid-template-columns: 160px 160px minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.bdadd .field { margin: 0; }
+.file.past { opacity: 0.55; }
+.rsetlist { display: grid; gap: 8px; }
+.rsetrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.rsetmain { display: flex; gap: 8px; flex: 1 1 280px; min-width: 0; }
+.rsetmain input[type=date] { width: 150px; flex: none; }
+.rsetneed { display: flex; flex-wrap: wrap; gap: 8px; }
+.rsetneed label { display: grid; gap: 2px; }
+.deptchips { margin-top: 6px; }
+.deptchips .chip { font-size: 0.74rem; padding: 3px 10px; }
+@media (max-width: 760px) {
+  .rhead { display: none; }
+  .rrow { grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .rdate { grid-column: 1 / -1; }
+  .rlab { display: block; }
+  .rcell.none { display: none; }
+  .bdadd { grid-template-columns: 1fr 1fr; }
+  .bdadd .bdnote { grid-column: 1 / -1; }
+  .rsetmain { flex-wrap: wrap; }
+}
 @media (max-width: 640px) { .plpost > summary { grid-template-columns: 64px minmax(0, 1fr) 18px; gap: 8px 10px; } .plright { grid-column: 2 / 4; grid-row: 2; justify-self: start; } .plchev { grid-column: 3; grid-row: 1; } }
 .nameedit { font-weight: 600; width: 150px; max-width: 100%; padding: 6px 8px; }
 @media (max-width: 640px) {
@@ -577,6 +613,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
       <a href="#scal" data-view="scal" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg><span>Calendar</span></a>
       <a href="#sposts" data-view="sposts" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='4' width='5' height='16' rx='1'/><rect x='10' y='4' width='5' height='11' rx='1'/><rect x='17' y='4' width='4' height='7' rx='1'/></svg><span>Posts</span></a>
       <a href="#scamps" data-view="scamps" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 21V4M4 4h13l-2 4 2 4H4'/></svg><span>Campaigns</span></a>
+      <a href="#sroster" data-view="sroster" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3'/></svg><span>Roster</span></a>
       <a href="#steam" data-view="steam" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.5 3.1 5.2"/></svg><span>Team</span></a>
       <a href="#sbrand" data-view="sbrand" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'/></svg><span>Brand &amp; SOP</span></a>
       <a href="#team" data-view="team">Team</a>
@@ -766,6 +803,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
     </div>
     <div id="sposts-out"></div>
   </section>
+  <section class="view" id="v-sroster" hidden><div id="sroster-out" class="rosterpage"></div></section>
   <section class="view" id="v-steam" hidden>
     <div class="pagehead">
       <div><div class="eyebrow label">Social media team</div><h2 class="h2">Team</h2><p class="muted" style="margin:8px 0 0">Who's on the social team, their role, whether they've signed in, and what they're working on.</p></div>
@@ -1246,7 +1284,9 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
     <div class="dlg-head"><div><div class="label">Media heads</div><h2 id="st-title">Social team</h2></div><button class="xbtn" type="button" id="st-x" aria-label="Close">×</button></div>
     <div class="dlg-body">
       <p class="muted" style="margin:0">Everyone here can sign in with their Google account and sees only the Social content tab and Brand &amp; SOP. Cores can approve posts and set up campaigns; members are picked as PICs or team members per campaign. Media heads (Maxine, Mie Chelle, Li Jin) are always heads.</p>
+      <p class="muted small" style="margin:0">Departments decide who can be rostered for what: Social media (director if they're a core, plus IG stories), Design (slides) and Writers (live chat).</p>
       <div class="files" id="st-rows"></div>
+      <details><summary class="small muted">Media heads on the serving roster</summary><div class="files" id="st-heads" style="margin-top:8px"></div></details>
       <div class="inline" style="flex-wrap:wrap"><input id="st-name" maxlength="60" placeholder="Name" aria-label="Name" style="flex:1 1 120px"><input id="st-email" type="email" maxlength="120" placeholder="name@gmail.com" aria-label="Google email" style="flex:2 1 180px"><select id="st-role" aria-label="Role" style="width:auto"><option value="member">Member</option><option value="core">Core</option></select><button class="btn sm line" type="button" id="st-add">Add</button></div>
     </div>
     <div class="dlg-foot"><span class="err" id="st-err"></span><div class="inline"><button class="btn quiet" type="button" id="st-cancel">Cancel</button><button class="btn" type="submit">Save</button></div></div>
@@ -1496,7 +1536,7 @@ new MutationObserver(syncThemeIcon).observe(document.documentElement, { attribut
 syncThemeIcon();
 
 /* ================= routing ================= */
-const VIEWS = ["home", "lyrics", "recaps", "presentations", "openings", "overtures", "others", "team", "brand", "shome", "scal", "sposts", "scamps", "steam", "sbrand"];
+const VIEWS = ["home", "lyrics", "recaps", "presentations", "openings", "overtures", "others", "team", "brand", "shome", "scal", "sposts", "scamps", "steam", "sbrand", "sroster"];
 let currentView = "home", pendingVideo = null;
 // A link like lifegenvideo.my/#video/<id> opens that video straight away.
 function openPendingVideo() {
@@ -1523,7 +1563,7 @@ function route() {
   $("v-cat").hidden = !catView;
   $("v-team").hidden = currentView !== "team";
   $("v-brand").hidden = currentView !== "brand" && currentView !== "sbrand";
-  for (const v of ["shome", "scal", "sposts", "scamps", "steam"]) $("v-" + v).hidden = currentView !== v;
+  for (const v of ["shome", "scal", "sposts", "scamps", "steam", "sroster"]) $("v-" + v).hidden = currentView !== v;
   document.querySelectorAll("nav.main a").forEach((a) => (a.dataset.view === currentView ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   render();
 }
@@ -1576,7 +1616,7 @@ function render() {
   const admin = asAdmin(), viewer = isViewer();
   const sv = isSocialView(currentView);
   document.body.classList.toggle("sspace", sv);
-  $("spacebar").hidden = socialOnly || !realAdmin();
+  $("spacebar").hidden = socialOnly || !(realAdmin() || socialAlso());
   document.querySelectorAll("#spacebar a").forEach((a) => a.setAttribute("aria-current", String((a.dataset.space === "social") === sv)));
   $("sviewas").hidden = !sv || socialOnly || !realAdmin();
   document.querySelectorAll("#sviewas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === (sPreview() ? sViewAs : "head"))));
@@ -1591,7 +1631,7 @@ function render() {
   document.querySelectorAll("nav.main a").forEach((a) => { if (a.dataset.space === "social") a.hidden = !sv || (a.dataset.view === "steam" && !sApprover()); else if (sv) a.hidden = true; else if (a.dataset.view !== "team" && a.dataset.view !== "brand") a.hidden = false; });
   document.querySelector(".logo-link").setAttribute("href", sv ? "#shome" : "#home");
   if (socialOnly && !sv) { location.hash = "#shome"; return; }
-  if (!socialOnly && sv && connected && !realAdmin()) { location.hash = "#home"; return; }
+  if (!socialOnly && sv && connected && !realAdmin() && !socialAlso()) { location.hash = "#home"; return; }
   if (currentView === "steam" && connected && !sApprover()) { location.hash = "#shome"; return; }
   if (viewer && (currentView === "team" || currentView === "brand")) { location.hash = "#home"; return; }
   document.querySelector(".bellwrap").hidden = viewer;
@@ -1622,6 +1662,7 @@ function render() {
   else if (currentView === "sposts") renderSPosts();
   else if (currentView === "scamps") renderSCamps();
   else if (currentView === "steam") renderSTeam();
+  else if (currentView === "sroster") renderSRoster();
 }
 
 function weekLabel() {
@@ -4482,7 +4523,7 @@ const S_LABEL = { Brief: "Not started", "In progress": "In progress", "In review
 const S_PILL = { Brief: "p-idle", "In progress": "p-prog", "In review": "p-review", "Changes needed": "p-changes", Approved: "p-ok", Posted: "p-due" };
 const S_COLOR = { Brief: "var(--idle)", "In progress": "var(--info)", "In review": "var(--review)", "Changes needed": "var(--late)", Approved: "var(--ok)", Posted: "var(--line)" };
 const S_OPEN = ["Brief", "In progress", "Changes needed"];
-const S_VIEWS = ["shome", "scal", "sposts", "scamps", "steam", "sbrand"];
+const S_VIEWS = ["shome", "scal", "sposts", "scamps", "steam", "sbrand", "sroster"];
 const isSocialView = (v) => S_VIEWS.includes(v);
 const P_STATUSES = ["Draft", "In review", "Changes needed", "Approved"];
 const P_LABEL = { Draft: "Content plan not sent yet", "In review": "Content plan awaiting approval", "Changes needed": "Content plan sent back", Approved: "Content plan approved" };
@@ -4646,6 +4687,7 @@ function renderSHome() {
     ...plannedItems().filter((it) => inWeek(it.date)).map((it) => ({ d: it.date + (it.time || ""), n: ideaRow(it) })),
   ].sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.n);
   $("sh-out").replaceChildren(...[
+    (() => { const rr = rHomeRows(); return rr.length ? sSection("Serving roster", rr) : null; })(),
     plans.length ? sSection("Content plans", plans) : null,
     sSection("My to-dos", todo, "Nothing assigned to you right now."),
     review.length ? sSection("Waiting for review", review) : null,
@@ -5391,7 +5433,7 @@ function renderSTeam() {
     const seen = r.email ? seenText(r.email) : null;
     return el("tr", {}, [
       el("td", { class: "strong" }, [miniAvatar(r.name), r.name]),
-      el("td", {}, el("span", { class: `pill ${rolePill[r.role] || "p-idle"}`, text: roleText[r.role] || "Member" })),
+      el("td", {}, [el("span", { class: `pill ${rolePill[r.role] || "p-idle"}`, text: roleText[r.role] || "Member" }), (() => { const d = r.role === "head" ? ((socialCfg.headDepts || {})[r.name] || []) : (r.depts || []); return d.length ? el("div", { class: "muted small", style: "margin-top:4px", text: d.map((k) => (R_DEPTS.find((x) => x[0] === k) || [k, k])[1]).join(", ") }) : null; })()]),
       el("td", {}, r.role === "head" ? el("span", { class: "muted small", text: "Media head" }) : [el("div", { class: "small", style: "overflow-wrap:anywhere", text: r.email || "No email yet" }), el("div", { class: "small", style: seen ? "color:var(--ok)" : "color:var(--muted)", text: seen || (r.email ? "not signed in yet" : "can't sign in") })]),
       el("td", { class: picOf.length ? "" : "muted", text: picOf.join(", ") || "–" }),
       el("td", { class: onTeam.length ? "" : "muted", text: onTeam.join(", ") || "–" }),
@@ -5452,26 +5494,473 @@ async function saveCampaign(c) {
 $("sc-x").onclick = () => scdlg.close();
 $("scform").addEventListener("submit", (e) => e.preventDefault());
 
+/* ================= serving roster (social media team) =================
+   Each quarter: everyone on the roster enters their bad dates by a deadline, then the cores and
+   heads put the roster together (auto-fill, then tweak), publish it, and copy it into the Google Sheet. */
+const R_ROLES = [
+  { k: "director", label: "Director", dept: "socmed", core: true, sheet: "SOCMED DIRECTOR" },
+  { k: "stories", label: "IG stories", dept: "socmed", sheet: "SOCMED" },
+  { k: "slides", label: "Slide design", dept: "design", sheet: "SLIDES" },
+  { k: "chat", label: "Live chat", dept: "writer", sheet: "LIVE CHAT" },
+];
+const R_DEPTS = [["socmed", "Social media"], ["design", "Design"], ["writer", "Writers"]];
+const R_KINDS = {
+  sunday: { label: "Sunday service", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
+  youth: { label: "LifeGen Youth", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
+  prayer: { label: "LifeGen Prayer", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
+  special: { label: "Special event", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
+};
+const ROSTER_SHEET_ID = "1gL2nmJuMsi6jqOCmjCTzWYppAPDeNPRqoUG7GsfL158";
+let rosters = [], badDates = {}, rQid = null, rSetup = null, rEditing = false, rSheetMsg = "";
+
+const rPeople = () => {
+  const hd = socialCfg.headDepts || {};
+  return [
+    ...sHeads().filter((n) => (hd[n] || []).length).map((n) => ({ name: n, role: "head", depts: hd[n] })),
+    ...sPeople().map((p) => ({ ...p, depts: Array.isArray(p.depts) ? p.depts : [] })),
+  ];
+};
+const rShort = (n) => { const p = sPeople().find((x) => key(x.name) === key(n)); return (p && norm(p.short)) || n; };
+const rRostered = () => rPeople().filter((p) => p.depts.length);
+const rPool = (role) => rRostered().filter((p) => p.depts.includes(role.dept) && (!role.core || p.role === "core" || p.role === "head")).map((p) => p.name).sort((a, b) => a.localeCompare(b));
+const rKey = (qid, name) => `${qid}__${key(name).replace(/[^a-z0-9]+/g, "-")}`;
+const rBad = (qid, name) => ((badDates[rKey(qid, name)] || {}).ranges || []);
+const rAway = (qid, name, date) => rBad(qid, name).find((x) => date >= x.from && date <= (x.to || x.from));
+const rOnRoster = (name) => !!name && rRostered().some((p) => key(p.name) === key(name));
+const rCanBuild = () => sApprover();
+const rSorted = () => [...rosters].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+function rCur() {
+  const list = rSorted(), t = todayISO();
+  return (rQid && list.find((r) => r.id === rQid)) || list.find((r) => r.end >= t) || list[list.length - 1] || null;
+}
+const rEvents = (r) => [...((r && r.events) || [])].sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)));
+const rPicks = (r, ev, k) => (((r.assign || {})[ev.id] || {})[k] || []);
+const wday = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" });
+const dayText = (iso) => `${wday(iso)} ${fmtDate(iso, false)}`;
+const rangeText = (x) => (x.to && x.to !== x.from ? `${fmtDate(x.from, false)} – ${fmtDate(x.to, false)}` : dayText(x.from));
+function qRange(y, q) { const m = (q - 1) * 3; return [new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), new Date(Date.UTC(y, m + 3, 0)).toISOString().slice(0, 10)]; }
+function nextQuarter() { const d = new Date(); let y = d.getFullYear(), q = Math.floor(d.getMonth() / 3) + 2; if (q > 4) { q = 1; y++; } return { y, q }; }
+const mkEvent = (date, kind, name) => ({ id: sid(), date, kind, name: name || R_KINDS[kind].label, need: { ...R_KINDS[kind].need } });
+function genEvents(start, end, o) {
+  const out = [];
+  for (let d = new Date(start + "T00:00:00Z"); d.toISOString().slice(0, 10) <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10), wd = d.getUTCDay(), dom = d.getUTCDate();
+    if (o.youth && wd === 6) out.push(mkEvent(iso, "youth"));
+    if (o.sunday && wd === 0) out.push(mkEvent(iso, "sunday"));
+    if (o.prayer && wd === 2 && dom >= 8 && dom <= 14) out.push(mkEvent(iso, "prayer"));
+  }
+  return out;
+}
+function rNotify(r, to, text) { sNotifyRaw("roster", `${r.label} roster`, to, text, { rosterId: r.id }); }
+
+/* ---- the page ---- */
+function renderSRoster(force = false) {
+  const out = $("sroster-out");
+  if (!force && out.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  const r = rCur(), me = sMe(), build = rCanBuild();
+  const list = rSorted();
+  const qSel = list.length > 1 ? el("select", { "aria-label": "Quarter", style: "width:auto" }, list.map((x) => { const o = el("option", { value: x.id, text: x.label }); if (r && x.id === r.id) o.selected = true; return o; })) : null;
+  if (qSel) qSel.onchange = () => { rQid = qSel.value; rEditing = false; rSheetMsg = ""; renderSRoster(true); };
+  const kids = [el("div", { class: "pagehead" }, [
+    el("div", {}, [el("div", { class: "eyebrow label", text: "Social media team" }), el("h2", { class: "h2", text: "Serving roster" }),
+      el("p", { class: "muted", style: "margin:8px 0 0", text: r ? `${r.label} · ${fmtDate(r.start, false)} – ${fmtDate(r.end)}` : "Each quarter: everyone enters their bad dates, then the cores put the roster together." })]),
+    el("div", { class: "headactions" }, [qSel,
+      build ? el("button", { class: "btn line", type: "button", text: "+ New quarter", onclick: () => { rSetup = rNewSetup(); renderSRoster(true); } }) : null]),
+  ])];
+  if (rSetup && build) { kids.push(rSetupBox()); out.replaceChildren(...kids); return; }
+  if (!r) {
+    kids.push(el("p", { class: "emptyline", text: build ? "No roster yet. Start one with + New quarter." : "No roster yet. You'll get a notification when it's time to enter your bad dates." }));
+    out.replaceChildren(...kids); return;
+  }
+  const published = r.status === "published";
+  if (me && rOnRoster(me)) {
+    if (published) kids.push(rMineBox(r, me));
+    else kids.push(rBadBox(r, me));
+  } else if (me && !build) kids.push(el("p", { class: "notice", style: "margin:0", text: "You're not on the serving roster yet. Ask Maxine, Lynn or Sandra to add your department under Team." }));
+  if (build) kids.push(rWhoBox(r));
+  if (published || build) kids.push(rGridBox(r));
+  else kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
+  out.replaceChildren(...kids);
+}
+
+/* ---- bad dates: each person ---- */
+function rBadBox(r, me) {
+  const doc = badDates[rKey(r.id, me)], ranges = (doc && doc.ranges) || [];
+  const late = r.deadline && todayISO() > r.deadline;
+  const from = el("input", { type: "date", id: "bd-from", min: r.start, max: r.end, "aria-label": "From" });
+  const to = el("input", { type: "date", id: "bd-to", min: r.start, max: r.end, "aria-label": "To (optional)" });
+  const note = el("input", { id: "bd-note", maxlength: "80", placeholder: "Note (optional), e.g. overseas", "aria-label": "Note" });
+  from.onchange = () => { to.min = from.value || r.start; if (to.value && to.value < from.value) to.value = ""; };
+  const err = el("span", { class: "err" });
+  const missed = rEvents(r).filter((e) => ranges.some((x) => e.date >= x.from && e.date <= (x.to || x.from)));
+  return el("div", { class: "sbox" }, [
+    el("div", { class: "filters", style: "justify-content:space-between" }, [
+      el("span", { class: "label", style: "color:var(--ink)", text: "Your bad dates" }),
+      el("span", { class: `pill ${doc ? "p-ok" : late ? "p-late" : "p-due"}`, text: doc ? `Sent ${fmtDate(doc.submittedAt, false)}` : late ? "Overdue" : r.deadline ? `Due ${dayText(r.deadline)}` : "Not sent yet" }),
+    ]),
+    el("p", { class: "muted", style: "margin:0", text: `Add every day you can't serve between ${fmtDate(r.start, false)} and ${fmtDate(r.end)}. Away for a few days? Pick the first and last day. Each one saves straight away.` }),
+    ranges.length ? el("div", { class: "files" }, ranges.map((x, i) => el("div", { class: "file" }, [
+      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: rangeText(x) }), x.note ? el("div", { class: "muted small", text: x.note }) : null]),
+      el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => rSaveBad(r, me, ranges.filter((_, j) => j !== i)) }),
+    ]))) : el("p", { class: "hint", style: "margin:0", text: doc ? "No bad dates: you can serve any day this quarter." : "No bad dates added yet." }),
+    el("div", { class: "bdadd" }, [
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "From" }), from]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "To (if more than a day)" }), to]),
+      el("label", { class: "field bdnote" }, [el("span", { class: "lbl", text: "Note" }), note]),
+      el("button", { class: "btn sm", type: "button", text: "Add", onclick: () => {
+        if (!from.value) { err.textContent = "Pick a date first."; return; }
+        const t = to.value && to.value > from.value ? to.value : "";
+        rSaveBad(r, me, [...ranges, { from: from.value, to: t, note: note.value.trim() }].sort((a, b) => a.from.localeCompare(b.from)));
+      } }),
+    ]),
+    err,
+    missed.length ? el("p", { class: "small", style: "margin:0", text: `You'll miss ${plural(missed.length, "serving day")}: ${missed.map((e) => `${fmtDate(e.date, false)} (${e.name})`).join(", ")}.` }) : null,
+    !doc ? el("div", {}, el("button", { class: "btn line sm", type: "button", text: "I can serve every day this quarter", onclick: () => rSaveBad(r, me, []) })) : null,
+  ]);
+}
+async function rSaveBad(r, me, ranges) {
+  if (sBlock()) return;
+  try { await db.doc("badDates/" + rKey(r.id, me)).set({ qid: r.id, name: me, ranges, submittedAt: new Date().toISOString() }); toast(ranges.length ? "Bad dates saved" : "Saved: you can serve any day"); }
+  catch { toast("Couldn't save. Check your connection and try again."); }
+}
+
+/* ---- my serving days (after the roster is out) ---- */
+function rMineBox(r, me) {
+  const mine = [];
+  for (const e of rEvents(r)) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) mine.push([e, ro]);
+  const up = mine.filter(([e]) => e.date >= todayISO());
+  return el("div", { class: "sbox" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: `You're serving · ${mine.length}` }),
+    mine.length ? el("div", { class: "files" }, mine.map(([e, ro]) => el("div", { class: "file" + (e.date < todayISO() ? " past" : "") }, [
+      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: dayText(e.date) }), el("div", { class: "muted small", text: e.name })]),
+      el("span", { class: "pill p-prog", text: ro.label }),
+    ]))) : el("p", { class: "hint", style: "margin:0", text: "You're not on this quarter's roster." }),
+    up.length ? null : mine.length ? el("p", { class: "hint", style: "margin:0", text: "All done for this quarter. Thank you!" }) : null,
+    rBad(r.id, me).length ? el("p", { class: "muted small", style: "margin:0", text: `Your bad dates: ${rBad(r.id, me).map(rangeText).join(", ")}` }) : null,
+  ]);
+}
+
+/* ---- who has sent bad dates (cores and heads) ---- */
+function rWhoBox(r) {
+  const ppl = rRostered(), done = ppl.filter((p) => badDates[rKey(r.id, p.name)]), missing = ppl.filter((p) => !badDates[rKey(r.id, p.name)]);
+  return el("div", { class: "sbox" }, [
+    el("div", { class: "filters", style: "justify-content:space-between" }, [
+      el("span", { class: "label", style: "color:var(--ink)", text: `Bad dates · ${done.length} of ${ppl.length} in` }),
+      el("span", { class: "inline", style: "flex-wrap:wrap" }, [
+        r.deadline ? el("span", { class: "muted small", text: `Deadline ${dayText(r.deadline)}` }) : null,
+        missing.length && r.status !== "published" ? el("button", { class: "btn sm line", type: "button", text: `Nudge ${missing.length}`, onclick: () => { rNotify(r, missing.map((p) => p.name), `Please enter your bad dates for the ${r.label} roster${r.deadline ? ` by ${dayText(r.deadline)}` : ""}. Roster tab › Your bad dates.`); toast(`Reminder sent to ${plural(missing.length, "person", "people")}`); } }) : null,
+      ]),
+    ]),
+    missing.length ? el("div", { class: "small" }, [el("span", { class: "muted", text: "Not in yet: " }), missing.map((p) => p.name).join(", ")]) : el("p", { class: "small", style: "margin:0; color:var(--ok)", text: "Everyone's bad dates are in." }),
+    done.length ? el("details", {}, [el("summary", { class: "small muted", text: "See everyone's bad dates" }),
+      el("div", { class: "files", style: "margin-top:8px" }, done.map((p) => { const rs = rBad(r.id, p.name); return el("div", { class: "file" }, [el("span", { class: "strong small", text: p.name }), el("span", { class: "small " + (rs.length ? "" : "muted"), style: "text-align:right", text: rs.length ? rs.map((x) => rangeText(x) + (x.note ? ` (${x.note})` : "")).join(", ") : "free all quarter" })]); }))]) : null,
+  ]);
+}
+
+/* ---- the roster grid ---- */
+function rGridBox(r) {
+  const build = rCanBuild(), published = r.status === "published", edit = build && (!published || rEditing), me = sMe();
+  const evs = rEvents(r);
+  const counts = {};
+  for (const e of evs) for (const ro of R_ROLES) for (const n of rPicks(r, e, ro.k)) if (n) counts[n] = (counts[n] || 0) + 1;
+  const bar = el("div", { class: "filters", style: "justify-content:space-between" }, [
+    el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Roster" }), el("span", { class: `pill ${published ? "p-ok" : "p-idle"}`, text: published ? `Published ${fmtDate(r.publishedAt, false)}` : "Draft: only cores and heads see it" })]),
+    build ? el("span", { class: "inline", style: "flex-wrap:wrap" }, edit ? [
+      el("button", { class: "btn sm line", type: "button", text: "Auto-fill empty spots", onclick: () => rAutoFill(r) }),
+      el("button", { class: "btn sm quiet", type: "button", text: "Edit dates", onclick: () => { rSetup = rSetupFrom(r); renderSRoster(true); } }),
+      el("button", { class: "btn sm quiet", type: "button", text: "Clear", onclick: async () => { if (confirm("Clear every name from this roster?")) await rUpdate(r, { assign: {} }, "Roster cleared"); } }),
+      published ? el("button", { class: "btn sm", type: "button", text: "Done", onclick: () => { rEditing = false; renderSRoster(true); } })
+        : el("button", { class: "btn sm ok", type: "button", text: "Publish", onclick: () => rPublish(r) }),
+    ] : [
+      el("button", { class: "btn sm quiet", type: "button", text: "Edit roster", onclick: () => { rEditing = true; renderSRoster(true); } }),
+      el("button", { class: "btn sm line", type: "button", text: "Update Google Sheet", onclick: () => rToSheet(r) }),
+    ]) : null,
+  ]);
+  const head = el("div", { class: "rrow rhead" }, [el("span", { text: "Date" }), ...R_ROLES.map((ro) => el("span", { text: ro.label }))]);
+  const rows = evs.map((e) => {
+    const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
+    return el("div", { class: "rrow" + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
+      el("div", { class: "rdate" }, [el("b", { text: dayText(e.date) }), el("span", { class: "muted small", text: e.name })]),
+      ...R_ROLES.map((ro) => {
+        const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
+        if (!need && !picks.filter(Boolean).length) return el("div", { class: "rcell none" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "muted small", text: "–" })]);
+        if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n })) : [el("span", { class: "muted small", text: "Not filled" })])]);
+        const pool = rPool(ro);
+        return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...Array.from({ length: Math.max(need, picks.length) }, (_, i) => {
+          const cur = picks[i] || "";
+          const away = cur && rAway(r.id, cur, e.date), dup = cur && inEvent.filter((n) => key(n) === key(cur)).length > 1;
+          const s = el("select", { class: "rsel" + (away || dup ? " warn" : ""), "aria-label": `${ro.label} ${i + 1} on ${dayText(e.date)}`, title: away ? `${cur} has a bad date${away.note ? ": " + away.note : ""}` : dup ? `${cur} is already serving this day` : "" },
+            [el("option", { value: "", text: "—" }), ...[...new Set([...pool, ...(cur && !inList(pool, cur) ? [cur] : [])])].map((n) => {
+              const a = rAway(r.id, n, e.date), busy = key(n) !== key(cur) && inEvent.some((x) => key(x) === key(n));
+              const o = el("option", { value: n, text: n + (a ? " · bad date" : busy ? " · already on" : "") }); if (n === cur) o.selected = true; return o;
+            })]);
+          s.onchange = () => { const arr = [...picks]; while (arr.length <= i) arr.push(""); arr[i] = s.value; rUpdate(r, { [`assign.${e.id}.${ro.k}`]: arr }); };
+          return s;
+        })]);
+      }),
+    ]);
+  });
+  const fair = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const idle = rRostered().map((p) => p.name).filter((n) => !counts[n]);
+  return el("div", { class: "sbox" }, [
+    bar,
+    rSheetMsg ? el("p", { class: "notice", style: "margin:0; white-space:pre-wrap", text: rSheetMsg }) : null,
+    evs.length ? el("div", { class: "rgrid" }, [head, ...rows]) : el("p", { class: "muted", style: "margin:0", text: "No dates yet. Use Edit dates to add the services." }),
+    build && fair.length ? el("details", {}, [el("summary", { class: "small muted", text: "Turns per person" }),
+      el("p", { class: "small", style: "margin:8px 0 0; line-height:1.7", text: fair.map(([n, c]) => `${n} ${c}`).join(" · ") + (idle.length ? `\nNot on yet: ${idle.join(", ")}` : "") })]) : null,
+  ]);
+}
+async function rUpdate(r, fields, msg) {
+  if (sBlock()) return false;
+  try { await db.doc("rosters/" + r.id).update({ ...fields, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" }); if (msg) toast(msg); return true; }
+  catch { toast("Couldn't save. Only cores and media heads can change the roster."); return false; }
+}
+// Fills only the empty spots: fewest turns first (in that role, then overall), skipping bad dates,
+// people already serving that day, and anyone who served in the last 6 days when someone else is free.
+async function rAutoFill(r) {
+  const evs = rEvents(r), assign = JSON.parse(JSON.stringify(r.assign || {}));
+  const byRole = {}, all = {}, last = {};
+  const note = (n, k, d) => { byRole[n + "|" + k] = (byRole[n + "|" + k] || 0) + 1; all[n] = (all[n] || 0) + 1; if (!last[n] || last[n] < d) last[n] = d; };
+  for (const e of evs) for (const ro of R_ROLES) for (const n of ((assign[e.id] || {})[ro.k] || [])) if (n) note(n, ro.k, e.date);
+  const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+  const jitter = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
+  let filled = 0, short = 0;
+  for (const e of evs) {
+    const slot = (assign[e.id] = assign[e.id] || {});
+    for (const ro of R_ROLES) {
+      const need = Number((e.need || {})[ro.k]) || 0, arr = [...(slot[ro.k] || [])];
+      while (arr.length < need) arr.push("");
+      for (let i = 0; i < need; i++) {
+        if (arr[i]) continue;
+        const taken = R_ROLES.flatMap((x) => (x.k === ro.k ? arr : slot[x.k] || [])).filter(Boolean);
+        const cands = rPool(ro).filter((n) => !rAway(r.id, n, e.date) && !inList(taken, n));
+        if (!cands.length) { short++; continue; }
+        cands.sort((a, b) => {
+          const sa = (byRole[a + "|" + ro.k] || 0) * 10 + (all[a] || 0) * 3 + (last[a] && days(last[a], e.date) < 7 ? 25 : 0) + jitter(a + e.date);
+          const sb = (byRole[b + "|" + ro.k] || 0) * 10 + (all[b] || 0) * 3 + (last[b] && days(last[b], e.date) < 7 ? 25 : 0) + jitter(b + e.date);
+          return sa - sb;
+        });
+        arr[i] = cands[0]; note(cands[0], ro.k, e.date); filled++;
+      }
+      slot[ro.k] = arr;
+    }
+  }
+  if (await rUpdate(r, { assign })) toast(filled ? `Filled ${plural(filled, "spot")}${short ? `. ${short} couldn't be filled (everyone's away or already on)` : ""}. Check it over, then Publish.` : short ? `${short} spots can't be filled: everyone's away or already on.` : "Every spot is already filled.");
+}
+async function rPublish(r) {
+  const evs = rEvents(r);
+  const empty = evs.reduce((s, e) => s + R_ROLES.reduce((t, ro) => t + Math.max(0, (Number((e.need || {})[ro.k]) || 0) - rPicks(r, e, ro.k).filter(Boolean).length), 0), 0);
+  if (!confirm(`Publish the ${r.label} roster?${empty ? ` ${plural(empty, "spot")} still empty.` : ""} Everyone on it gets a notification with their dates.`)) return;
+  if (!(await rUpdate(r, { status: "published", publishedAt: new Date().toISOString(), publishedBy: sMe() || "" }, "Roster published"))) return;
+  const per = {};
+  for (const e of evs) for (const ro of R_ROLES) for (const n of rPicks(r, e, ro.k)) if (n) (per[n] = per[n] || []).push(`${fmtDate(e.date, false)} (${ro.label})`);
+  for (const [n, list] of Object.entries(per)) rNotify(r, [n], `The ${r.label} roster is out. You're serving: ${list.join(", ")}.`);
+}
+
+/* ---- setting up a quarter (dates, deadline, which roles each service needs) ---- */
+function rNewSetup() {
+  const { y, q } = nextQuarter(), [start, end] = qRange(y, q);
+  const dl = new Date(Date.UTC(y, (q - 1) * 3 - 1, 6)).toISOString().slice(0, 10);
+  return { y, q, deadline: dl >= todayISO() ? dl : "", events: genEvents(start, end, { sunday: true, youth: true, prayer: true }), opts: { sunday: true, youth: true, prayer: true } };
+}
+function rSetupFrom(r) { return { id: r.id, y: Number(r.start.slice(0, 4)), q: Math.floor(Number(r.start.slice(5, 7)) / 3) + 1, deadline: r.deadline || "", events: rEvents(r).map((e) => ({ ...e, need: { ...e.need } })), opts: { sunday: true, youth: true, prayer: true } }; }
+function rSetupBox() {
+  const st = rSetup, [start, end] = qRange(st.y, st.q);
+  const qS = el("select", { "aria-label": "Quarter", style: "width:auto", disabled: !!st.id }, [1, 2, 3, 4].map((n) => { const o = el("option", { value: String(n), text: `Q${n} (${["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][n - 1]})` }); if (n === st.q) o.selected = true; return o; }));
+  const yI = el("input", { type: "number", min: "2025", max: "2035", value: String(st.y), style: "width:96px", disabled: !!st.id, "aria-label": "Year" });
+  const regen = () => { const [s2, e2] = qRange(st.y, st.q); st.events = genEvents(s2, e2, st.opts); renderSRoster(true); };
+  qS.onchange = () => { st.q = Number(qS.value); regen(); };
+  yI.onchange = () => { st.y = Number(yI.value) || st.y; regen(); };
+  const dl = el("input", { type: "date", value: st.deadline || "", "aria-label": "Bad dates deadline" }); dl.onchange = () => (st.deadline = dl.value);
+  const tick = (k, label) => { const c = el("input", { type: "checkbox" }); c.checked = !!st.opts[k]; c.onchange = () => { st.opts[k] = c.checked; }; return el("label", { class: "tick" }, [c, el("span", { text: label })]); };
+  const err = el("span", { class: "err", id: "rs-err" });
+  const evRows = [...st.events].sort((a, b) => a.date.localeCompare(b.date)).map((e) => {
+    const d = el("input", { type: "date", value: e.date, min: start, max: end, "aria-label": "Date" }); d.onchange = () => (e.date = d.value);
+    const n = el("input", { value: e.name, maxlength: "60", "aria-label": "Event name" }); n.oninput = () => (e.name = n.value);
+    return el("div", { class: "rsetrow" }, [
+      el("div", { class: "rsetmain" }, [d, n]),
+      el("div", { class: "rsetneed" }, R_ROLES.map((ro) => { const i = el("input", { type: "number", min: "0", max: "4", value: String((e.need || {})[ro.k] || 0), "aria-label": `${ro.label} needed`, style: "width:56px" }); i.onchange = () => (e.need[ro.k] = Math.max(0, Math.min(4, Number(i.value) || 0))); return el("label", { class: "small" }, [el("span", { class: "muted", text: ro.label }), i]); })),
+      el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { st.events = st.events.filter((x) => x !== e); renderSRoster(true); } }),
+    ]);
+  });
+  return el("div", { class: "sbox" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: st.id ? "Edit dates" : "New quarter" }),
+    el("div", { class: "inline", style: "flex-wrap:wrap; align-items:flex-end" }, [
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Quarter" }), el("div", { class: "inline" }, [qS, yI])]),
+      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Bad dates due by" }), dl]),
+    ]),
+    st.id ? null : el("div", { class: "field" }, [el("span", { class: "lbl", text: "Serving days" }),
+      el("div", { class: "inline", style: "flex-wrap:wrap" }, [tick("sunday", "Every Sunday"), tick("youth", "Every Saturday (LifeGen Youth)"), tick("prayer", "2nd Tuesday (LifeGen Prayer)"),
+        el("button", { class: "btn sm quiet", type: "button", text: "Fill in the dates", onclick: regen }),
+        el("button", { class: "btn sm quiet", type: "button", text: "Use the events in the Google Sheet", onclick: () => rImportSheet(st) })])]),
+    el("p", { class: "hint", style: "margin:0", text: "Remove any day nobody serves, add special events, and set how many people each role needs (0 = not needed that day)." }),
+    el("div", { class: "rsetlist" }, evRows.length ? evRows : [el("p", { class: "muted small", style: "margin:0", text: "No dates yet." })]),
+    el("div", {}, el("button", { class: "btn sm line", type: "button", text: "+ Add a special event", onclick: () => { st.events.push(mkEvent(start, "special")); renderSRoster(true); } })),
+    el("div", { class: "inline", style: "flex-wrap:wrap; justify-content:flex-end" }, [err,
+      el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { rSetup = null; renderSRoster(true); } }),
+      el("button", { class: "btn", type: "button", text: st.id ? "Save dates" : "Start collecting bad dates", onclick: () => rSaveSetup() })]),
+  ]);
+}
+async function rSaveSetup() {
+  const st = rSetup, [start, end] = qRange(st.y, st.q), err = $("rs-err");
+  const events = st.events.filter((e) => e.date).map((e) => ({ id: e.id, date: e.date, kind: e.kind || "special", name: norm(e.name) || "Service", need: { director: 0, stories: 0, slides: 0, chat: 0, ...e.need } }));
+  if (events.some((e) => e.date < start || e.date > end)) { err.textContent = `Keep every date between ${fmtDate(start, false)} and ${fmtDate(end)}.`; return; }
+  if (!events.length) { err.textContent = "Add at least one serving day."; return; }
+  if (!st.deadline) { err.textContent = "Set the bad dates deadline."; return; }
+  const id = st.id || `${st.y}-Q${st.q}`, label = `Q${st.q} ${st.y}`, iso = new Date().toISOString();
+  if (!st.id && rosters.some((x) => x.id === id)) { err.textContent = `${label} already exists. Pick it from the list and use Edit dates.`; return; }
+  try {
+    if (st.id) {
+      const keep = new Set(events.map((e) => e.id)), cur = rosters.find((x) => x.id === st.id) || {};
+      const assign = Object.fromEntries(Object.entries(cur.assign || {}).filter(([k]) => keep.has(k)));
+      await db.doc("rosters/" + id).update({ events, deadline: st.deadline, assign, updatedAt: iso, updatedBy: sMe() || "" });
+      toast("Dates saved");
+    } else {
+      const r = { id, label, start, end, deadline: st.deadline, status: "collecting", events, assign: {}, createdAt: iso, createdBy: sMe() || "" };
+      await db.doc("rosters/" + id).set(r);
+      rNotify(r, rRostered().map((p) => p.name), `Time to enter your bad dates for the ${label} roster (${fmtDate(start, false)} – ${fmtDate(end)}), by ${dayText(st.deadline)}. Roster tab › Your bad dates.`);
+      toast(`${label} started. Everyone's been asked for their bad dates.`);
+    }
+    rQid = id; rSetup = null; renderSRoster(true);
+  } catch { err.textContent = "Couldn't save. Only cores and media heads can set up the roster."; }
+}
+
+/* ---- Google Sheet ---- */
+const MONTHS3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const colA1 = (i) => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+async function sheetsApi(path, opts) { await driveConnect(); return (await driveFetch("https://sheets.googleapis.com/v4/spreadsheets/" + path, opts)).json(); }
+async function rSheetTab(year) {
+  const id = socialCfg.rosterSheet || ROSTER_SHEET_ID;
+  const meta = await sheetsApi(`${id}?fields=sheets.properties(title,sheetId)`);
+  const tabs = (meta.sheets || []).map((s) => s.properties.title);
+  const yearTab = (y) => tabs.find((t) => /MEDIA SERV/i.test(t) && t.includes(String(y))) || null;
+  return { id, tab: yearTab(year), prev: yearTab(Number(year) - 1), tabs };
+}
+// The yearly schedule: event names in row 1, dates in the "EVENT DATE" row, one column per event.
+async function rReadTab(id, tab) {
+  const j = await sheetsApi(`${id}/values/${encodeURIComponent(`'${tab}'!A1:ZZ60`)}`);
+  const rows = j.values || [], dateRow = rows.findIndex((r) => /EVENT DATE/i.test(r[0] || ""));
+  if (dateRow < 0) throw new Error(`couldn't find the EVENT DATE row in “${tab}”`);
+  const nameRow = Math.max(0, dateRow - 1), year = Number((tab.match(/20\d\d/) || [])[0]) || new Date().getFullYear();
+  const cols = []; let y = year, prevM = -1;
+  for (let c = 1; c < (rows[dateRow] || []).length; c++) {
+    const m = String(rows[dateRow][c] || "").match(/(\d{1,2})(?:\s*-\s*\d{1,2})?[\s-]*([A-Za-z]{3,})/);
+    if (!m) continue;
+    const mi = MONTHS3.indexOf(m[2].slice(0, 3).toLowerCase()); if (mi < 0) continue;
+    if (prevM >= 9 && mi <= 2) y = year + 1;   // the last columns can run into January
+    prevM = mi;
+    cols.push({ c, date: `${y}-${String(mi + 1).padStart(2, "0")}-${String(Number(m[1])).padStart(2, "0")}`, name: String((rows[nameRow] || [])[c] || "").replace(/\s+/g, " ").trim() });
+  }
+  const roleRow = {}; for (const ro of R_ROLES) roleRow[ro.k] = rows.findIndex((r) => String(r[0] || "").trim().toUpperCase() === ro.sheet);
+  return { rows, cols, roleRow };
+}
+async function rImportSheet(st) {
+  const [start, end] = qRange(st.y, st.q);
+  try {
+    const { id, tab: t1, prev } = await rSheetTab(st.y);
+    const tab = t1 || prev;
+    if (!tab) { toast(`There's no MEDIA SERVING SCHEDULE ${st.y} tab in the Google Sheet yet. Use Fill in the dates instead.`); return; }
+    const { cols } = await rReadTab(id, tab);
+    const evs = cols.filter((x) => x.date >= start && x.date <= end && !/MEET|ADVANCE|DINNER|SESSION/i.test(x.name)).map((x) => {
+      const wd = new Date(x.date + "T00:00:00Z").getUTCDay(), nm = x.name.toUpperCase();
+      const kind = /PRAYER/.test(nm) ? "prayer" : /YOUTH|LGY/.test(nm) ? "youth" : wd === 0 && !x.name ? "sunday" : x.name ? "special" : wd === 6 ? "youth" : wd === 2 ? "prayer" : "special";
+      return mkEvent(x.date, kind, x.name ? x.name.replace(/\b\w+/g, (w) => (/^(LGY|LG|NYE|PFC)$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase())) : undefined);
+    });
+    if (!evs.length) { toast(`“${tab}” has no events between ${fmtDate(start, false)} and ${fmtDate(end)} yet.`); return; }
+    st.events = evs; renderSRoster(true); toast(`Took ${plural(evs.length, "event")} from “${tab}”. Check them over.`);
+  } catch (e) { toast("Couldn't read the Google Sheet: " + (e.message || "unknown error")); }
+}
+async function rToSheet(r) {
+  rSheetMsg = "Updating the Google Sheet…"; renderSRoster(true);
+  try {
+    const yr = r.start.slice(0, 4), { id, tab, prev } = await rSheetTab(yr);
+    if (!tab && !prev) throw new Error(`there's no MEDIA SERVING SCHEDULE ${yr} tab in the sheet yet. Once it's made, press Update Google Sheet again.`);
+    // This year's tab first; last year's tab can hold the first days of January.
+    const cols = [], roleRows = {};
+    for (const t of [tab, prev].filter(Boolean)) {
+      const rd = await rReadTab(id, t);
+      const missingRows = R_ROLES.filter((ro) => rd.roleRow[ro.k] < 0).map((ro) => ro.sheet);
+      if (missingRows.length) { if (t === tab) throw new Error(`“${t}” has no ${missingRows.join(", ")} row`); continue; }
+      roleRows[t] = rd.roleRow;
+      for (const x of rd.cols) cols.push({ ...x, tab: t, c: x.c, uid: t + "|" + x.c });
+    }
+    const used = new Set(), data = [], skipped = [], tabsUsed = new Set();
+    const words = (s) => new Set(String(s).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+    for (const e of rEvents(r)) {
+      const inTab = (t) => cols.filter((x) => x.tab === t && x.date === e.date && !used.has(x.uid));
+      const same = inTab(tab).length ? inTab(tab) : inTab(prev);
+      if (!same.length) { skipped.push(`${fmtDate(e.date, false)} ${e.name}`); continue; }
+      const ew = words(e.name), best = same.map((x) => ({ x, s: [...words(x.name)].filter((w) => ew.has(w)).length })).sort((a, b) => b.s - a.s)[0].x;
+      used.add(best.uid); tabsUsed.add(best.tab);
+      for (const ro of R_ROLES) {
+        const names = rPicks(r, e, ro.k).filter(Boolean);
+        if (names.length) data.push({ range: `'${best.tab}'!${colA1(best.c)}${roleRows[best.tab][ro.k] + 1}`, values: [[names.map(rShort).join("\n")]] });
+      }
+    }
+    if (data.length) await sheetsApi(`${id}/values:batchUpdate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valueInputOption: "RAW", data }) });
+    const where = [...tabsUsed].map((t) => `“${t}”`).join(" and ") || "the Google Sheet";
+    await rUpdate(r, { sheetSyncedAt: new Date().toISOString() });
+    rSheetMsg = `Updated ${where} in the Google Sheet: ${plural(rEvents(r).length - skipped.length, "date")}.` + (skipped.length ? `\nNot in the sheet, so left out: ${skipped.join(", ")}. Add those events to the sheet, then press Update Google Sheet again.` : "");
+  } catch (e) { rSheetMsg = "Couldn't update the Google Sheet: " + (e.message || "unknown error"); }
+  renderSRoster(true);
+}
+
+// Video editors who also serve on the social roster (e.g. a designer) can open the social space.
+const socialAlso = () => !socialOnly && !realAdmin() && rOnRoster(myName());
+
+/* ---- social home: a reminder for bad dates, and your next serving days ---- */
+function rHomeRows() {
+  const me = sMe(), out = [];
+  if (!me || !rOnRoster(me)) return out;
+  const go = () => (location.hash = "#sroster");
+  const row = (title, why, pill, cls) => el("div", { class: "row", role: "button", tabindex: "0", onclick: go, onkeydown: (e) => { if (e.key === "Enter") go(); } }, [
+    el("div", {}, [el("div", { class: "rt", text: title }), el("div", { class: "rmeta" }, [el("span", { class: "strong", style: "color:var(--ink)", text: why }), el("span", { class: "chipt", text: "Roster" })])]),
+    el("div", { class: "rright" }, [el("span", { class: `pill ${cls}`, text: pill }), el("span", { class: "arrow", text: "›" })]),
+  ]);
+  const t = todayISO();
+  for (const r of rSorted().filter((x) => x.end >= t)) {
+    if (r.status !== "published") {
+      if (!badDates[rKey(r.id, me)]) { const late = r.deadline && t > r.deadline; out.push(row(`${r.label} roster: your bad dates`, r.deadline ? `Enter the days you can't serve by ${dayText(r.deadline)}` : "Enter the days you can't serve", late ? "Overdue" : "To do", late ? "p-late" : "p-soon")); }
+      continue;
+    }
+    const mine = [];
+    for (const e of rEvents(r)) if (e.date >= t) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) mine.push(`${dayText(e.date)} · ${ro.label}`);
+    if (mine.length) out.push(row(`You're serving: ${mine[0]}`, mine.length > 1 ? `Then ${mine.slice(1, 4).join(", ")}${mine.length > 4 ? ` and ${mine.length - 4} more` : ""}` : `${r.label} roster`, `${mine.length} to go`, "p-prog"));
+  }
+  return out;
+}
+
 /* ---------- social team (heads only) ---------- */
 const stdlg = $("stdlg");
-let stRows = [];
+let stRows = [], stHeadDepts = {};
+// Department buttons for the serving roster (a person can be in more than one).
+function deptChips(list, who) {
+  return el("div", { class: "chips deptchips", role: "group", "aria-label": `Departments for ${who}` }, R_DEPTS.map(([k, label]) => {
+    const b = el("button", { class: "chip", type: "button", text: label, "aria-pressed": String(list.includes(k)) });
+    b.onclick = () => { const i = list.indexOf(k); if (i < 0) list.push(k); else list.splice(i, 1); b.setAttribute("aria-pressed", String(i < 0)); };
+    return b;
+  }));
+}
 function drawStRows() {
   $("st-rows").replaceChildren(...(stRows.length ? stRows.map((r, i) => el("div", { class: "file", style: "flex-wrap:wrap" }, [
-    el("div", { style: "min-width:0; flex:1 1 160px" }, [nameInput(r, "Name"), el("div", { class: "muted small", style: "overflow-wrap:anywhere", text: r.email || "no email: can't sign in yet" })]),
+    el("div", { style: "min-width:0; flex:1 1 160px" }, [nameInput(r, "Name"), el("div", { class: "muted small", style: "overflow-wrap:anywhere", text: r.email || "no email: can't sign in yet" }), deptChips((r.depts = Array.isArray(r.depts) ? r.depts : []), r.name)]),
     el("div", { class: "inline" }, [
       (() => { const s = el("select", { "aria-label": `Role for ${r.name}`, style: "width:auto; padding:6px 8px" }, [el("option", { value: "member", text: "Member" }), el("option", { value: "core", text: "Core" })]); s.value = r.role || "member"; s.onchange = () => (r.role = s.value); return s; })(),
       el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { stRows.splice(i, 1); drawStRows(); } }),
     ]),
   ])) : [el("p", { class: "hint", style: "margin:0", text: "Nobody added yet." })]));
+  $("st-heads").replaceChildren(...sHeads().map((n) => el("div", { class: "file", style: "flex-wrap:wrap" }, [
+    el("div", { style: "min-width:0; flex:1 1 160px" }, [el("div", { class: "strong small", text: n }), el("div", { class: "muted small", text: "Media head · pick a department only if they serve on the roster" }), deptChips((stHeadDepts[n] = stHeadDepts[n] || []), n)]),
+  ])));
 }
-function openSocialTeam() { if (sBlock()) return; stRows = sPeople().map((p) => ({ ...p, _orig: p.name })); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); }
+function openSocialTeam() { if (sBlock()) return; stRows = sPeople().map((p) => ({ ...p, depts: [...(p.depts || [])], _orig: p.name })); stHeadDepts = Object.fromEntries(Object.entries(socialCfg.headDepts || {}).map(([k, v]) => [k, [...v]])); $("st-err").textContent = ""; drawStRows(); stdlg.showModal(); }
 $("steam-manage").onclick = openSocialTeam;
 $("st-add").onclick = () => {
   const name = norm($("st-name").value), email = $("st-email").value.trim().toLowerCase();
   if (!name) { $("st-err").textContent = "Type their name."; return; }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("st-err").textContent = "Type a full email address, like name@gmail.com."; return; }
   if (stRows.some((r) => key(r.name) === key(name)) || inList(sHeads(), name)) { $("st-err").textContent = `${name} is already on the team.`; return; }
-  stRows.push({ name, email, role: $("st-role").value }); $("st-name").value = ""; $("st-email").value = ""; $("st-err").textContent = ""; drawStRows();
+  stRows.push({ name, email, role: $("st-role").value, depts: [] }); $("st-name").value = ""; $("st-email").value = ""; $("st-err").textContent = ""; drawStRows();
 };
 $("st-x").onclick = $("st-cancel").onclick = () => stdlg.close();
 $("stform").addEventListener("submit", async (e) => {
@@ -5481,6 +5970,7 @@ $("stform").addEventListener("submit", async (e) => {
   const renames = renamesOf(stRows);
   if (renames.length && !confirm(`Rename ${renames.map(([a, b]) => `${a} → ${b}`).join(", ")}? Their posts, campaigns and sign-in move to the new name.`)) return;
   const people = stRows.map(({ _orig, ...r }) => ({ ...r, name: norm(r.name) }));
+  stHeadDepts = Object.fromEntries(Object.entries(stHeadDepts).filter(([n, v]) => v.length && inList(sHeads(), n)));
   try {
     if (window.lgAccess) {
       const acc = { ...(await window.lgAccess.get()) };
@@ -5490,7 +5980,7 @@ $("stform").addEventListener("submit", async (e) => {
       for (const r of people) if (r.email) names[r.email] = r.name;
       await window.lgAccess.save(acc, names);
     }
-    await db.doc("settings/social").set({ people, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" });
+    await db.doc("settings/social").set({ people, headDepts: stHeadDepts, updatedAt: new Date().toISOString(), updatedBy: sMe() || "" }, { merge: true });
     const failed = renames.length ? await renameEverywhere(renames) : 0;
     stdlg.close(); toast(failed ? `Saved, but ${failed} item${failed === 1 ? "" : "s"} kept the old name. Try again.` : renames.length ? "Social team saved, names updated everywhere" : "Social team saved");
   } catch { $("st-err").textContent = "Couldn't save. Only media heads can change the social team."; }
@@ -5519,7 +6009,7 @@ function renderBell() {
   $("bell").setAttribute("aria-label", unread ? `Notifications, ${unread} new` : "Notifications");
   $("bell-list").replaceChildren(...(mine.length ? mine.slice(0, 30).map((n) => el("button", {
     class: "nitem" + (String(n.at) > seen ? " unread" : ""), type: "button",
-    onclick: () => { $("bellpanel").hidden = true; if (n.social) { if (n.campId) { scOpen = n.campId; location.hash = "#camp/" + n.campId; return; } if (!n.postId) { location.hash = "#shome"; return; } const p = sposts.find((x) => x.id === n.postId); if (p) openPost(p); else toast("That post has been removed."); return; } if (!n.videoId) { location.hash = "#home"; return; } const v = videos.find((x) => x.id === n.videoId); if (v) openDialog("edit", v); else toast("That video has been removed."); },
+    onclick: () => { $("bellpanel").hidden = true; if (n.social) { if (n.rosterId) { rQid = n.rosterId; location.hash = "#sroster"; return; } if (n.campId) { scOpen = n.campId; location.hash = "#camp/" + n.campId; return; } if (!n.postId) { location.hash = "#shome"; return; } const p = sposts.find((x) => x.id === n.postId); if (p) openPost(p); else toast("That post has been removed."); return; } if (!n.videoId) { location.hash = "#home"; return; } const v = videos.find((x) => x.id === n.videoId); if (v) openDialog("edit", v); else toast("That video has been removed."); },
   }, [el("span", { class: "nt", text: n.text }), el("span", { class: "nw", text: `${n.by ? n.by + " · " : ""}${fmtDate(n.at)}` })])) : [el("p", { class: "hint", text: myName() ? "Nothing yet. You'll see new briefs, drafts and feedback here." : "Choose your name (top right) to see your notifications." })]));
 }
 $("bell").onclick = (e) => {
@@ -5595,6 +6085,8 @@ async function checkFinalReminders() {
   db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
   db.doc("content/sop-social").onSnapshot((s) => { sopSocial = s.exists ? s.data() : null; render(); }, () => {});
+  db.collection("rosters").onSnapshot((snap) => { rosters = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
+  db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); if (currentView === "sroster") render(); }, () => {});
   db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; socialLoaded = true; render(); }, () => {});
   db.collection("socialCampaigns").onSnapshot((snap) => { scamps = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (spdlg.open && spPost && !spForm) drawPost(); render(); }, () => {});
   db.collection("socialPosts").limit(2000).onSnapshot((snap) => {

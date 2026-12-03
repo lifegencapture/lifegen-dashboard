@@ -45,11 +45,25 @@ service cloud.firestore {
     }
 
     // Social content: posts and campaigns, for the social media team and the media heads.
+    // Video editors who also serve on the social roster (e.g. designers) can take part too.
     match /socialPosts/{id} {
-      allow read, create, update, delete: if isAdmin() || isSocial();
+      allow read, create, update: if isEditor() || isSocial();
+      allow delete: if isAdmin() || isSocial();
     }
     match /socialCampaigns/{id} {
-      allow read, create, update, delete: if isAdmin() || isSocial();
+      allow read, create, update: if isEditor() || isSocial();
+      allow delete: if isAdmin() || isSocial();
+    }
+
+    // Serving roster: one doc per quarter (dates, who serves). Cores and heads build it; the app checks who's a core.
+    match /rosters/{id} {
+      allow read: if isAnyone();
+      allow create, update, delete: if isAdmin() || isSocial();
+    }
+    // Bad dates: one doc per person per quarter.
+    match /badDates/{id} {
+      allow read: if isAnyone();
+      allow create, update, delete: if isEditor() || isSocial();
     }
 
     // Notifications for the bell and Telegram.
