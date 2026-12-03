@@ -58,8 +58,8 @@ exports.telegramAlert = onDocumentCreated(
     // Social media team alerts are bell only for the Christmas pilot.
     if (n.social) { await snap.ref.update({ skipped: "social (bell only)" }); return; }
     // "Done" updates for the media heads (final uploaded to Drive, backed up to the NAS, files added,
-    // extra screen versions added) stay in the dashboard bell only: too many for the group chat.
-    if (["final", "files-done", "ratio-done"].includes(n.type)) { await snap.ref.update({ skipped: "done update (bell only)" }); return; }
+    // extra screen versions added) and draft comments stay in the bell + phone only: too many for the group chat.
+    if (["final", "files-done", "ratio-done", "comment"].includes(n.type)) { await snap.ref.update({ skipped: "done update (bell only)" }); return; }
     if (n.videoId) { const vd = await db.doc("videos/" + n.videoId).get(); if (vd.exists && vd.data().demo) { await snap.ref.update({ skipped: "demo video" }); return; } }
     const sw = await db.doc("settings/telegram").get();
     if (!(sw.exists && sw.data().on === true)) { await snap.ref.update({ held: true }); return; }

@@ -3144,8 +3144,23 @@ async function addComment() {
     $("cm-text").value = ""; $("cm-tc").value = ""; draft = { pin: null, draw: [] };
     if (markMode) setMarkMode(markMode); else drawOverlay();
     $("cm-clear").hidden = true; cmFilter = "current"; renderFeedback(); toast("Comment posted");
+    notifyComment(editing, note);
   } catch { $("cm-err").textContent = "Couldn't save the comment. Try again."; }
   finally { $("cm-add-btn").disabled = false; }
+}
+// Draft comments notify too: heads' comments go to the editor, the editor's go to the heads.
+// One notification per video every 20 minutes, so a run of comments isn't a run of pings
+// (the "Changes needed" message still sums them all up).
+const commentPinged = {};
+function notifyComment(v, note) {
+  if (!v || !v.id) return;
+  const now = Date.now();
+  if (commentPinged[v.id] && now - commentPinged[v.id] < 20 * 60e3) return;
+  commentPinged[v.id] = now;
+  const fromEditor = isMine(v) && !asAdmin();
+  const where = note.t != null ? ` at ${fmtTCd(note.t)}` : "";
+  const txt = note.text.length > 80 ? note.text.slice(0, 80) + "…" : note.text;
+  pushNotify("comment", v, fromEditor ? adminNames() : editorsOf(v), `${myName() || "Someone"} commented on ${note.v ? "v" + note.v + " of " : ""}${videoTitle(v)}${where}: "${txt}"`);
 }
 async function toggleResolved(i, val) {
   const fb = feedbackOf().map((f, j) => (j === i ? { ...f, resolved: val } : f));
