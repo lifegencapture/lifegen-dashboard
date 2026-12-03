@@ -123,7 +123,14 @@ async function removeApprovedDrafts(db) {
   const snap = await db.collection("videos").where("status", "in", ["Approved", "Done"]).get();
   for (const d of snap.docs) {
     const v = d.data(), cut = v.cut;
-    if (!cut || !cut.id || !String(cut.id).includes("~") || v.demo) continue;
+    if (!cut || !cut.id || v.demo) continue;
+    // Old drafts from the claude.ai version (no "~" in the id) were never moved to this storage and can't play.
+    // Once the video is approved with its finals in, just clear the dead link.
+    if (!String(cut.id).includes("~")) {
+      const anyFinal = validUrl(v.finalLink) || (v.ratios || []).some((r) => r.status !== "requested" && validUrl(r.link));
+      if (anyFinal) await d.ref.update({ cut: admin.firestore.FieldValue.delete(), draftRemoved: { v: cut.v || v.cutVersion || 1, name: cut.name || "", size: cut.size || 0, at: new Date().toISOString() } });
+      continue;
+    }
     const approved = Date.parse(v.approvedAt || v.updatedAt || "") || 0;
     if (!finalDone(v) || !approved || Date.now() - approved < GRACE) continue;
     const name = String(cut.id).split("~")[0];
