@@ -136,7 +136,13 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .plshort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plpost[open] > summary { border-bottom: 1px solid var(--line); }
 .plbody { padding: 14px; display: grid; gap: 12px; }
-.upnext { display: grid; gap: 10px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); min-width: 0; }
+.upnext { display: grid; gap: 10px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid #f1b9b4; border-radius: 14px; background: #fbdcd9; color: #3b1412; min-width: 0; }
+/* pastel red in both day and night mode, so the text and pills inside always use the light colours */
+.upnext .label { color: #3b1412 !important; }
+.upnext .muted { color: #8a4b47; }
+.upnext button.uprow:hover { background: rgba(255, 255, 255, 0.45); }
+.upnext .pill { background: rgba(255, 255, 255, 0.7); }
+.upnext .p-late { color: #c8312f; } .upnext .p-soon { color: #9a5a00; } .upnext .p-review { color: #6b4ed6; } .upnext .p-prog { color: #1f5fd1; } .upnext .p-ok { color: #1c7a46; } .upnext .p-idle { color: #5b5b5b; }
 .uplist { display: grid; gap: 2px; }
 .uprow { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 6px; border-radius: 10px; text-align: left; font: inherit; color: inherit; background: none; border: 0; width: 100%; }
 button.uprow { cursor: pointer; }
