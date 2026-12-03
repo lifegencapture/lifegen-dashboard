@@ -146,6 +146,16 @@ button.uprow:hover { background: var(--surface); }
 .kdrow.past { opacity: 0.55; }
 .kdrow input[type=date] { width: 150px; }
 @media (max-width: 640px) { .uprow { grid-template-columns: 74px minmax(0, 1fr); } .uprow > .pill { grid-column: 2; justify-self: start; } .kdrow input[type=date] { width: 100%; } }
+.rsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rsteps li { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); padding: 8px 10px; border-radius: 10px; background: var(--surface); }
+.rsteps li.now { color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.rsteps li.done { color: var(--ok); }
+.rnum { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; border: 1px solid currentColor; }
+.rsteps li.now .rnum { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.rnowtext { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.rnowtext > div { flex: 1 1 320px; min-width: 0; }
+.rsetmore > summary { cursor: pointer; color: var(--muted); }
+@media (max-width: 640px) { .rsteps { grid-template-columns: 1fr 1fr; } }
 .rosterpage { display: grid; gap: 16px; min-width: 0; }
 .rgrid { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
 .rrow { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
@@ -5601,25 +5611,83 @@ function renderSRoster(force = false) {
     el("div", {}, [el("div", { class: "eyebrow label", text: "Social media team" }), el("h2", { class: "h2", text: "Serving roster" }),
       el("p", { class: "muted", style: "margin:8px 0 0", text: r ? `${r.label} · ${fmtDate(r.start, false)} – ${fmtDate(r.end)}` : "Each quarter: everyone enters their bad dates, then the cores put the roster together." })]),
     el("div", { class: "headactions" }, [qSel,
-      build ? el("button", { class: "btn line", type: "button", text: "+ New quarter", onclick: () => { rSetup = rNewSetup(); renderSRoster(true); } }) : null]),
+      build && r && r.end >= todayISO() && !rSetup ? el("button", { class: "btn quiet", type: "button", text: "+ Next quarter", onclick: () => { rSetup = rNewSetup(); renderSRoster(true); } }) : null]),
   ])];
+  if (build && !rSetup && (!r || r.end < todayISO())) rSetup = rNewSetup();   // nothing running: go straight to starting the next quarter
   if (rSetup && build) { kids.push(rSetupBox()); out.replaceChildren(...kids); return; }
   if (!r) {
     kids.push(el("p", { class: "emptyline", text: build ? "No roster yet. Start one with + New quarter." : "No roster yet. You'll get a notification when it's time to enter your bad dates." }));
     out.replaceChildren(...kids); return;
   }
   const published = r.status === "published";
+  if (build) kids.push(rStepsBox(r));
   if (me && rOnRoster(me)) {
     if (published) kids.push(rMineBox(r, me));
     else kids.push(rBadBox(r, me));
   } else if (me && !build) kids.push(el("p", { class: "notice", style: "margin:0", text: "You're not on the serving roster yet. Ask Maxine, Lynn or Sandra to add your department under Team." }));
-  if (build) kids.push(rWhoBox(r));
-  if (published || build) kids.push(rGridBox(r));
+  if (build && !published) kids.push(rWhoBox(r));
+  if (published || (build && r.status === "drafting")) kids.push(rGridBox(r));
+  else if (build) { const ob = rOtherBox(r.start, r.end, r.events, (ev) => rUpdate(r, { events: [...(r.events || []), ev] }, `Added ${ev.name}, ${fmtDate(ev.date, false)}`)); if (ob) kids.push(el("div", { class: "sbox" }, [el("span", { class: "label", style: "color:var(--ink)", text: `Services on the roster · ${rEvents(r).length}` }), el("p", { class: "muted small", style: "margin:0", text: rEvents(r).map((e) => `${fmtDate(e.date, false)} ${e.name}`).join(" · ") }), ob, el("div", {}, el("button", { class: "btn sm quiet", type: "button", text: "Services & people needed", onclick: () => { rSetup = rSetupFrom(r); renderSRoster(true); } }))])); }
   else kids.push(el("p", { class: "muted", style: "margin:0", text: `The roster comes out after everyone's bad dates are in${r.deadline ? ` (by ${dayText(r.deadline)})` : ""}. You'll get a notification.` }));
   out.replaceChildren(...kids);
 }
 
-/* ---- bad dates: each person ---- */
+/* ---- what to do now (cores and heads): 1 bad dates → 2 build → 3 publish → 4 Google Sheet ---- */
+function rStep(r) {
+  if (r.status === "published") return r.sheetSyncedAt ? 5 : 4;
+  if (r.status === "drafting") { const empty = rEvents(r).some((e) => R_ROLES.some((ro) => rPicks(r, e, ro.k).filter(Boolean).length < (Number((e.need || {})[ro.k]) || 0))); return empty ? 2 : 3; }
+  return 1;
+}
+function rStepsBox(r) {
+  const step = rStep(r), ppl = rRostered(), inCount = ppl.filter((p) => badDates[rKey(r.id, p.name)]).length;
+  const late = r.deadline && todayISO() > r.deadline;
+  const names = ["Collect bad dates", "Build the roster", "Publish", "Update Google Sheet"];
+  const bar = el("ol", { class: "rsteps" }, names.map((n, i) => el("li", { class: i + 1 < step ? "done" : i + 1 === step ? "now" : "" }, [el("span", { class: "rnum", text: i + 1 < step ? "✓" : String(i + 1) }), el("span", { text: n })])));
+  const now = {
+    1: [`Everyone's been asked to mark the days they're away${r.deadline ? `, by ${dayText(r.deadline)}` : ""}. ${inCount} of ${ppl.length} have sent theirs.`,
+      late || inCount === ppl.length ? "Bad dates are in. Build the roster next." : `Nothing to do until then. Use Nudge below to remind anyone who hasn't sent theirs.`,
+      el("button", { class: "btn" + (late || inCount === ppl.length ? "" : " line"), type: "button", text: late || inCount === ppl.length ? "Build the roster" : "Build the roster now anyway", onclick: () => rUpdate(r, { status: "drafting" }) })],
+    2: ["Press Auto-fill empty spots to fill the roster around everyone's bad dates, then change any names you want in the roster below.", "", el("button", { class: "btn", type: "button", text: "Auto-fill empty spots", onclick: () => rAutoFill(r) })],
+    3: ["Every spot is filled. Check the roster below, then publish it. Everyone gets their serving dates.", "", el("button", { class: "btn ok", type: "button", text: "Publish", onclick: () => rPublish(r) })],
+    4: ["The roster is out. Copy the names into the Google Sheet.", "", el("button", { class: "btn", type: "button", text: "Update Google Sheet", onclick: () => rToSheet(r) })],
+    5: [`All done. The Google Sheet was updated ${fmtDate(r.sheetSyncedAt, false)}. If you change the roster, press Update Google Sheet again.`, "", null],
+  }[step];
+  return el("div", { class: "sbox rnow" }, [bar,
+    el("div", { class: "rnowtext" }, [el("div", {}, [el("div", { class: "label", style: "color:var(--ink)", text: "What to do now" }), el("p", { style: "margin:4px 0 0", text: now[0] }), now[1] ? el("p", { class: "muted small", style: "margin:4px 0 0", text: now[1] }) : null]), now[2]]),
+  ]);
+}
+// Every other event on the LifeGen calendars that quarter, so cores and heads can add any the team should cover.
+function rOtherCal(start, end, events) {
+  const have = new Set((events || []).map((e) => e.date + "|" + key(e.name)));
+  const seen = new Set();
+  return keyDates.filter((k) => k.date >= start && k.date <= end && !have.has(k.date + "|" + key(k.title)))
+    .filter((k) => { const id = k.date + key(k.title); if (seen.has(id)) return false; seen.add(id); return true; })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+function rOtherBox(start, end, events, onAdd) {
+  const list = rOtherCal(start, end, events);
+  if (!list.length) return null;
+  return el("details", { class: "rsetmore" }, [
+    el("summary", { class: "small", text: `Other events on the LifeGen calendars this quarter (${list.length}): add any the team should serve at` }),
+    el("div", { class: "files", style: "margin-top:10px" }, list.map((k) => el("div", { class: "file" }, [
+      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: k.title }), el("div", { class: "muted small", text: dayText(k.date) + (k.to ? ` – ${fmtDate(k.to, false)}` : "") })]),
+      el("button", { class: "btn sm line", type: "button", text: "+ Add to roster", onclick: () => onAdd({ ...mkEvent(k.date, "special", k.title), to: k.to || "" }) }),
+    ]))),
+  ]);
+}
+// Serving days for a quarter, from the key dates (which come from the LifeGen calendars); falls back to every Sunday.
+function rCalEvents(start, end) {
+  const serve = /service|prayer|anniversary|weekend|youth|lgy|easter|christmas|camp|conference|festival|baptism/i, skip = /rehears|meet|training|connect group|orientation|party|outing/i;
+  const seen = new Set();
+  return keyDates.filter((k) => k.date >= start && k.date <= end && serve.test(k.title) && !skip.test(k.title))
+    .filter((k) => { const id = k.date + key(k.title); if (seen.has(id)) return false; seen.add(id); return true; })
+    .map((k) => {
+      const wd = new Date(k.date + "T00:00:00Z").getUTCDay();
+      const kind = /prayer/i.test(k.title) ? "prayer" : /youth|lgy/i.test(k.title) ? "youth" : wd === 0 && /^lifegen service$/i.test(k.title) ? "sunday" : wd === 0 ? "sunday" : "special";
+      return { ...mkEvent(k.date, kind, k.title), to: k.to || "" };
+    });
+}
+
 /* ---- bad dates: each person taps the days they're away on a calendar, gives a reason, and sends it ---- */
 let bdDraft = null;   // { id, days: Set, notes: {from: reason}, other }
 const isoAdd = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -5745,7 +5813,7 @@ function rGridBox(r) {
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Roster" }), el("span", { class: `pill ${published ? "p-ok" : "p-idle"}`, text: published ? `Published ${fmtDate(r.publishedAt, false)}` : "Draft: only cores and heads see it" })]),
     build ? el("span", { class: "inline", style: "flex-wrap:wrap" }, edit ? [
       el("button", { class: "btn sm line", type: "button", text: "Auto-fill empty spots", onclick: () => rAutoFill(r) }),
-      el("button", { class: "btn sm quiet", type: "button", text: "Edit dates", onclick: () => { rSetup = rSetupFrom(r); renderSRoster(true); } }),
+      el("button", { class: "btn sm quiet", type: "button", text: "Services & people needed", onclick: () => { rSetup = rSetupFrom(r); renderSRoster(true); } }),
       el("button", { class: "btn sm quiet", type: "button", text: "Clear", onclick: async () => { if (confirm("Clear every name from this roster?")) await rUpdate(r, { assign: {} }, "Roster cleared"); } }),
       published ? el("button", { class: "btn sm", type: "button", text: "Done", onclick: () => { rEditing = false; renderSRoster(true); } })
         : el("button", { class: "btn sm ok", type: "button", text: "Publish", onclick: () => rPublish(r) }),
@@ -5783,7 +5851,8 @@ function rGridBox(r) {
   return el("div", { class: "sbox" }, [
     bar,
     rSheetMsg ? el("p", { class: "notice", style: "margin:0; white-space:pre-wrap", text: rSheetMsg }) : null,
-    evs.length ? el("div", { class: "rgrid" }, [head, ...rows]) : el("p", { class: "muted", style: "margin:0", text: "No dates yet. Use Edit dates to add the services." }),
+    evs.length ? el("div", { class: "rgrid" }, [head, ...rows]) : el("p", { class: "muted", style: "margin:0", text: "No dates yet. Use Services & people needed to add them." }),
+    edit ? rOtherBox(r.start, r.end, r.events, (ev) => rUpdate(r, { events: [...(r.events || []), ev] }, `Added ${ev.name}, ${fmtDate(ev.date, false)}`)) : null,
     build && fair.length ? el("details", {}, [el("summary", { class: "small muted", text: "Turns per person" }),
       el("p", { class: "small", style: "margin:8px 0 0; line-height:1.7", text: fair.map(([n, c]) => `${n} ${c}`).join(" · ") + (idle.length ? `\nNot on yet: ${idle.join(", ")}` : "") })]) : null,
   ]);
@@ -5839,45 +5908,64 @@ async function rPublish(r) {
 function rNewSetup() {
   const { y, q } = nextQuarter(), [start, end] = qRange(y, q);
   const dl = new Date(Date.UTC(y, (q - 1) * 3 - 1, 6)).toISOString().slice(0, 10);
-  return { y, q, deadline: dl >= todayISO() ? dl : "", events: genEvents(start, end, { sunday: true, youth: true, prayer: true }), opts: { sunday: true, youth: true, prayer: true } };
+  const cal = rCalEvents(start, end);
+  return { y, q, deadline: dl >= todayISO() ? dl : "", fromCal: cal.length > 0, events: cal.length ? cal : genEvents(start, end, { sunday: true, youth: false, prayer: true }), opts: { sunday: true, youth: false, prayer: true } };
 }
 function rSetupFrom(r) { return { id: r.id, y: Number(r.start.slice(0, 4)), q: Math.floor(Number(r.start.slice(5, 7)) / 3) + 1, deadline: r.deadline || "", events: rEvents(r).map((e) => ({ ...e, need: { ...e.need } })), opts: { sunday: true, youth: true, prayer: true } }; }
 function rSetupBox() {
   const st = rSetup, [start, end] = qRange(st.y, st.q);
   const qS = el("select", { "aria-label": "Quarter", style: "width:auto", disabled: !!st.id }, [1, 2, 3, 4].map((n) => { const o = el("option", { value: String(n), text: `Q${n} (${["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][n - 1]})` }); if (n === st.q) o.selected = true; return o; }));
   const yI = el("input", { type: "number", min: "2025", max: "2035", value: String(st.y), style: "width:96px", disabled: !!st.id, "aria-label": "Year" });
-  const regen = () => { const [s2, e2] = qRange(st.y, st.q); st.events = genEvents(s2, e2, st.opts); renderSRoster(true); };
+  const regen = (useCal = true) => { const [s2, e2] = qRange(st.y, st.q), cal = useCal ? rCalEvents(s2, e2) : []; st.fromCal = cal.length > 0; st.events = cal.length ? cal : genEvents(s2, e2, st.opts); renderSRoster(true); };
   qS.onchange = () => { st.q = Number(qS.value); regen(); };
   yI.onchange = () => { st.y = Number(yI.value) || st.y; regen(); };
   const dl = el("input", { type: "date", value: st.deadline || "", "aria-label": "Bad dates deadline" }); dl.onchange = () => (st.deadline = dl.value);
   const tick = (k, label) => { const c = el("input", { type: "checkbox" }); c.checked = !!st.opts[k]; c.onchange = () => { st.opts[k] = c.checked; }; return el("label", { class: "tick" }, [c, el("span", { text: label })]); };
   const err = el("span", { class: "err", id: "rs-err" });
   const evRows = [...st.events].sort((a, b) => a.date.localeCompare(b.date)).map((e) => {
+    st.touched = st.touched || null;
     const d = el("input", { type: "date", value: e.date, min: start, max: end, "aria-label": "Date" }); d.onchange = () => (e.date = d.value);
     const d2 = el("input", { type: "date", value: e.to || "", min: start, max: end, "aria-label": "Last day, if it runs over several days", title: "Last day (only for events over several days)" }); d2.onchange = () => (e.to = d2.value > e.date ? d2.value : "");
     const n = el("input", { value: e.name, maxlength: "60", "aria-label": "Event name" }); n.oninput = () => (e.name = n.value);
     return el("div", { class: "rsetrow" }, [
       el("div", { class: "rsetmain" }, [d, el("span", { class: "muted small", text: "to" }), d2, n]),
       el("div", { class: "rsetneed" }, R_ROLES.map((ro) => { const i = el("input", { type: "number", min: "0", max: "4", value: String((e.need || {})[ro.k] || 0), "aria-label": `${ro.label} needed`, style: "width:56px" }); i.onchange = () => (e.need[ro.k] = Math.max(0, Math.min(4, Number(i.value) || 0))); return el("label", { class: "small" }, [el("span", { class: "muted", text: ro.label }), i]); })),
-      el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { st.events = st.events.filter((x) => x !== e); renderSRoster(true); } }),
+      el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { st.touched = true; st.events = st.events.filter((x) => x !== e); renderSRoster(true); } }),
     ]);
   });
-  return el("div", { class: "sbox" }, [
-    el("span", { class: "label", style: "color:var(--ink)", text: st.id ? "Edit dates" : "New quarter" }),
-    el("div", { class: "inline", style: "flex-wrap:wrap; align-items:flex-end" }, [
-      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Quarter" }), el("div", { class: "inline" }, [qS, yI])]),
-      el("label", { class: "field" }, [el("span", { class: "lbl", text: "Bad dates due by" }), dl]),
-    ]),
-    st.id ? null : el("div", { class: "field" }, [el("span", { class: "lbl", text: "Serving days" }),
+  const lbl = `Q${st.q} ${st.y}`;
+  const details = [
+    st.id ? null : el("div", { class: "inline", style: "flex-wrap:wrap; align-items:flex-end" }, [el("label", { class: "field" }, [el("span", { class: "lbl", text: "Quarter" }), el("div", { class: "inline" }, [qS, yI])])]),
+    st.id ? null : el("div", { class: "field" }, [el("span", { class: "lbl", text: "Or fill in a pattern instead" }),
       el("div", { class: "inline", style: "flex-wrap:wrap" }, [tick("sunday", "Every Sunday"), tick("youth", "Every Saturday (LifeGen Youth)"), tick("prayer", "2nd Tuesday (LifeGen Prayer)"),
-        el("button", { class: "btn sm quiet", type: "button", text: "Fill in the dates", onclick: regen }),
-        el("button", { class: "btn sm quiet", type: "button", text: "Use the events in the Google Sheet", onclick: () => rImportSheet(st) })])]),
-    el("p", { class: "hint", style: "margin:0", text: "Remove any day nobody serves, add special events, and set how many people each role needs (0 = not needed that day)." }),
+        el("button", { class: "btn sm quiet", type: "button", text: "Fill in the dates", onclick: () => regen(false) }),
+        el("button", { class: "btn sm quiet", type: "button", text: "Back to the calendar dates", onclick: () => regen(true) })])]),
+    el("p", { class: "hint", style: "margin:0", text: "Remove any day the social team doesn't serve, add special events, and set how many people each role needs (0 = not needed that day)." }),
     el("div", { class: "rsetlist" }, evRows.length ? evRows : [el("p", { class: "muted small", style: "margin:0", text: "No dates yet." })]),
     el("div", {}, el("button", { class: "btn sm line", type: "button", text: "+ Add a special event", onclick: () => { st.events.push(mkEvent(start, "special")); renderSRoster(true); } })),
+    rOtherBox(start, end, st.events, (ev) => { st.events.push(ev); renderSRoster(true); toast(`Added ${ev.name}, ${fmtDate(ev.date, false)}. Set how many people it needs.`); }),
+  ];
+  if (st.id) return el("div", { class: "sbox" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: "Services and people needed" }),
+    el("label", { class: "field" }, [el("span", { class: "lbl", text: "Bad dates due by" }), dl]),
+    ...details,
     el("div", { class: "inline", style: "flex-wrap:wrap; justify-content:flex-end" }, [err,
       el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { rSetup = null; renderSRoster(true); } }),
-      el("button", { class: "btn", type: "button", text: st.id ? "Save dates" : "Start collecting bad dates", onclick: () => rSaveSetup() })]),
+      el("button", { class: "btn", type: "button", text: "Save", onclick: () => rSaveSetup() })]),
+  ]);
+  const running = rosters.some((x) => x.end >= todayISO());
+  return el("div", { class: "sbox rnow" }, [
+    el("ol", { class: "rsteps" }, ["Collect bad dates", "Build the roster", "Publish", "Update Google Sheet"].map((n, i) => el("li", { class: i === 0 ? "now" : "" }, [el("span", { class: "rnum", text: String(i + 1) }), el("span", { text: n })]))),
+    el("div", {}, [el("div", { class: "label", style: "color:var(--ink)", text: "What to do now" }),
+      el("h3", { style: "margin:6px 0 4px", text: `Ask everyone for their ${lbl} bad dates` }),
+      el("p", { class: "muted", style: "margin:0", text: `Everyone on the roster gets a notification and a reminder on their Home page. They mark every day they're away from ${fmtDate(start, false)} to ${fmtDate(end)} and give a reason. They don't see the services.` })]),
+    el("div", { class: "inline", style: "flex-wrap:wrap; align-items:flex-end" }, [
+      el("label", { class: "field", style: "margin:0" }, [el("span", { class: "lbl", text: "Bad dates due by" }), dl]),
+      el("button", { class: "btn", type: "button", text: "Ask everyone for bad dates", onclick: () => rSaveSetup() }),
+      running ? el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { rSetup = null; renderSRoster(true); } }) : null,
+    ]),
+    err,
+    el("details", { class: "rsetmore" }, [el("summary", { class: "small", text: `Services the roster will cover: ${plural(st.events.length, "date")}${st.fromCal ? " from the LifeGen calendars" : ""} · check or change` }), el("div", { class: "stack", style: "gap:12px; margin-top:12px" }, details)]),
   ]);
 }
 async function rSaveSetup() {
@@ -6220,7 +6308,11 @@ async function checkFinalReminders() {
   db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
   db.doc("content/sop-social").onSnapshot((s) => { sopSocial = s.exists ? s.data() : null; render(); }, () => {});
-  db.doc("settings/dates").onSnapshot((s) => { keyDates = (s.exists && s.data().items) || []; if (currentView === "home" || currentView === "shome") render(); }, () => {});
+  db.doc("settings/dates").onSnapshot((s) => {
+    keyDates = (s.exists && s.data().items) || [];
+    if (rSetup && !rSetup.id && !rSetup.fromCal && !rSetup.touched) { const [a, b] = qRange(rSetup.y, rSetup.q), cal = rCalEvents(a, b); if (cal.length) { rSetup.events = cal; rSetup.fromCal = true; } }
+    if (currentView === "home" || currentView === "shome" || currentView === "sroster") render();
+  }, () => {});
   db.collection("rosters").onSnapshot((snap) => { rosters = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
   db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
   db.doc("settings/social").onSnapshot((s) => { socialCfg = s.exists ? { people: [], ...s.data() } : { people: [] }; socialLoaded = true; render(); }, () => {});
