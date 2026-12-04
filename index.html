@@ -143,6 +143,30 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .plpost[open] > summary { border-bottom: 1px solid var(--line); }
 .plbody { padding: 14px; display: grid; gap: 12px; }
 .pushbox { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 8px 0; border-radius: 10px; background: var(--info-soft); color: var(--ink); }
+
+/* event brand kit */
+.kit { background: #480019; color: #f6e3d2; border-radius: 16px; padding: 22px; display: grid; gap: 20px; border: 1px solid rgba(212,156,119,.45); }
+.kithead { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; align-items: end; }
+.kiteye, .kitlabel { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: #d49c77; font-weight: 700; }
+.kittitle { margin: 4px 0 0; font-family: var(--font-display); font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: .04em; background: linear-gradient(90deg, #b67650, #f1ccaf 45%, #d49c77); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kitdetails { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.kitdetails div { display: grid; } .kitdetails span { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: #c98f6c; } .kitdetails b { color: #f6e3d2; font-weight: 600; }
+.kitart { display: flex; gap: 16px; flex-wrap: wrap; }
+.kitart figure { margin: 0; display: grid; gap: 8px; }
+.kitart img { display: block; height: 260px; width: auto; max-width: 100%; border-radius: 10px; border: 1px solid rgba(212,156,119,.4); }
+.kitart figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: .82rem; }
+.kitgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.kitswatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.kitsw { font: inherit; display: flex; gap: 10px; align-items: center; text-align: left; background: rgba(255,255,255,.05); border: 1px solid rgba(212,156,119,.3); border-radius: 10px; padding: 8px; color: inherit; }
+.kitsw:hover { background: rgba(255,255,255,.1); }
+.kitsw .chip-c { width: 34px; height: 34px; border-radius: 8px; flex: none; border: 1px solid rgba(255,255,255,.25); }
+.kitsw span:last-child { display: grid; min-width: 0; } .kitsw code { font-size: .78rem; color: #f1ccaf; } .kitsw small { font-size: .7rem; color: #c98f6c; line-height: 1.25; }
+.kitfont { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid rgba(212,156,119,.3); border-radius: 10px; }
+.kitsample { font-size: 2rem; line-height: 1.1; color: #f1ccaf; letter-spacing: .03em; }
+.kitnote { margin: 0; color: #e8c9b0; }
+.kit .kitdl { color: #f6e3d2; border-color: rgba(241,204,175,.55); background: transparent; }
+.kit .kitdl:hover { background: rgba(241,204,175,.15); }
+@media (max-width: 640px) { .kit { padding: 16px; } .kitart img { height: 200px; } }
 .ccard.locked { cursor: default; opacity: .85; }
 .upnext { display: grid; gap: 10px; margin: 0 0 22px; padding: 16px 18px; border: 1px solid #f1b9b4; border-radius: 14px; background: #fbdcd9; color: #3b1412; min-width: 0; }
 /* pastel red in both day and night mode, so the text and pills inside always use the light colours */
@@ -813,6 +837,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
     <div class="pagehead">
       <div><div class="eyebrow label">Standards</div><h2 class="h2">Brand &amp; SOP</h2><p class="muted" style="margin:8px 0 0">Logos, brand files and how we edit, review and deliver.</p></div>
     </div>
+    <div id="kits" class="stack" style="margin-bottom:24px"></div>
     <div class="brandgrid">
       <div class="stack">
         <div class="panel stack">
@@ -1645,6 +1670,7 @@ function drawXbar() {
   bar.replaceChildren(
     el("div", {}, [el("b", { text: d >= 0 ? "Merry Christmas, LifeGen! 🎄" : "Merry Christmas! 🎄" }), el("div", { class: "small", text: sub })]),
     el("span", { class: "xorn", "aria-hidden": "true", text: "🎁⭐❄️" }),
+    liveKits().some((k) => k.id === "christmas-2026") ? el("button", { type: "button", text: "✨ Christmas brand kit", onclick: () => openKit("christmas-2026") }) : null,
     el("button", { type: "button", text: snowOn ? "❄️ Stop the snow" : "❄️ Let it snow", onclick: () => { snowOn = !snowOn; try { localStorage.setItem("lg-snow", snowOn ? "on" : "off"); } catch {} xmasUpdate(); } }));
 }
 function xmasUpdate() {
@@ -2718,15 +2744,64 @@ function renderBrand() {
   const cats = Object.entries(DRIVE_FOLDERS).filter(([c]) => validUrl((settings.folders || {})[c]));
   $("drive-cats").replaceChildren(...cats.map(([c, n]) => el("a", { class: "vlink", href: settings.folders[c], target: "_blank", rel: "noopener noreferrer", text: n + " ↗" })));
   $("drive-text").textContent = drive || cats.length ? "Final videos only. Open your category folder and make the year and event sub folders if they aren't there yet. Lyric videos don't need a year folder." : asAdmin() ? "No folder linked yet. Add one under Team › Manage team & Drive." : "No Google Drive folder linked yet. Ask a media head for the link.";
+  renderKits();
   const files = Array.isArray(brand.files) ? brand.files : [];
   $("brand-empty").hidden = files.length > 0;
   $("brand-files").replaceChildren(...files.map((f, i) => el("div", { class: "file" }, [
     el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }),
     asAdmin() ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: async () => {
       const next = files.filter((_, j) => j !== i);
-      try { await db.doc("content/brand").set({ files: next, updatedAt: new Date().toISOString() }); toast("Removed"); } catch { toast("Couldn't remove it. Try again."); }
+      try { await db.doc("content/brand").set({ files: next, updatedAt: new Date().toISOString() }, { merge: true }); toast("Removed"); } catch { toast("Couldn't remove it. Try again."); }
     } }) : null,
   ])));
+}
+
+/* ================= event brand kits =================
+   Artwork, colours and fonts for a big event (e.g. Christmas "Wonderful"), on top of Brand & SOP.
+   Stored in content/brand.kits; each stays up until its "until" date. */
+const kitFontsLoaded = new Set();
+function loadKitFont(f, file) {
+  const fam = `kit-${key(f.name + "-" + f.style).replace(/[^a-z0-9]+/g, "-")}`;
+  if (!kitFontsLoaded.has(fam) && file && window.FontFace) {
+    kitFontsLoaded.add(fam);
+    new FontFace(fam, `url(${blobUrl(file.id)})`).load().then((ff) => { document.fonts.add(ff); }).catch(() => {});
+  }
+  return fam;
+}
+const liveKits = () => (Array.isArray(brand.kits) ? brand.kits : []).filter((k) => !k.until || k.until >= todayISO());
+function renderKits() {
+  const box = $("kits"); if (!box) return;
+  box.replaceChildren(...liveKits().map((k) => {
+    const files = k.files || [], imgs = files.filter((f) => /^image\//.test(f.contentType)), fonts = files.filter((f) => /font|otf|ttf|woff/i.test(f.contentType + f.name));
+    const dl = (f) => el("a", { class: "btn sm line kitdl", href: blobUrl(f.id), download: f.name, target: "_blank", rel: "noopener noreferrer", text: `↓ ${f.label || f.name}` });
+    const copy = (hex) => { (navigator.clipboard ? navigator.clipboard.writeText(hex) : Promise.reject()).then(() => toast(`Copied ${hex}`), () => toast(hex)); };
+    return el("section", { class: "kit", id: "kit-" + k.id }, [
+      el("div", { class: "kithead" }, [
+        el("div", {}, [el("div", { class: "kiteye", text: k.eyebrow || "Event brand kit" }), el("h3", { class: "kittitle", style: (() => { const f = (k.fonts || []).find((x) => /light/i.test(x.style)) || (k.fonts || [])[0]; const file = f && (k.files || []).find((x) => key(x.name).includes(key(f.style))); return f && file ? `font-family:'${loadKitFont(f, file)}', var(--font-display); font-weight:200; text-transform:uppercase` : ""; })(), text: k.title || "Brand kit" })]),
+        el("div", { class: "kitdetails" }, (k.details || []).map(([a, b]) => el("div", {}, [el("span", { text: a }), el("b", { text: b })]))),
+      ]),
+      imgs.length ? el("div", { class: "kitart" }, imgs.map((f) => el("figure", {}, [
+        el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", title: "Open full size" }, el("img", { src: blobUrl(f.id), alt: f.label || f.name, loading: "lazy" })),
+        el("figcaption", {}, [el("span", { text: f.label || f.name }), dl({ ...f, label: "Download" })]),
+      ]))) : null,
+      el("div", { class: "kitgrid" }, [
+        el("div", { class: "stack" }, [el("div", { class: "kitlabel", text: "Colours · tap to copy" }),
+          el("div", { class: "kitswatches" }, (k.colours || []).map((c) => el("button", { class: "kitsw", type: "button", title: `Copy ${c.hex}`, onclick: () => copy(c.hex) }, [
+            el("span", { class: "chip-c", style: `background:${c.hex}` }), el("span", {}, [el("b", { text: c.name }), el("code", { text: c.hex }), c.use ? el("small", { text: c.use }) : null]),
+          ])))]),
+        el("div", { class: "stack" }, [el("div", { class: "kitlabel", text: "Fonts" }),
+          ...(k.fonts || []).map((f) => { const file = fonts.find((x) => key(x.name).includes(key(f.style))); const fam = loadKitFont(f, file);
+            return el("div", { class: "kitfont" }, [el("div", { class: "kitsample", style: `font-family:'${fam}', var(--font-display)`, text: k.title || "Wonderful" }),
+              el("div", { class: "inline", style: "justify-content:space-between; flex-wrap:wrap" }, [el("span", { class: "small" }, [el("b", { text: `${f.name} ${f.style}` }), f.use ? ` · ${f.use}` : ""]), file ? dl({ ...file, label: "Font" }) : null])]); }),
+          k.notes ? el("p", { class: "small kitnote", text: k.notes }) : null]),
+      ]),
+    ]);
+  }));
+  box.hidden = !box.children.length;
+}
+function openKit(id) {
+  location.hash = isSocialView(currentView) || socialOnly ? "#sbrand" : "#brand";
+  setTimeout(() => { const n = $("kit-" + id) || $("kits"); if (n) n.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
 }
 
 /* ================= logo downloads ================= */
@@ -2769,7 +2844,7 @@ $("brand-upload").addEventListener("change", async (e) => {
     try { const r = await assets.upload(file); files.push({ id: r.id, name: file.name, contentType: r.contentType, size: r.sizeBytes }); }
     catch { $("brand-err").textContent = `Couldn't upload ${file.name}. Images, PDFs, fonts and text files work.`; }
   }
-  try { await db.doc("content/brand").set({ files, updatedAt: new Date().toISOString() }); toast("Brand files updated"); } catch { $("brand-err").textContent = "Couldn't save the file list. Try again."; }
+  try { await db.doc("content/brand").set({ files, updatedAt: new Date().toISOString() }, { merge: true }); toast("Brand files updated"); } catch { $("brand-err").textContent = "Couldn't save the file list. Try again."; }
 });
 
 /* ================= video dialog ================= */
@@ -5029,6 +5104,7 @@ function renderSCamps() {
     el("div", {}, [el("div", { class: "eyebrow label", text: "Campaign" }), el("h2", { class: "h2", text: c.name }),
       el("p", { class: "muted", style: "margin:8px 0 0", text: [c.start || c.end ? `${fmtDate(c.start, false) || "?"} – ${fmtDate(c.end) || "?"}` : "", c.archived ? "Archived" : ""].filter(Boolean).join(" · ") })]),
     el("div", { class: "headactions" }, [
+      liveKits().find((k) => k.campaignId === c.id) ? el("button", { class: "btn line", type: "button", text: "✨ Brand kit", onclick: () => openKit(liveKits().find((k) => k.campaignId === c.id).id) }) : null,
       sApprover() ? el("button", { class: "btn line", type: "button", text: "Edit details", onclick: () => openCampEdit(c) }) : null,
       cCanBrief(c) ? el("button", { class: "btn", type: "button", text: "+ New post", onclick: () => openPost(null, false, { campaignId: c.id }) }) : null,
     ]),
