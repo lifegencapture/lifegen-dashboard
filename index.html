@@ -703,6 +703,11 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 .xbar button:hover { background: rgba(255,255,255,.28); }
 @media (max-width: 560px) { .xbar .xorn { display: none; } }
 @media (prefers-reduced-motion: reduce) { .xlights i { animation: none; } }
+/* Pull down to refresh (home-screen app only; browsers have their own). */
+#ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 9998; width: 38px; height: 38px; margin-left: -19px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #161616); border: 1px solid var(--line, #333); color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: translateY(-60px); opacity: 0; pointer-events: none; font-size: 18px; }
+#ptr.go { color: var(--accent, #d49c77); }
+#ptr.spin span { display: inline-block; animation: ptrspin .7s linear infinite; }
+@keyframes ptrspin { to { transform: rotate(360deg); } }
 </style>
 
 <header class="top">
@@ -4856,8 +4861,8 @@ const liveCamps = () => scamps.filter((c) => !c.archived).sort((a, b) => String(
 const itemBriefed = (it) => !!it.postId && sposts.some((p) => p.id === it.postId);
 function plannedItems() {
   const out = [];
-  // Only approved content plans put their ideas on the calendar / This week (for everyone): until then they live on the campaign page.
-  for (const c of liveCamps()) if (cPStatus(c) === "Approved") for (const it of cPlan(c).items || []) if (!itemBriefed(it)) out.push({ ...it, camp: c });
+  // Planned posts show on the calendar for whoever can see the campaign: heads/cores and its PICs while it's being planned, everyone once approved.
+  for (const c of liveCamps()) if (cCanSee(c)) for (const it of cPlan(c).items || []) if (!itemBriefed(it)) out.push({ ...it, camp: c });
   return out;
 }
 const campLink = (c) => { scOpen = c.id; location.hash = `#camp/${c.id}`; };
@@ -4984,15 +4989,16 @@ function rehChip(k) {
   return el("button", { class: "spost reh", type: "button", title: `${info}${sHead() ? " · tap to edit" : " · come film some BTS 🎬"}`, onclick: () => (sHead() ? openEvent(k) : toast(`🎬 ${dayText(k.date)}: ${info}. Come film some BTS!`)) },
     [k.time ? el("span", { class: "tm", text: k.time }) : null, k.title]);
 }
-// A short name for a planned idea: its "IDEA:" line if the PICs wrote one, otherwise the first line; never the whole brief.
+// A short name for a planned idea: the calendar title if there is one, else its "IDEA:" line, else the first line; never the whole brief.
 function ideaShort(it) {
+  if ((it.title || "").trim()) return it.title.trim();
   const t = String(it.idea || ""), m = /IDEA:\s*([^\n]+)/i.exec(t);
   const line = (m ? m[1] : t.replace(/^\s*OBJ:[^\n]*\n?/i, "").split("\n").find((x) => x.trim()) || "").trim();
   return line ? (line.length > 60 ? line.slice(0, 58) + "…" : line) : `${it.format || "Post"} idea`;
 }
 function ideaChip(it) {
   return el("button", { class: "spost planned", type: "button", title: `Planned (no brief yet) · ${it.format || "Post"} · ${it.camp.name} · ${ideaShort(it)}`, onclick: () => campLink(it.camp) },
-    [it.time ? el("span", { class: "tm", text: it.time }) : null, `Idea: ${ideaShort(it)}`]);
+    [it.time ? el("span", { class: "tm", text: it.time }) : null, (it.title || "").trim() ? it.title.trim() : `Idea: ${ideaShort(it)}`]);
 }
 function renderSCal() {
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
@@ -5244,10 +5250,10 @@ function renderSCamps() {
   postKids.push(items.length ? el("div", { class: "pllist" }, items.map((it) => {
     const post = it.postId && sposts.find((p) => p.id === it.postId);
     const right = post ? el("button", { class: "btn sm line", type: "button", text: `${S_LABEL[sStatus(post)]} ›`, onclick: () => openPost(post) })
-      : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: it.idea || "", brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", assignees: [...(it.team || [])], fromItem: it.id }) })
+      : ps === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: (it.title || "").trim() || ideaShort(it), brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", assignees: [...(it.team || [])], fromItem: it.id }) })
       : el("span", { class: "muted small", text: "Planned" });
     const notes = (Array.isArray(c.planComments) ? c.planComments : []).filter((m) => m.itemId === it.id);
-    const short = (it.idea || "(no description yet)").replace(/\s+/g, " ");
+    const short = ((it.title || "").trim() || it.idea || "(no description yet)").replace(/\s+/g, " ");
     // Tap a row to open its details, so a plan with 8+ posts stays easy to scan.
     const det = el("details", { class: "plpost", "data-item": it.id }, [
       el("summary", {}, [
@@ -5285,13 +5291,13 @@ function renderSCamps() {
     const it = m.itemId && (pl.items || []).find((x) => x.id === m.itemId);
     const tag = m.kind === "approved" ? "Approved the content plan" : m.kind === "changes" ? "Sent the content plan back" : m.kind === "submitted" ? "Sent for approval" : m.kind === "updated" ? "Updated the content plan" : m.kind === "withdrawn" ? "Took the content plan back to edit" : "";
     fb.push(el("div", { class: "scomment" + (m.kind === "approved" ? " ok" : m.kind === "changes" ? " chg" : "") }, [
-      el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, it ? el("span", { class: "chipt", text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "").slice(0, 40)}` }) : null, el("span", { text: fmtDate(m.at) })]),
+      el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, it ? el("span", { class: "chipt", text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.title || it.idea || it.format || "").slice(0, 40)}` }) : null, el("span", { text: fmtDate(m.at) })]),
       m.text ? el("p", { text: m.text }) : null,
     ]));
   }
   if (cCanTalk(c)) {
     const cm = el("textarea", { id: "pc-cm", rows: "3", placeholder: sApprover() ? "Feedback on the content plan or one of the posts. Be specific and kind." : "Write a comment" }); cm.value = keepCm;
-    const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:100%; max-width:100%; min-width:0; flex:1 1 200px" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
+    const itemSel = items.length ? el("select", { id: "pc-item", "aria-label": "About which post", style: "width:100%; max-width:100%; min-width:0; flex:1 1 200px" }, [el("option", { value: "", text: "Whole content plan" }), ...items.map((it) => el("option", { value: it.id, text: `${it.date ? fmtDate(it.date, false) + " · " : ""}${(it.title || it.idea || it.format || "Post").slice(0, 50)}` }))]) : null;
     const decide = sApprover() && ps === "In review";
     fb.push(cm, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
       itemSel,
@@ -5389,14 +5395,15 @@ function drawPlItems() {
       el("label", { class: "field" }, [el("span", { class: "lbl", text: "Type" }), bind(el("select", {}, opt(S_FORMATS, it.format || "Reel")), "format")]),
       el("label", { class: "field" }, [el("span", { class: "lbl", text: "Account" }), bind(el("select", {}, opt(S_ACCOUNTS, it.account || S_ACCOUNTS[0], acctShort)), "account")]),
       el("label", { class: "field" }, [el("span", { class: "lbl", text: "Platform" }), bind(el("select", {}, opt(S_PLATFORMS, it.platform || "Instagram")), "platform")]),
+      el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "Calendar title" }), bind(el("input", { type: "text", maxlength: "70", value: it.title || "", placeholder: "e.g. [IG REEL] Christmas BTS" }), "title")]),
       el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "What is it?" }), desc]),
       el("label", { class: "field plwide" }, [el("span", { class: "lbl", text: "Reference link" }), bind(el("input", { type: "url", inputmode: "url", value: it.ref || "", placeholder: "https://www.instagram.com/reel/…" }), "ref")]),
       (() => { if (!Array.isArray(it.team)) it.team = []; const box = el("div", { class: "chips", role: "group", "aria-label": `Team for post ${i + 1}` }); chipGroup(box, sTeamNames(), it.team); return el("div", { class: "field plwide" }, [el("span", { class: "lbl", text: "Team for this post" }), box]); })(),
     ]);
   }) : [el("p", { class: "hint", style: "margin:0", text: "Type how many posts you're planning above, or add them one by one." })]));
 }
-const blankItem = () => { const last = plW.items[plW.items.length - 1]; return { id: sid(), date: "", time: "", format: "Reel", account: last ? last.account : S_ACCOUNTS[0], platform: last ? last.platform : "Instagram", idea: "", ref: "", team: [] }; };
-const itemEmpty = (it) => !it.date && !(it.idea || "").trim() && !(it.ref || "").trim() && !(it.team || []).length && !it.postId;
+const blankItem = () => { const last = plW.items[plW.items.length - 1]; return { id: sid(), date: "", time: "", format: "Reel", account: last ? last.account : S_ACCOUNTS[0], platform: last ? last.platform : "Instagram", title: "", idea: "", ref: "", team: [] }; };
+const itemEmpty = (it) => !it.date && !(it.title || "").trim() && !(it.idea || "").trim() && !(it.ref || "").trim() && !(it.team || []).length && !it.postId;
 $("pl-add").onclick = () => {
   const it = blankItem(); plW.items.push(it); drawPlItems();
   const n = document.querySelector(`#pl-items [data-idea="${it.id}"]`); if (n) n.focus();
@@ -5433,7 +5440,7 @@ async function savePlan(submit) {
   if (bad) { $("pl-err").textContent = `This reference isn't a full link: ${bad}. Links start with https://`; return; }
   const badRef = plW.items.find((it) => (it.ref || "").trim() && !validUrl(it.ref.trim()));
   if (badRef) { $("pl-err").textContent = `Post ${plW.items.indexOf(badRef) + 1}: the reference isn't a full link. Links start with https://`; return; }
-  const items = plW.items.filter((it) => it.date || (it.idea || "").trim() || (it.ref || "").trim() || (it.team || []).length || it.postId).map((it) => ({ id: it.id, date: it.date || "", time: it.time || "", format: it.format || "Reel", account: it.account || S_ACCOUNTS[0], platform: it.platform || "Instagram", idea: (it.idea || "").trim(), ref: (it.ref || "").trim(), team: [...(it.team || [])], ...(it.postId ? { postId: it.postId } : {}) }))
+  const items = plW.items.filter((it) => it.date || (it.title || "").trim() || (it.idea || "").trim() || (it.ref || "").trim() || (it.team || []).length || it.postId).map((it) => ({ id: it.id, date: it.date || "", time: it.time || "", format: it.format || "Reel", account: it.account || S_ACCOUNTS[0], platform: it.platform || "Instagram", title: (it.title || "").trim(), idea: (it.idea || "").trim(), ref: (it.ref || "").trim(), team: [...(it.team || [])], ...(it.postId ? { postId: it.postId } : {}) }))
     .sort((x, y) => String(x.date || "9").localeCompare(String(y.date || "9")));
   if (submit && !items.length) { $("pl-err").textContent = "Add at least one post to the content calendar first."; return; }
   const at = new Date().toISOString();
@@ -6559,6 +6566,21 @@ route();
 const VAPID_PUBLIC = "BOlRli_gvShPVGKyn81VTKwkPbzP5ZSOOguX04_5sRgLS2MIaYUiEuy0kV7qcWPt1-Sq8YBsu3gMG-VA1oSjtxU";
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+// Pull down to refresh in the home-screen app (it has no reload button or browser pull-to-refresh).
+(function pullToRefresh() {
+  if (!isStandalone() || !("ontouchstart" in window)) return;
+  const ind = document.createElement("div"); ind.id = "ptr"; ind.innerHTML = "<span>↻</span>"; document.body.appendChild(ind);
+  const LIMIT = 80;
+  let y0 = null, dy = 0;
+  // Only start at the very top of the page, and not inside something that scrolls on its own or an open dialog.
+  const blocked = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) { if (n.tagName === "DIALOG" || n.tagName === "TEXTAREA" || n.tagName === "INPUT" || n.tagName === "SELECT" || n.tagName === "CANVAS") return true; if (n.scrollTop > 0) return true; } return !!document.querySelector("dialog[open]"); };
+  const show = (d) => { const p = Math.min(d, LIMIT * 1.4); ind.style.transform = `translateY(${p * 0.8 - 20}px) rotate(${p * 3}deg)`; ind.style.opacity = String(Math.min(1, p / 40)); ind.classList.toggle("go", d >= LIMIT); };
+  const reset = () => { y0 = null; dy = 0; ind.style.transition = "transform .2s, opacity .2s"; ind.style.transform = "translateY(-60px)"; ind.style.opacity = "0"; ind.classList.remove("go"); setTimeout(() => (ind.style.transition = ""), 220); };
+  addEventListener("touchstart", (e) => { y0 = e.touches.length === 1 && scrollY <= 0 && !blocked(e.target) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  addEventListener("touchmove", (e) => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy <= 0 || scrollY > 0) { if (dy < 0) reset(); return; } show(dy); }, { passive: true });
+  addEventListener("touchend", () => { if (y0 === null) return; if (dy >= LIMIT) { ind.classList.add("spin"); ind.style.transform = "translateY(24px)"; setTimeout(() => location.reload(), 150); } else reset(); }, { passive: true });
+  addEventListener("touchcancel", reset, { passive: true });
+})();
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let swReg = null, pushOn = false;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => { swReg = r; refreshPush(); }).catch(() => {});
