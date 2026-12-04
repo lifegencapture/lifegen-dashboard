@@ -887,7 +887,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
     </div>
     <div class="filters" style="justify-content:space-between">
       <span class="seg" id="scal-mode" role="group" aria-label="Month or week"><button type="button" data-mode="month" aria-pressed="true">Month</button><button type="button" data-mode="week" aria-pressed="false">Week</button></span>
-      <span class="filters"><select id="scal-camp" aria-label="Filter by campaign"></select><select id="scal-acct" aria-label="Filter by account"></select><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-plan" checked style="width:auto"> Planned ideas</label><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-reh" checked style="width:auto"> 🎬 Rehearsals</label></span>
+      <span class="filters"><select id="scal-camp" aria-label="Filter by campaign"></select><select id="scal-acct" aria-label="Filter by account"></select><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-plan" checked style="width:auto"> Planned ideas</label><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-reh" checked style="width:auto"> 🎬 Rehearsals &amp; events</label><button class="btn sm line" type="button" id="scal-addev" hidden>+ Add event</button></span>
     </div>
     <div id="scal-out"></div>
   </section>
@@ -1395,6 +1395,21 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
       <div><button class="btn sm line" type="button" id="kd-add">+ Add a date</button></div>
     </div>
     <div class="dlg-foot"><span class="err" id="kd-err"></span><div class="inline"><button class="btn quiet" type="button" id="kd-cancel">Cancel</button><button class="btn" type="submit">Save</button></div></div>
+  </form>
+</dialog>
+<dialog id="evdlg" class="narrow" aria-labelledby="ev-title">
+  <form class="dlg" id="evform" novalidate>
+    <div class="dlg-head"><div><div class="label">Content calendar</div><h2 id="ev-title">Event</h2></div><button class="xbtn" type="button" id="ev-x" aria-label="Close">×</button></div>
+    <div class="dlg-body">
+      <label class="field"><span class="label">What</span><input id="ev-name" type="text" placeholder="e.g. Choir rehearsal" autocomplete="off"></label>
+      <div class="grid2">
+        <label class="field"><span class="label">Date</span><input id="ev-date" type="date"></label>
+        <label class="field"><span class="label">Time (optional)</span><input id="ev-time" type="text" placeholder="e.g. 7:30pm" autocomplete="off"></label>
+      </div>
+      <label class="field"><span class="label">Type</span><select id="ev-kind"><option value="rehearsal">Rehearsal / practice</option><option value="event">Event</option><option value="mockrun">Mock run</option><option value="deadline">Deadline</option></select></label>
+      <label class="field"><span class="label">Note (optional)</span><input id="ev-note" type="text" placeholder="e.g. Band also rehearses the performance songs" autocomplete="off"></label>
+    </div>
+    <div class="dlg-foot"><span class="err" id="ev-err"></span><div class="inline"><button class="btn quiet late" type="button" id="ev-del">Delete</button><button class="btn quiet" type="button" id="ev-cancel">Cancel</button><button class="btn" type="submit">Save</button></div></div>
   </form>
 </dialog>
 <dialog id="stdlg" aria-labelledby="st-title">
@@ -4954,7 +4969,7 @@ function sChip(p) {
 const btsDates = () => keyDates.filter((k) => k.bts && k.date);
 function rehChip(k) {
   const info = `${k.title}${k.time ? " · " + k.time : ""}${k.note ? " · " + k.note : ""}`;
-  return el("button", { class: "spost reh", type: "button", title: `${info} · come film some BTS 🎬`, onclick: () => toast(`🎬 ${dayText(k.date)}: ${info}. Come film some BTS!`) },
+  return el("button", { class: "spost reh", type: "button", title: `${info}${sHead() ? " · tap to edit" : " · come film some BTS 🎬"}`, onclick: () => (sHead() ? openEvent(k) : toast(`🎬 ${dayText(k.date)}: ${info}. Come film some BTS!`)) },
     [k.time ? el("span", { class: "tm", text: k.time }) : null, k.title]);
 }
 function ideaChip(it) {
@@ -4965,7 +4980,7 @@ function renderSCal() {
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
   calF.camp = fillCampSelect($("scal-camp"), calF.camp, "All campaigns");
   calF.acct = fillSelect($("scal-acct"), S_ACCOUNTS.map((a) => ({ value: a, label: acctShort(a) })), calF.acct, "All accounts");
-  $("scal-plan").checked = calF.planned; $("scal-reh").checked = calF.reh;
+  $("scal-plan").checked = calF.planned; $("scal-reh").checked = calF.reh; $("scal-addev").hidden = !sHead();
   document.querySelectorAll("#scal-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === calMode)));
   const byDay = new Map(), undated = [];
   const add = (d, node, sortKey) => { if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push({ node, sortKey }); };
@@ -5019,6 +5034,38 @@ $("scal-camp").addEventListener("change", (e) => { calF.camp = e.target.value; r
 $("scal-acct").addEventListener("change", (e) => { calF.acct = e.target.value; render(); });
 $("scal-plan").addEventListener("change", (e) => { calF.planned = e.target.checked; render(); });
 $("scal-reh").addEventListener("change", (e) => { calF.reh = e.target.checked; render(); });
+// Heads can add, edit and delete the calendar's events (stored with the key dates in settings/dates).
+let evEditing = null;
+function openEvent(k) {
+  evEditing = k || null;
+  $("ev-title").textContent = k ? "Edit event" : "Add an event";
+  $("ev-name").value = k ? k.title || "" : ""; $("ev-date").value = k ? k.date || "" : isoDay(calAnchor || startOfToday());
+  $("ev-time").value = k ? k.time || "" : ""; $("ev-kind").value = k ? k.kind || "rehearsal" : "rehearsal"; $("ev-note").value = k ? k.note || "" : "";
+  $("ev-del").hidden = !k; $("ev-err").textContent = "";
+  $("evdlg").showModal(); setTimeout(() => $("ev-name").focus(), 50);
+}
+const evSortKey = (t) => { const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(String(t || "").trim()); if (!m) return ""; let h = Number(m[1]) % 12; if (/pm/i.test(m[3] || "")) h += 12; return String(h).padStart(2, "0") + (m[2] || "00"); };
+// The same event even if the calendar reloaded while the box was open.
+const sameEvent = (a, e) => !!e && (a === e || (e.id ? a.id === e.id : a.date === e.date && a.title === e.title && (a.time || "") === (e.time || "")));
+async function saveEvents(items, msg) {
+  try { await db.doc("settings/dates").set({ items, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); $("evdlg").close(); toast(msg); return true; }
+  catch { $("ev-err").textContent = "Couldn't save. Only media heads can change calendar events."; return false; }
+}
+$("scal-addev").onclick = () => openEvent(null);
+$("ev-x").onclick = $("ev-cancel").onclick = () => $("evdlg").close();
+$("evform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = norm($("ev-name").value), date = $("ev-date").value, time = norm($("ev-time").value);
+  if (!title || !date) { $("ev-err").textContent = "Give it a name and a date."; return; }
+  const item = { ...(evEditing || { id: sid(), space: "social", bts: true, source: "Added on the dashboard" }), title, date, time, sort: evSortKey(time), kind: $("ev-kind").value, note: norm($("ev-note").value) };
+  if (!item.id) item.id = sid();
+  const items = evEditing ? keyDates.map((k) => (sameEvent(k, evEditing) ? item : k)) : [...keyDates, item];
+  await saveEvents(items, evEditing ? "Event updated" : "Event added");
+});
+$("ev-del").onclick = async () => {
+  if (!evEditing || !confirm(`Delete "${evEditing.title}" on ${dayText(evEditing.date)} from the calendar?`)) return;
+  await saveEvents(keyDates.filter((k) => !sameEvent(k, evEditing)), "Event deleted");
+};
 matchMedia("(max-width: 640px)").addEventListener("change", () => { if (isSocialView(currentView)) render(); });
 
 /* ---------- Posts board ---------- */
@@ -6398,7 +6445,7 @@ $("kd-x").onclick = $("kd-cancel").onclick = () => $("kddlg").close();
 $("bd-x").onclick = () => { $("bddlg").close(); render(); };
 $("kdform").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const items = kdRowsEdit.map((k) => ({ id: k.id || sid(), date: k.date || "", to: k.to && k.to > k.date ? k.to : "", title: norm(k.title), note: norm(k.note), kind: k.kind || "event", space: k.space || "both" }));
+  const items = kdRowsEdit.map((k) => ({ ...k, id: k.id || sid(), date: k.date || "", to: k.to && k.to > k.date ? k.to : "", title: norm(k.title), note: norm(k.note), kind: k.kind || "event", space: k.space || "both" }));
   if (items.some((k) => !k.date || !k.title)) { $("kd-err").textContent = "Each key date needs a date and a name."; return; }
   const keep = items.filter((k) => (k.to || k.date) >= isoAdd(todayISO(), -60));   // tidy away anything over two months old
   try { await db.doc("settings/dates").set({ items: keep, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); $("kddlg").close(); toast("Key dates saved"); }
