@@ -600,6 +600,17 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .calhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .calhead h3 { font-weight: 800; font-size: 1.15rem; }
 .agenda { display: grid; gap: 14px; }
+.mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mdow { text-align: center; font-size: .7rem; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
+.mday { font: inherit; display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 48px; padding: 6px 0; border-radius: 10px; border: 1px solid transparent; background: var(--surface); color: var(--ink); }
+.mday.out { opacity: .35; }
+.mday.today .mdn { text-decoration: underline; text-underline-offset: 3px; font-weight: 800; }
+.mday.pick { border-color: var(--ink); }
+.mdn { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.mdots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 30px; }
+.mdots i { width: 6px; height: 6px; border-radius: 50%; display: block; box-sizing: border-box; }
+.mpicked { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mpicked .spost { font-size: .86rem; padding: 8px 10px; white-space: normal; }
 .agenda .aday { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px; align-items: start; }
 .agenda .adate { font-weight: 800; font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .agenda .adate small { display: block; font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-top: 3px; }
@@ -4785,7 +4796,7 @@ const isSocialView = (v) => S_VIEWS.includes(v);
 const P_STATUSES = ["Draft", "In review", "Changes needed", "Approved"];
 const P_LABEL = { Draft: "Content plan not sent yet", "In review": "Content plan awaiting approval", "Changes needed": "Content plan sent back", Approved: "Content plan approved" };
 const P_PILL = { Draft: "p-idle", "In review": "p-review", "Changes needed": "p-changes", Approved: "p-ok" };
-let calMode = "month", calAnchor = null, scOpen = null, pendingPost = null, soDirty = false;
+let calMode = "month", calAnchor = null, calPick = "", scOpen = null, pendingPost = null, soDirty = false;
 const calF = { camp: "", acct: "", planned: true, reh: true }, boardF = { q: "", camp: "", type: "", person: "" };
 try { calMode = localStorage.getItem("lg-calmode") === "week" ? "week" : "month"; } catch {}
 
@@ -5022,7 +5033,28 @@ function renderSCal() {
   ])]);
   let body;
   const curM = calAnchor.getMonth();
-  if (narrow) {
+  if (narrow && calMode === "month") {
+    // Phones: a real month grid with a dot per item; tap a day to see what's on it underneath.
+    const inMonth = (d) => d.getMonth() === curM;
+    if (!calPick || new Date(calPick + "T00:00:00").getMonth() !== curM) calPick = inMonth(startOfToday()) ? today : (days.find((d) => inMonth(d) && byDay.has(isoDay(d))) ? isoDay(days.find((d) => inMonth(d) && byDay.has(isoDay(d)))) : isoDay(days.find(inMonth)));
+    const dotOf = (n) => n.classList.contains("reh") ? "background:#c99a1e" : n.classList.contains("planned") ? "border:1.5px dashed var(--muted); background:transparent" : `background:${n.style.getPropertyValue("--sc") || "var(--idle)"}`;
+    const cells = ["M", "T", "W", "T", "F", "S", "S"].map((w) => el("div", { class: "mdow", text: w }));
+    for (const d of days) {
+      const k = isoDay(d), items = byDay.get(k) || [];
+      cells.push(el("button", { type: "button", class: "mday" + (inMonth(d) ? "" : " out") + (k === today ? " today" : "") + (k === calPick ? " pick" : ""), "aria-label": `${d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}${items.length ? `, ${items.length} item${items.length === 1 ? "" : "s"}` : ""}`, onclick: () => { calPick = k; render(); } }, [
+        el("span", { class: "mdn", text: String(d.getDate()) }),
+        el("span", { class: "mdots" }, items.slice(0, 4).map((x) => el("i", { style: dotOf(x.node) }))),
+      ]));
+    }
+    const pd = new Date(calPick + "T00:00:00"), picked = byDay.get(calPick) || [];
+    body = el("div", {}, [
+      el("div", { class: "mcal" }, cells),
+      el("div", { class: "mpicked" }, [
+        el("div", { class: "label", style: "color:var(--ink)", text: pd.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) }),
+        picked.length ? el("div", { class: "aposts" }, picked.map((x) => x.node)) : el("p", { class: "muted small", style: "margin:0", text: "Nothing on this day." }),
+      ]),
+    ]);
+  } else if (narrow) {
     const list = days.filter((d) => (calMode === "week" || d.getMonth() === curM) && byDay.has(isoDay(d)));
     body = el("div", { class: "agenda" }, list.length ? list.map((d) => el("div", { class: "aday" }, [
       el("div", { class: "adate", style: isoDay(d) === today ? "text-decoration:underline" : "" }, [String(d.getDate()), el("small", { text: d.toLocaleDateString(undefined, { weekday: "short" }) })]),
