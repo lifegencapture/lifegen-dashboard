@@ -6470,12 +6470,21 @@ async function checkFinalReminders() {
   if (remindersChecked || !db || !canWrite || !connected || socialOnly) return;
   remindersChecked = true;
   const DAY = 20 * 3600 * 1000, now = Date.now(), iso = new Date().toISOString(), today = iso.slice(0, 10).replace(/-/g, "");
+  // One reminder per editor, counting ALL their videos still waiting for files (not only the ones whose
+  // own timer is up: that made it say "1 video" when Janelle had 19). Every video in the count gets the
+  // same timestamp, so their timers stay in step from now on.
+  const waiting = videos.filter((x) => awaitingFiles(x) && !x.demo);
+  const dueNow = (v) => { const asked = Date.parse(v.filesRequestedAt || "") || 0, last = Date.parse(v.lastFilesReminderAt || "") || 0; return !!asked && now - asked >= DAY && (!last || now - last >= DAY); };
   const byEditor = new Map();
-  for (const v of videos.filter((x) => awaitingFiles(x) && !x.demo)) {
-    const asked = Date.parse(v.filesRequestedAt || "") || 0, last = Date.parse(v.lastFilesReminderAt || "") || 0;
-    if (!asked || now - asked < DAY || (last && now - last < DAY)) continue;
-    try { await db.doc("videos/" + v.id).update({ lastFilesReminderAt: iso }); } catch { continue; }
-    for (const e of editorsOf(v)) { if (FORMER_EDITORS.some((f) => key(f) === key(e))) continue; const k = key(e); const due = videoDue(v), prev = byEditor.get(k); byEditor.set(k, { name: e, count: (prev?.count || 0) + 1, due: prev && prev.due < due ? prev.due : due }); }
+  for (const v of waiting) for (const e of editorsOf(v)) {
+    if (FORMER_EDITORS.some((f) => key(f) === key(e))) continue;
+    const k = key(e), cur = byEditor.get(k) || { name: e, vids: [], ready: false };
+    cur.vids.push(v); cur.ready = cur.ready || dueNow(v); byEditor.set(k, cur);
+  }
+  for (const [k, ed] of [...byEditor]) {
+    if (!ed.ready) { byEditor.delete(k); continue; }
+    for (const v of ed.vids) { if (v.lastFilesReminderAt === iso) continue; try { await db.doc("videos/" + v.id).update({ lastFilesReminderAt: iso }); v.lastFilesReminderAt = iso; } catch {} }
+    ed.count = ed.vids.length; ed.due = ed.vids.map(videoDue).sort()[0];
   }
   for (const { name, count, due } of byEditor.values()) {
     try { await db.doc(`notify/files-${key(name).replace(/[^a-z0-9]+/g, "-")}-${today}`).set({ type: "files-reminder", videoId: "", title: "Finished videos", to: [name], by: "LifeGen Media", at: iso, sent: false, count, due, text: `Reminder: ${count} finished video${count === 1 ? " still needs" : "s still need"} files from you (due ${fmtDate(due)}). Your list is on your Home page.` }); } catch {}
