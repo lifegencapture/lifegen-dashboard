@@ -4845,7 +4845,8 @@ const liveCamps = () => scamps.filter((c) => !c.archived).sort((a, b) => String(
 const itemBriefed = (it) => !!it.postId && sposts.some((p) => p.id === it.postId);
 function plannedItems() {
   const out = [];
-  for (const c of liveCamps()) if (cCanSee(c)) for (const it of cPlan(c).items || []) if (!itemBriefed(it)) out.push({ ...it, camp: c });
+  // Only approved content plans put their ideas on the calendar / This week (for everyone): until then they live on the campaign page.
+  for (const c of liveCamps()) if (cPStatus(c) === "Approved") for (const it of cPlan(c).items || []) if (!itemBriefed(it)) out.push({ ...it, camp: c });
   return out;
 }
 const campLink = (c) => { scOpen = c.id; location.hash = `#camp/${c.id}`; };
@@ -4890,7 +4891,7 @@ function planRow(c, why) {
 }
 function ideaRow(it) {
   return el("div", { class: "row", role: "button", tabindex: "0", onclick: () => campLink(it.camp) }, [
-    el("div", {}, [el("div", { class: "rt", text: it.idea || `${it.format || "Post"} idea` }), el("div", { class: "rmeta" }, [
+    el("div", {}, [el("div", { class: "rt", text: ideaShort(it) }), el("div", { class: "rmeta" }, [
       el("span", { class: "chipt", text: it.format || "Post" }), el("span", { class: "chipt", text: it.camp.name }),
       el("span", { text: it.date ? `Planned for ${fmtDate(it.date, false)}${it.time ? " · " + it.time : ""}` : "No date yet" }),
     ])]),
@@ -4972,9 +4973,15 @@ function rehChip(k) {
   return el("button", { class: "spost reh", type: "button", title: `${info}${sHead() ? " · tap to edit" : " · come film some BTS 🎬"}`, onclick: () => (sHead() ? openEvent(k) : toast(`🎬 ${dayText(k.date)}: ${info}. Come film some BTS!`)) },
     [k.time ? el("span", { class: "tm", text: k.time }) : null, k.title]);
 }
+// A short name for a planned idea: its "IDEA:" line if the PICs wrote one, otherwise the first line; never the whole brief.
+function ideaShort(it) {
+  const t = String(it.idea || ""), m = /IDEA:\s*([^\n]+)/i.exec(t);
+  const line = (m ? m[1] : t.replace(/^\s*OBJ:[^\n]*\n?/i, "").split("\n").find((x) => x.trim()) || "").trim();
+  return line ? (line.length > 60 ? line.slice(0, 58) + "…" : line) : `${it.format || "Post"} idea`;
+}
 function ideaChip(it) {
-  return el("button", { class: "spost planned", type: "button", title: `Planned (no brief yet) · ${it.format || "Post"} · ${it.camp.name}${it.idea ? " · " + it.idea : ""}`, onclick: () => campLink(it.camp) },
-    [it.time ? el("span", { class: "tm", text: it.time }) : null, `Idea: ${it.idea || it.format || "post"}`]);
+  return el("button", { class: "spost planned", type: "button", title: `Planned (no brief yet) · ${it.format || "Post"} · ${it.camp.name} · ${ideaShort(it)}`, onclick: () => campLink(it.camp) },
+    [it.time ? el("span", { class: "tm", text: it.time }) : null, `Idea: ${ideaShort(it)}`]);
 }
 function renderSCal() {
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));

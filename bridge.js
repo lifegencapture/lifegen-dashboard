@@ -126,6 +126,21 @@
   };
 
   /* ---------- sign-in flow ---------- */
+  // Google won't sign in inside an app's built-in browser (Instagram, Facebook, Telegram, WhatsApp, LINE…),
+  // and a blocked pop-up used to fall back to a page redirect that Safari loses, so people looped back here.
+  const ua = navigator.userAgent || "";
+  const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|Telegram|WhatsApp|Snapchat|TikTok|musical_ly|BytedanceWebview|MicroMessenger|; wv\)/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const openHint = isIOS ? "Open <b>Safari</b> (or Chrome) and type <b>lifegenvideo.my</b>, then sign in there." : "Open <b>Chrome</b> and type <b>lifegenvideo.my</b>, then sign in there.";
+  function showOpenInBrowser(why) {
+    const g = gate(`
+      <h1 style="font:800 1.8rem var(--font-display,system-ui);margin:0">Open this in your browser</h1>
+      <p style="margin:0;color:var(--muted,#9b9b9b);line-height:1.5">${why} ${openHint}</p>
+      <button type="button" id="lg-copy" style="${btn}">Copy the link</button>
+      <button type="button" id="lg-try" style="${btnLine}">Try signing in here anyway</button>`);
+    g.querySelector("#lg-copy").onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText("https://lifegenvideo.my/") : Promise.reject()).then(() => { g.querySelector("#lg-copy").textContent = "Copied ✓ Now paste it in Safari or Chrome"; }, () => { g.querySelector("#lg-copy").textContent = "lifegenvideo.my"; }); };
+    g.querySelector("#lg-try").onclick = () => showSignIn();
+  }
   function showSignIn(msg) {
     const g = gate(`
       <h1 style="font:800 2rem var(--font-display,system-ui);margin:0">LifeGen Media</h1>
@@ -135,8 +150,11 @@
       const p = new firebase.auth.GoogleAuthProvider();
       p.setCustomParameters({ prompt: "select_account" });
       auth.signInWithPopup(p).catch((e) => {
-        if (e && e.code === "auth/popup-blocked") return auth.signInWithRedirect(p);
-        if (e && e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") showSignIn("Couldn't sign in. Try again.");
+        const code = (e && e.code) || "";
+        if (code === "auth/popup-blocked") return showSignIn(isIOS ? "Your phone blocked the Google sign-in window. Tap Sign in again. If it still doesn't open, go to Settings › Safari and turn off Block Pop-ups, then try again." : "Your browser blocked the Google sign-in window. Allow pop-ups for lifegenvideo.my and tap Sign in again.");
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+        if (code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported" || code === "auth/network-request-failed" && inAppBrowser) return showOpenInBrowser("Sign-in doesn't work in this app's built-in browser.");
+        showSignIn(`Couldn't sign in${code ? " (" + code.replace("auth/", "") + ")" : ""}. Try again, or open lifegenvideo.my in Safari or Chrome.`);
       });
     };
   }
@@ -150,7 +168,12 @@
 
   let started = false;
   auth.onAuthStateChanged(async (u) => {
-    if (!u) { if (started) location.reload(); else document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", () => showSignIn()) : showSignIn(); return; }
+    if (!u) {
+      if (started) { location.reload(); return; }
+      const first = () => (inAppBrowser ? showOpenInBrowser("You've opened the dashboard inside another app, and Google doesn't allow signing in there.") : showSignIn());
+      document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", first) : first();
+      return;
+    }
     const email = String(u.email || "").toLowerCase();
     let role = "", owner = false, listed = "";
     try {
