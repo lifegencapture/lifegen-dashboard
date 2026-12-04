@@ -5048,8 +5048,11 @@ const evSortKey = (t) => { const m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(
 // The same event even if the calendar reloaded while the box was open.
 const sameEvent = (a, e) => !!e && (a === e || (e.id ? a.id === e.id : a.date === e.date && a.title === e.title && (a.time || "") === (e.time || "")));
 async function saveEvents(items, msg) {
-  try { await db.doc("settings/dates").set({ items, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); $("evdlg").close(); toast(msg); return true; }
-  catch { $("ev-err").textContent = "Couldn't save. Only media heads can change calendar events."; return false; }
+  // Show the change straight away; put it back if the save fails.
+  const before = keyDates;
+  keyDates = items; $("evdlg").close(); render(); toast(msg);
+  try { await db.doc("settings/dates").set({ items, updatedAt: new Date().toISOString(), updatedBy: myName() || "" }); return true; }
+  catch { keyDates = before; render(); toast("Couldn't save that change. Only media heads can change calendar events."); return false; }
 }
 $("scal-addev").onclick = () => openEvent(null);
 $("ev-x").onclick = $("ev-cancel").onclick = () => $("evdlg").close();
@@ -6674,7 +6677,7 @@ async function checkFinalReminders() {
   db.doc("settings/dates").onSnapshot((s) => {
     keyDates = (s.exists && s.data().items) || [];
     if (rSetup && !rSetup.id && !rSetup.fromCal && !rSetup.touched) { const [a, b] = qRange(rSetup.y, rSetup.q), cal = rCalEvents(a, b); if (cal.length) { rSetup.events = cal; rSetup.fromCal = true; } }
-    if (currentView === "home" || currentView === "shome" || currentView === "sroster") render();
+    if (["home", "shome", "sroster", "scal"].includes(currentView)) render();
   }, () => {});
   db.collection("rosters").onSnapshot((snap) => { rosters = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
   db.collection("badDates").onSnapshot((snap) => { badDates = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])); badLoaded = true; if ($("bddlg").open && !bdDraft) drawBdDlg(); if (currentView === "sroster" || currentView === "shome") render(); }, () => {});
