@@ -605,6 +605,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .spacebar a { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 9px 12px 7px; border-bottom: 2px solid transparent; }
 .spacebar a:hover { color: var(--ink); }
 .spacebar a[aria-current="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.spost.reh { border-left: 3px solid #c99a1e; background: color-mix(in srgb, #f2c94c 16%, var(--surface)); }
 .spost.planned { border-style: dashed; border-left: 3px dashed var(--muted); background: transparent; color: var(--muted); }
 .socal.week .day { min-height: 260px; }
 #v-sposts > *, #v-scal > *, #v-shome > *, #v-scamps > *, #scamps-out > * { min-width: 0; }
@@ -856,12 +857,12 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
   </section>
   <section class="view" id="v-scal" hidden>
     <div class="pagehead">
-      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Content calendar</h2><p class="muted" style="margin:8px 0 0">What's posting when. Faded items are planned ideas from content plans that don't have a brief yet.</p></div>
+      <div><div class="eyebrow label">Social media team</div><h2 class="h2">Content calendar</h2><p class="muted" style="margin:8px 0 0">What's posting when. Faded items are planned ideas from content plans that don't have a brief yet. Gold items are rehearsals: come by and film some BTS 🎬</p></div>
       <div class="headactions"><button class="btn" type="button" data-snew hidden>+ New post</button></div>
     </div>
     <div class="filters" style="justify-content:space-between">
       <span class="seg" id="scal-mode" role="group" aria-label="Month or week"><button type="button" data-mode="month" aria-pressed="true">Month</button><button type="button" data-mode="week" aria-pressed="false">Week</button></span>
-      <span class="filters"><select id="scal-camp" aria-label="Filter by campaign"></select><select id="scal-acct" aria-label="Filter by account"></select><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-plan" checked style="width:auto"> Planned ideas</label></span>
+      <span class="filters"><select id="scal-camp" aria-label="Filter by campaign"></select><select id="scal-acct" aria-label="Filter by account"></select><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-plan" checked style="width:auto"> Planned ideas</label><label class="inline small" style="gap:6px; font-weight:500"><input type="checkbox" id="scal-reh" checked style="width:auto"> 🎬 Rehearsals</label></span>
     </div>
     <div id="scal-out"></div>
   </section>
@@ -4695,7 +4696,7 @@ const P_STATUSES = ["Draft", "In review", "Changes needed", "Approved"];
 const P_LABEL = { Draft: "Content plan not sent yet", "In review": "Content plan awaiting approval", "Changes needed": "Content plan sent back", Approved: "Content plan approved" };
 const P_PILL = { Draft: "p-idle", "In review": "p-review", "Changes needed": "p-changes", Approved: "p-ok" };
 let calMode = "month", calAnchor = null, scOpen = null, pendingPost = null, soDirty = false;
-const calF = { camp: "", acct: "", planned: true }, boardF = { q: "", camp: "", type: "", person: "" };
+const calF = { camp: "", acct: "", planned: true, reh: true }, boardF = { q: "", camp: "", type: "", person: "" };
 try { calMode = localStorage.getItem("lg-calmode") === "week" ? "week" : "month"; } catch {}
 
 const sHeads = () => team().filter((t) => t.role === "admin").map((t) => t.name);
@@ -4874,6 +4875,13 @@ function sChip(p) {
   return el("button", { class: "spost", type: "button", style: `--sc:${sLate(p) ? "var(--late)" : S_COLOR[s]}`, title: `${sTitle(p)} · ${p.format || "Post"} · ${S_LABEL[s]}${c ? " · " + c.name : ""}`, onclick: () => openPost(p) },
     [p.postTime ? el("span", { class: "tm", text: p.postTime }) : null, sTitle(p)]);
 }
+// Rehearsals and practices (from the production calendar), so the team knows when they can come film BTS.
+const btsDates = () => keyDates.filter((k) => k.bts && k.date);
+function rehChip(k) {
+  const info = `${k.title}${k.time ? " · " + k.time : ""}${k.note ? " · " + k.note : ""}`;
+  return el("button", { class: "spost reh", type: "button", title: `${info} · come film some BTS 🎬`, onclick: () => toast(`🎬 ${dayText(k.date)}: ${info}. Come film some BTS!`) },
+    [k.time ? el("span", { class: "tm", text: k.time }) : null, k.title]);
+}
 function ideaChip(it) {
   return el("button", { class: "spost planned", type: "button", title: `Planned (no brief yet) · ${it.format || "Post"} · ${it.camp.name}${it.idea ? " · " + it.idea : ""}`, onclick: () => campLink(it.camp) },
     [it.time ? el("span", { class: "tm", text: it.time }) : null, `Idea: ${it.idea || it.format || "post"}`]);
@@ -4882,7 +4890,7 @@ function renderSCal() {
   document.querySelectorAll("[data-snew]").forEach((b) => (b.hidden = !sCanBrief()));
   calF.camp = fillCampSelect($("scal-camp"), calF.camp, "All campaigns");
   calF.acct = fillSelect($("scal-acct"), S_ACCOUNTS.map((a) => ({ value: a, label: acctShort(a) })), calF.acct, "All accounts");
-  $("scal-plan").checked = calF.planned;
+  $("scal-plan").checked = calF.planned; $("scal-reh").checked = calF.reh;
   document.querySelectorAll("#scal-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === calMode)));
   const byDay = new Map(), undated = [];
   const add = (d, node, sortKey) => { if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push({ node, sortKey }); };
@@ -4894,6 +4902,7 @@ function renderSCal() {
     if (!campMatch(it.camp.id, calF.camp) || (calF.acct && it.account !== calF.acct) || !/^\d{4}-\d{2}-\d{2}$/.test(it.date || "")) continue;
     add(it.date, ideaChip(it), (it.time || "") + "~");
   }
+  if (calF.reh) for (const k of btsDates()) add(k.date, rehChip(k), "!" + (k.sort || k.time || ""));
   for (const arr of byDay.values()) arr.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   const today = todayISO(), narrow = matchMedia("(max-width: 640px)").matches;
   if (!calAnchor) calAnchor = startOfToday();
@@ -4934,6 +4943,7 @@ document.querySelectorAll("#scal-mode button").forEach((b) => b.addEventListener
 $("scal-camp").addEventListener("change", (e) => { calF.camp = e.target.value; render(); });
 $("scal-acct").addEventListener("change", (e) => { calF.acct = e.target.value; render(); });
 $("scal-plan").addEventListener("change", (e) => { calF.planned = e.target.checked; render(); });
+$("scal-reh").addEventListener("change", (e) => { calF.reh = e.target.checked; render(); });
 matchMedia("(max-width: 640px)").addEventListener("change", () => { if (isSocialView(currentView)) render(); });
 
 /* ---------- Posts board ---------- */
@@ -5814,7 +5824,7 @@ function rStepsBox(r) {
 function rOtherCal(start, end, events) {
   const have = new Set((events || []).map((e) => e.date + "|" + key(e.name)));
   const seen = new Set();
-  return keyDates.filter((k) => k.space !== "video" && k.date >= start && k.date <= end && !have.has(k.date + "|" + key(k.title)))
+  return keyDates.filter((k) => k.space !== "video" && !k.bts && k.date >= start && k.date <= end && !have.has(k.date + "|" + key(k.title)))
     .filter((k) => { const id = k.date + key(k.title); if (seen.has(id)) return false; seen.add(id); return true; })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -5833,7 +5843,7 @@ function rOtherBox(start, end, events, onAdd) {
 function rCalEvents(start, end) {
   const serve = /service|prayer|anniversary|weekend|youth|lgy|easter|christmas|camp|conference|festival|baptism/i, skip = /rehears|meet|training|connect group|orientation|party|outing/i;
   const seen = new Set();
-  return keyDates.filter((k) => k.space !== "video" && k.date >= start && k.date <= end && serve.test(k.title) && !skip.test(k.title))
+  return keyDates.filter((k) => k.space !== "video" && !k.bts && k.date >= start && k.date <= end && serve.test(k.title) && !skip.test(k.title))
     .filter((k) => { const id = k.date + key(k.title); if (seen.has(id)) return false; seen.add(id); return true; })
     .map((k) => {
       const wd = new Date(k.date + "T00:00:00Z").getUTCDay();
