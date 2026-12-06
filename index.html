@@ -1035,7 +1035,8 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
         <div class="cutup" id="cutup">
           <div class="cmp" id="cmp-wrap">
             <div class="strong" id="cmp-title">Making your review copy</div>
-            <p class="hint" style="margin:0">Videos over 1 GB are shrunk into a review copy on your own computer (nothing is sent anywhere while it works), then uploaded here. It plays your video through once, so keep this tab open and on screen. Use Google Chrome.</p>
+            <p class="small" id="cmp-heavy" hidden style="margin:0"></p>
+            <p class="hint" style="margin:0">Big or heavy videos are shrunk into a review copy on your own computer (nothing is sent anywhere while it works), then uploaded here. It plays your video through once, so keep this tab open and on screen. Use Google Chrome.</p>
             <div class="inline" style="flex-wrap:wrap">
               <span id="cmp-pick" hidden></span>
               <input id="f-compress" type="file" accept="video/*" hidden>
@@ -3576,7 +3577,7 @@ function renderCutUpload() {
   } else {
     // The export rule always shows, before every upload.
     $("cut-hint").replaceChildren(...[
-      el("span", { class: "rule" }, [el("b", { text: "Export a review copy: " }), "H.264 MP4 at 1080p (about 5 Mbps), under 1 GB. It uploads straight away."]),
+      el("span", { class: "rule" }, [el("b", { text: "Export a review copy: " }), "H.264 MP4 at 1080p, 6–8 Mbps. Heavier files lag on phones, so they get shrunk here first."]),
       c ? el("span", { text: ` v${c.v + 1} replaces v${c.v}.` }) : null,
     ].filter(Boolean));
   }
@@ -3616,6 +3617,7 @@ $("dlg").addEventListener("close", () => {
 });
 
 /* ---------- review copy compressor (runs in the browser, real time) ---------- */
+const HEAVY_MBPS = 12, HEAVY_MIN = 150 * 1024 * 1024;   // drafts above both go through the review-copy maker first
 const CMP_TARGET = 170 * 1024 * 1024;   // aim under the 200 MB upload limit with headroom
 let cmpFile = null, cmpBusy = false, cmpStop = null, cmpQuality = 1;
 const fmtMB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
@@ -3642,7 +3644,7 @@ function resetCompressor() {
   if (cmpBusy && cmpStop) cmpStop(true);
   cmpFile = null; cmpBusy = false; cmpQuality = 1;
   $("cmp-run").hidden = true; $("cmp-info").textContent = ""; $("cmp-err").textContent = ""; $("cmp-bar").style.width = "0";
-  $("cmp-wrap").hidden = true;
+  $("cmp-wrap").hidden = true; $("cmp-heavy").hidden = true;
   if (dlg.open) renderCutUpload();
 }
 function probeDuration(file) {
@@ -3677,11 +3679,17 @@ async function prepareCompress(file) {
     $("cut-hint").textContent = `${file.name} is ${fmtMB(file.size)}, over the 1 GB limit. Export again at 1080p, about 5 Mbps, and upload that.`;
     return;
   }
+  // Too heavy to stream: a full-quality export (20+ Mbps) stutters on phones and church wifi for everyone reviewing it.
+  let heavy = "";
   if (file.size <= UPLOAD_MAX) {
     let meta = {}; try { meta = await probeDuration(file); } catch {}
-    await uploadCut(file, meta); return;
+    const mbps = meta.d > 0 && isFinite(meta.d) ? (file.size * 8) / meta.d / 1e6 : 0;
+    if (!(mbps > HEAVY_MBPS && file.size > HEAVY_MIN)) { await uploadCut(file, meta); return; }
+    heavy = `${file.name} is ${fmtMB(file.size)} for ${fmtDur(meta.d)} (about ${Math.round(mbps)} Mbps), so it would lag for the people reviewing it on their phones. Tap Start to make a lighter review copy here, or export one from your editing app: H.264 MP4, 1080p, 6–8 Mbps.`;
   }
   $("cmp-wrap").hidden = false;
+  $("cmp-title").textContent = heavy ? "This draft is too heavy to play smoothly" : "Making your review copy";
+  $("cmp-heavy").hidden = !heavy; $("cmp-heavy").textContent = heavy;
   if (!pickMime() || !HTMLCanvasElement.prototype.captureStream) { $("cmp-err").textContent = "This browser can't make review copies. Use Google Chrome on a computer, or export a smaller copy (1080p, about 5 Mbps) from your editing app."; return; }
   try {
     const { d, w, h } = await probeDuration(file);
