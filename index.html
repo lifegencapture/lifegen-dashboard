@@ -701,7 +701,11 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 .xbar .xorn { font-size: 1.5rem; letter-spacing: 6px; white-space: nowrap; }
 .xbar button { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; }
 .xbar button:hover { background: rgba(255,255,255,.28); }
-@media (max-width: 560px) { .xbar .xorn { display: none; } }
+.xbar .xbtns { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.xbar .xbtns button { height: 34px; padding: 0 14px; white-space: nowrap; display: inline-flex; align-items: center; }
+.xbar .xbtns .xkit { background: #fff; color: #7d1220; border-color: #fff; font-weight: 600; }
+.xbar .xbtns .xkit:hover { background: #f6e6e8; }
+@media (max-width: 640px) { .xbar { flex-direction: column; align-items: stretch; } .xbar .xbtns { justify-content: flex-start; flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .xlights i { animation: none; } }
 /* Pull down to refresh (home-screen app only; browsers have their own). */
 #ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 9998; width: 38px; height: 38px; margin-left: -19px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #161616); border: 1px solid var(--line, #333); color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: translateY(-60px); opacity: 0; pointer-events: none; font-size: 18px; }
@@ -1701,8 +1705,8 @@ function drawXbar() {
   const sub = d > 1 ? `${d} days to Christmas. Thank you for serving this season!` : d === 1 ? "Christmas is tomorrow. Thank you for all your hard work!" : d === 0 ? "Merry Christmas! Thank you for everything you've made this season." : "Hope you had a lovely Christmas. Thank you for serving!";
   bar.replaceChildren(
     el("div", {}, [el("b", { text: d >= 0 ? "Merry Christmas, LifeGen! 🎄" : "Merry Christmas! 🎄" }), el("div", { class: "small", text: sub })]),
-    el("span", { class: "inline", style: "gap:8px; flex-wrap:wrap; justify-content:flex-end" }, [
-      liveKits().some((k) => k.id === "christmas-2026") ? el("button", { type: "button", text: "✨ Christmas brand kit", onclick: () => openKit("christmas-2026") }) : null,
+    el("div", { class: "xbtns" }, [
+      liveKits().some((k) => k.id === "christmas-2026") ? el("button", { class: "xkit", type: "button", text: "✨ Wonderful Christmas brand kit", onclick: () => openKit("christmas-2026") }) : null,
       el("button", { type: "button", text: snowOn ? "❄️ Stop the snow" : "❄️ Let it snow", onclick: () => { snowOn = !snowOn; try { localStorage.setItem("lg-snow", snowOn ? "on" : "off"); } catch {} xmasUpdate(); } }),
     ]));
 }
@@ -6787,7 +6791,7 @@ async function checkFinalReminders() {
   }, () => {});
   db.doc("settings/storage").onSnapshot((s) => { storageUse = s.exists ? s.data() : null; if (currentView === "home") render(); }, () => {});
   db.doc("content/sop").onSnapshot((s) => { sop = s.exists ? s.data() : null; render(); }, () => {});
-  db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); }, () => {});
+  db.doc("content/brand").onSnapshot((s) => { brand = s.exists ? s.data() : { files: [] }; render(); xmasUpdate(); }, () => {});
   db.collection("notify").orderBy("at", "desc").limit(100).onSnapshot((snap) => { notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderBell(); }, () => {});
   db.doc("content/sop-social").onSnapshot((s) => { sopSocial = s.exists ? s.data() : null; render(); }, () => {});
   db.doc("settings/dates").onSnapshot((s) => {
