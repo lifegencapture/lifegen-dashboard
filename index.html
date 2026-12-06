@@ -1701,9 +1701,10 @@ function drawXbar() {
   const sub = d > 1 ? `${d} days to Christmas. Thank you for serving this season!` : d === 1 ? "Christmas is tomorrow. Thank you for all your hard work!" : d === 0 ? "Merry Christmas! Thank you for everything you've made this season." : "Hope you had a lovely Christmas. Thank you for serving!";
   bar.replaceChildren(
     el("div", {}, [el("b", { text: d >= 0 ? "Merry Christmas, LifeGen! 🎄" : "Merry Christmas! 🎄" }), el("div", { class: "small", text: sub })]),
-    el("span", { class: "xorn", "aria-hidden": "true", text: "🎁⭐❄️" }),
-    liveKits().some((k) => k.id === "christmas-2026") ? el("button", { type: "button", text: "✨ Christmas brand kit", onclick: () => openKit("christmas-2026") }) : null,
-    el("button", { type: "button", text: snowOn ? "❄️ Stop the snow" : "❄️ Let it snow", onclick: () => { snowOn = !snowOn; try { localStorage.setItem("lg-snow", snowOn ? "on" : "off"); } catch {} xmasUpdate(); } }));
+    el("span", { class: "inline", style: "gap:8px; flex-wrap:wrap; justify-content:flex-end" }, [
+      liveKits().some((k) => k.id === "christmas-2026") ? el("button", { type: "button", text: "✨ Christmas brand kit", onclick: () => openKit("christmas-2026") }) : null,
+      el("button", { type: "button", text: snowOn ? "❄️ Stop the snow" : "❄️ Let it snow", onclick: () => { snowOn = !snowOn; try { localStorage.setItem("lg-snow", snowOn ? "on" : "off"); } catch {} xmasUpdate(); } }),
+    ]));
 }
 function xmasUpdate() {
   if (!XMAS_ON) return;
@@ -5517,10 +5518,13 @@ const spSel = { plat: [], pics: [], assign: [] };
 let spBFiles = [];
 function setPostAddress(id) { const want = id ? `#post/${id}` : currentView === "scamps" && scOpen ? `#camp/${scOpen}` : `#${currentView}`; if (location.hash !== want) history.replaceState(null, "", want); }
 spdlg.addEventListener("close", () => { setPostAddress(null); spPost = null; });
+// A #post/ link waits until the posts have loaded (not the videos: those used to arrive later and the link was dropped).
+let spLoaded = false;
 function openPendingPost() {
-  if (!pendingPost || !connected) return;
-  const p = sposts.find((x) => x.id === pendingPost); pendingPost = null;
-  if (p) openPost(p); else toast("That post isn't on the dashboard any more.");
+  if (!pendingPost) return;
+  const p = sposts.find((x) => x.id === pendingPost);
+  if (p) { pendingPost = null; openPost(p); }
+  else if (spLoaded) { pendingPost = null; toast("That post isn't on the dashboard any more."); }
 }
 function chipGroup(box, names, sel, onChange) {
   const draw = () => box.replaceChildren(...(names.length ? names.map((n) => el("button", { class: "chip", type: "button", "aria-pressed": String(inList(sel, n)), text: n, onclick: () => {
@@ -6798,6 +6802,7 @@ async function checkFinalReminders() {
   db.collection("socialPosts").limit(2000).onSnapshot((snap) => {
     if (socialOnly && !snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); notice(""); }
     sposts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!snap.metadata.fromCache) spLoaded = true;
     if (spdlg.open && spPost && spPost.id) { const fresh = sposts.find((x) => x.id === spPost.id); if (fresh) { spPost = fresh; if (!spForm) drawPost(); } }
     render();
     openPendingPost();
