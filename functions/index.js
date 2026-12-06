@@ -71,7 +71,8 @@ exports.telegramAlert = onDocumentCreated(
     // People who turned on phone notifications get those instead of a Telegram tag (less spam in the group).
     const pushed = new Set();
     (await db.collection("push").get()).forEach((p) => { const d = p.data() || {}; if ((d.subs || []).length) pushed.add(key(d.name)); });
-    const to = (n.to || []).filter((name) => !TG_SKIP.includes(key(name)) && !pushed.has(key(name)));
+    // tgToo: a reminder the heads asked to go out on both Telegram and the phone (e.g. deadline nudges).
+    const to = (n.to || []).filter((name) => !TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name))));
     if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram or on phone notifications" }); return; }
     const people = to.map((name) => {
       const first = esc(String(name).trim());
