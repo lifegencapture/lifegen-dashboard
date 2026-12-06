@@ -5301,7 +5301,7 @@ function renderSCamps() {
         it.ref ? el("div", { class: "field" }, [el("span", { class: "label", text: "Reference" }), el("a", { class: "sref", href: it.ref, target: "_blank", rel: "noopener noreferrer", text: it.ref })]) : null,
         cCanPlan(c) && notes.length ? el("div", { style: "display:grid; gap:8px" }, [el("span", { class: "label", text: "Comments" }), ...notes.map((m) => el("div", { class: "scomment" + (m.kind === "changes" ? " chg" : m.kind === "approved" ? " ok" : "") }, [
           el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), m.kind === "approved" ? el("span", { class: "strong", text: "Approved" }) : m.kind === "changes" ? el("span", { class: "strong", text: "Sent back" }) : null, el("span", { text: fmtDate(m.at) })]),
-          m.text ? el("p", { text: m.text }) : null,
+          ...cmBody(m, () => { const cc = sCamp(c.id) || c; return Array.isArray(cc.planComments) ? cc.planComments : []; }, (list, msg) => campUpdate(c, { planComments: list }, msg)),
         ]))]) : null,
         post ? el("p", { class: "muted small", style: "margin:0", text: "This post is approved and is now a brief. Drafts, feedback and the caption happen on the post." }) : null,
         talk ? box : null,
@@ -5327,6 +5327,39 @@ async function campUpdate(c, fields, msg) {
   if (sBlock()) return false;
   try { await db.doc("socialCampaigns/" + c.id).update({ ...fields, updatedAt: new Date().toISOString() }); if (msg) toast(msg); return true; }
   catch { toast("Couldn't save. Check your connection and try again."); return false; }
+}
+// Edit / delete your own comment (planned posts and social posts). getList returns the latest saved list,
+// write(newList) saves it. An approval or send-back keeps its stamp when deleted; only the words go.
+function cmBody(m, getList, write) {
+  const p = m.text ? el("p", { text: m.text }) : null;
+  const mine = !!m.text && !!sMe() && key(m.by) === key(sMe()) && !sPreview();
+  if (!mine) return [p, m.editedAt && p ? el("span", { class: "muted small", text: "edited" }) : null];
+  const wrap = el("div", { style: "display:grid; gap:6px" });
+  const show = () => wrap.replaceChildren(p, el("div", { class: "inline cmtools", style: "gap:4px" }, [
+    m.editedAt ? el("span", { class: "muted small", text: "edited ·" }) : null,
+    el("button", { class: "linkbtn small", type: "button", text: "Edit", onclick: edit }),
+    el("button", { class: "linkbtn small", type: "button", text: "Delete", onclick: del }),
+  ]));
+  const edit = () => {
+    const ta = el("textarea", { rows: "3" }); ta.value = m.text;
+    wrap.replaceChildren(ta, el("div", { class: "inline", style: "gap:6px" }, [
+      el("button", { class: "btn sm", type: "button", text: "Save", onclick: async () => {
+        const t = ta.value.trim(); if (!t) { toast("Write something, or tap Delete instead."); return; }
+        if (t === m.text) { show(); return; }
+        if (await write(getList().map((x) => (x.id === m.id ? { ...x, text: t, editedAt: new Date().toISOString() } : x)), "Comment updated")) render();
+      } }),
+      el("button", { class: "btn sm quiet", type: "button", text: "Cancel", onclick: show }),
+    ]));
+    soDirty = false; ta.focus();
+  };
+  const del = async () => {
+    if (!confirm("Delete this comment?")) return;
+    const keep = m.kind === "approved" || m.kind === "changes";
+    const list = keep ? getList().map((x) => (x.id === m.id ? { ...x, text: "" } : x)) : getList().filter((x) => x.id !== m.id);
+    if (await write(list, "Comment deleted")) render();
+  };
+  show();
+  return [wrap];
 }
 const pcDraft = {};   // half-written comments per planned post, kept when the page refreshes
 // PICs send planned posts for approval (one, or all that aren't sent yet).
@@ -5690,7 +5723,7 @@ function drawPost() {
     const tag = m.kind === "approved" ? "Approved" : m.kind === "changes" ? "Sent back for changes" : "";
     fb.push(el("div", { class: "scomment" + (m.kind === "approved" ? " ok" : m.kind === "changes" ? " chg" : "") }, [
       el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, m.slide ? el("span", { class: "chipt", text: `Slide ${m.slide}` }) : null, el("span", { text: fmtDate(m.at) })]),
-      m.text ? el("p", { text: m.text }) : null,
+      ...cmBody(m, () => { const pp = sposts.find((x) => x.id === p.id) || p; return Array.isArray(pp.comments) ? pp.comments : []; }, (list, msg) => spUpdate({ comments: list }, msg)),
     ]));
   }
   if (sMe()) {
