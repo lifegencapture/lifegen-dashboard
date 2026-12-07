@@ -4,7 +4,7 @@
 // which live in the Firebase console (the owner's email is set there, not here).
 window.LIFEGEN_FIREBASE = {
   apiKey: "AIzaSyBT35Hmkm64ZcqPjpOUuBwNFW3OV1kI09w",
-  authDomain: "lifegen-video-dashboard.firebaseapp.com",
+  authDomain: "lifegenvideo.my",
   projectId: "lifegen-video-dashboard",
   storageBucket: "lifegen-video-dashboard.firebasestorage.app",
   messagingSenderId: "543566026940",
