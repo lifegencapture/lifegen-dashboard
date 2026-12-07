@@ -201,6 +201,15 @@ button.uprow:hover { background: var(--surface); }
 .rxedit { display: inline; font: inherit; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; opacity: 0.6; font-size: 0.85em; }
 .rxedit:hover { opacity: 1; color: var(--ink); }
 .rxinput { font: inherit; font-size: 0.8rem; padding: 3px 6px; width: 100%; min-width: 110px; }
+.rt-prayer { --rt: #8b5cf6; --rtbg: rgba(139, 92, 246, 0.13); }
+.rt-ctm { --rt: #14a37f; --rtbg: rgba(20, 163, 127, 0.13); }
+.rt-special { --rt: #e0a100; --rtbg: rgba(224, 161, 0, 0.15); }
+.rx thead th.rxd[class*="rt-"], .rx thead th.rxp1[class*="rt-"] { background: linear-gradient(var(--rtbg), var(--rtbg)), var(--surface); box-shadow: inset 0 3px 0 var(--rt); }
+.rx td[class*="rt-"] { background: var(--rtbg); }
+.rx td.mine[class*="rt-"] { background: var(--info-soft); }
+.rrow[class*="rt-"] { background: var(--rtbg); box-shadow: inset 4px 0 0 var(--rt); }
+.rtkey { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted); }
+.rtkey::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--rtbg); box-shadow: inset 0 3px 0 var(--rt); border: 1px solid var(--rt); }
 .rviews { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--surface); }
 .rviews button { font: inherit; font-size: 0.8rem; border: 0; background: none; color: var(--muted); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
 .rviews button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
@@ -6031,6 +6040,10 @@ function rCur() {
 const rEvents = (r) => [...((r && r.events) || [])].sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)));
 const rPicks = (r, ev, k) => (((r.assign || {})[ev.id] || {})[k] || []);
 const rShadow = (r, ev, n) => inList(rPicks(r, ev, "shadow"), n);
+// Colour-coded event types on the roster: prayer, creative team meet, special events (anointing, Easter, anniversary, weekends…).
+const rType = (e) => e.coresOnly ? "" : e.kind === "prayer" || /prayer/i.test(e.name) ? "prayer" : /creative team|\bctm\b/i.test(e.name) ? "ctm"
+  : e.kind === "special" || /anointing|easter|christmas|power|anniversary|weekend|orientation|good friday/i.test(e.name) ? "special" : "";
+const R_TYPES = { prayer: "Prayer", ctm: "Creative team meet", special: "Special event" };
 // Cores-only dates (leaders meets) are hidden from members unless they're on them.
 const rSees = (r, ev) => !ev.coresOnly || sApprover() || (!!sMe() && R_ROLES.some((ro) => inList(rPicks(r, ev, ro.k), sMe())));
 let rView = (() => { try { return localStorage.getItem("lg-rview") || "across"; } catch { return "across"; } })();
@@ -6301,7 +6314,7 @@ function rGridBox(r) {
   const head = el("div", { class: "rrow rhead" }, [el("span", { text: "Date" }), ...R_ROLES.map((ro) => el("span", { text: ro.label }))]);
   const rows = evs.map((e) => {
     const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
-    return el("div", { class: "rrow" + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
+    return el("div", { class: "rrow" + (rType(e) ? " rt-" + rType(e) : "") + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
       el("div", { class: "rdate" }, [el("b", { text: evText(e) }), rNameEl(r, e, edit, "muted small"), e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null]),
       ...R_ROLES.map((ro) => {
         const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
@@ -6358,6 +6371,10 @@ function rNameEl(r, e, can, cls) {
   show();
   return wrap;
 }
+function rTypeKey(evs) {
+  const used = Object.keys(R_TYPES).filter((k) => evs.some((e) => rType(e) === k));
+  return used.length ? el("div", { class: "rxkey" }, used.map((k) => el("span", { class: "rtkey rt-" + k, text: R_TYPES[k] }))) : null;
+}
 /* ---- horizontal views ---- */
 const rMonthName = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 const rDayShort = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -6366,7 +6383,7 @@ function rAcross(r, evs) {
   const me = sMe(), t = todayISO();
   const months = []; for (const e of evs) { const m = e.date.slice(0, 7); const last = months[months.length - 1]; if (last && last.m === m) last.n++; else months.push({ m, n: 1, d: e.date }); }
   const mine = (e) => me && R_ROLES.some((ro) => inList(rPicks(r, e, ro.k), me));
-  const cls = (e) => [e.date < t ? "past" : "", mine(e) ? "mine" : ""].filter(Boolean).join(" ");
+  const cls = (e) => [e.date < t ? "past" : "", mine(e) ? "mine" : "", rType(e) ? "rt-" + rType(e) : ""].filter(Boolean).join(" ");
   const head = [
     el("tr", {}, [el("th", { class: "rxl", text: "" }), ...months.map((m) => el("th", { class: "rxm", colspan: String(m.n), text: rMonthName(m.d) }))]),
     el("tr", {}, [el("th", { class: "rxl", text: "Date" }), ...evs.map((e) => el("th", { class: "rxd " + cls(e) }, [el("b", { text: `${wday(e.date)} ${rDayShort(e.date)}` }), rNameEl(r, e, rCanBuild() && (r.status !== "published" || rEditing)), e.coresOnly ? el("span", { class: "rxtag", text: "Cores only" }) : null]))]),
@@ -6379,6 +6396,7 @@ function rAcross(r, evs) {
   const notes = evs.filter((e) => e.note && !e.coresOnly);
   return el("div", { style: "display:grid; gap:8px" }, [
     el("div", { class: "rx" }, [el("table", {}, [el("thead", {}, head), el("tbody", {}, body)])]),
+    rTypeKey(evs),
     notes.length ? el("p", { class: "muted small", style: "margin:0" }, notes.map((e, i) => `${i ? " · " : ""}${rDayShort(e.date)} ${e.name}: ${e.note}`).join("")) : null,
   ]);
 }
@@ -6388,7 +6406,7 @@ function rByPerson(r, evs, counts) {
   const short = { director: "D", stories: "IG", slides: "SL", chat: "LC" };
   const groups = [["Directors", (p) => R_ROLES[0].dept && p.depts.includes("socmed") && (p.role === "core" || p.role === "head")], ["IG stories", (p) => p.depts.includes("socmed") && p.role !== "core" && p.role !== "head"], ["Slide design", (p) => p.depts.includes("design")], ["Live chat", (p) => p.depts.includes("writer")]];
   const ppl = rRostered();
-  const head = el("tr", {}, [el("th", { class: "rxl", text: "Person" }), ...evs.map((e) => el("th", { class: "rxp1" + (e.date < t ? " past" : ""), title: `${dayText(e.date)} · ${e.name}${e.note ? " · " + e.note : ""}` }, [rDayShort(e.date), el("span", { text: wday(e.date) })])), el("th", { class: "rxp1", text: "Turns" })]);
+  const head = el("tr", {}, [el("th", { class: "rxl", text: "Person" }), ...evs.map((e) => el("th", { class: "rxp1" + (e.date < t ? " past" : "") + (rType(e) ? " rt-" + rType(e) : ""), title: `${dayText(e.date)} · ${e.name}${e.note ? " · " + e.note : ""}` }, [rDayShort(e.date), el("span", { text: wday(e.date) })])), el("th", { class: "rxp1", text: "Turns" })]);
   const rows = [];
   for (const [g, f] of groups) {
     const list = ppl.filter(f).sort((a, b) => a.name.localeCompare(b.name));
@@ -6407,6 +6425,7 @@ function rByPerson(r, evs, counts) {
   }
   return el("div", { style: "display:grid; gap:8px" }, [
     el("div", { class: "rx rxp" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]),
+    rTypeKey(evs),
     el("div", { class: "rxkey rx" }, [el("span", { class: "rxr r-director", text: "D" }), "Director", el("span", { class: "rxr r-stories", text: "IG" }), "IG stories", el("span", { class: "rxr r-slides", text: "SL" }), "Slide design", el("span", { class: "rxr r-chat", text: "LC" }), "Live chat", el("span", { class: "rxr r-shadow", text: "SH" }), "Shadowing", el("span", { class: "rxr rxbad", text: "\u00a0\u00a0" }), "Bad date"]),
   ]);
 }
