@@ -5167,9 +5167,12 @@ function renderSPosts() {
   boardF.camp = fillCampSelect($("spb-camp"), boardF.camp, "All campaigns");
   boardF.type = fillSelect($("spb-type"), S_FORMATS, boardF.type, "All types");
   const people = [...new Set([...sTeamNames(), ...sposts.flatMap((p) => p.assignees || [])])].sort();
-  boardF.person = fillSelect($("spb-person"), people, boardF.person, "Everyone");
+  // Members only see the posts they're on (or run as PIC); heads and cores see everything.
+  const all = sApprover();
+  $("spb-person").hidden = !all; if (!all) boardF.person = "";
+  if (all) boardF.person = fillSelect($("spb-person"), people, boardF.person, "Everyone");
   const q = boardF.q;
-  const list = sposts.filter((p) => campMatch(p.campaignId, boardF.camp) && (!boardF.type || p.format === boardF.type) && (!boardF.person || inList(p.assignees, boardF.person) || inList(sPics(p), boardF.person))
+  const list = sposts.filter((p) => (all || sIsMine(p) || sIsPic(p)) && campMatch(p.campaignId, boardF.camp) && (!boardF.type || p.format === boardF.type) && (!boardF.person || inList(p.assignees, boardF.person) || inList(sPics(p), boardF.person))
     && (!q || [sTitle(p), p.brief, p.caption, (p.assignees || []).join(" ")].join(" ").toLowerCase().includes(q))).sort(sSort);
   const cols = [
     { t: "To do", s: ["Brief"] }, { t: "In progress", s: ["In progress", "Changes needed"] }, { t: "In review", s: ["In review"] },
