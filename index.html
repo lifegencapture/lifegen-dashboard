@@ -195,6 +195,45 @@ button.uprow:hover { background: var(--surface); }
 .rsetmore > summary { cursor: pointer; color: var(--muted); }
 @media (max-width: 640px) { .rsteps { grid-template-columns: 1fr 1fr; } }
 .rosterpage { display: grid; gap: 16px; min-width: 0; }
+.rviews { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--surface); }
+.rviews button { font: inherit; font-size: 0.8rem; border: 0; background: none; color: var(--muted); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.rviews button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+.rx { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); -webkit-overflow-scrolling: touch; }
+.rx table { border-collapse: separate; border-spacing: 0; font-size: 0.82rem; }
+.rx th, .rx td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 7px 8px; vertical-align: top; text-align: left; }
+.rx thead th { background: var(--surface); position: sticky; top: 0; z-index: 1; }
+.rx .rxl { position: sticky; left: 0; z-index: 2; background: var(--surface); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.rx thead .rxl { z-index: 3; }
+.rx .rxm { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); text-align: left; }
+.rx .rxd { min-width: 118px; max-width: 150px; }
+.rx .rxd b { display: block; white-space: nowrap; }
+.rx .rxd span { display: block; color: var(--muted); font-weight: 400; font-size: 0.74rem; line-height: 1.3; text-transform: none; letter-spacing: 0; white-space: normal; }
+.rx th { text-transform: none; letter-spacing: 0; }
+.rx .rxd .rxtag { display: inline-block; margin-top: 3px; font-size: 0.64rem; padding: 1px 6px; border-radius: 999px; background: var(--info-soft); color: var(--info); }
+.rx .rxc { display: grid; gap: 3px; }
+.rx .rxn { white-space: nowrap; }
+.rx .rxn.me { color: var(--info); font-weight: 700; }
+.rx .rxn.sh { color: var(--muted); font-style: italic; }
+.rx .rxnone { color: var(--muted); opacity: 0.5; }
+.rx .past { opacity: 0.5; }
+.rx .mine { background: var(--info-soft); }
+.rx.rxp td.rxp1 { text-align: center; padding: 6px 4px; min-width: 40px; }
+.rx.rxp thead th.rxp1 { text-align: center; padding: 6px 4px; min-width: 40px; font-size: 0.7rem; line-height: 1.25; }
+.rx.rxp thead th.rxp1 span { display: block; color: var(--muted); font-weight: 400; }
+.rx .rxpn { position: sticky; left: 0; z-index: 2; background: var(--panel); white-space: nowrap; font-weight: 600; }
+.rx .rxgrp td { background: var(--surface); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rx .rxgrp td:first-child { position: sticky; left: 0; z-index: 2; }
+.rx .rxbad { background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 4px, var(--line) 4px, var(--line) 6px); }
+.rx .rxr { display: inline-block; min-width: 26px; padding: 2px 5px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
+.rx .r-director { background: #ede4ff; color: #5b34b5; }
+.rx .r-stories { background: #ffe4ef; color: #b0245e; }
+.rx .r-slides { background: #dff3ff; color: #126b9c; }
+.rx .r-chat { background: #e3f6e6; color: #22773a; }
+.rx .r-shadow { background: var(--surface); color: var(--muted); border: 1px dashed var(--line); }
+.rx .rxtot { text-align: center; font-weight: 700; }
+.rxkey { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 0.78rem; color: var(--muted); }
+.rxkey .rx { display: contents; }
+
 .rgrid { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
 .rrow { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
 .rrow:first-child { border-top: 0; }
@@ -5985,6 +6024,10 @@ function rCur() {
 }
 const rEvents = (r) => [...((r && r.events) || [])].sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)));
 const rPicks = (r, ev, k) => (((r.assign || {})[ev.id] || {})[k] || []);
+const rShadow = (r, ev, n) => inList(rPicks(r, ev, "shadow"), n);
+// Cores-only dates (leaders meets) are hidden from members unless they're on them.
+const rSees = (r, ev) => !ev.coresOnly || sApprover() || (!!sMe() && R_ROLES.some((ro) => inList(rPicks(r, ev, ro.k), sMe())));
+let rView = (() => { try { return localStorage.getItem("lg-rview") || "across"; } catch { return "across"; } })();
 const wday = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" });
 const evText = (e) => (e.to && e.to !== e.date ? `${dayText(e.date)} – ${fmtDate(e.to, false)}` : dayText(e.date));
 const dayText = (iso) => `${wday(iso)} ${fmtDate(iso, false)}`;
@@ -6203,7 +6246,7 @@ function rMineBox(r, me) {
     el("span", { class: "label", style: "color:var(--ink)", text: `You're serving · ${mine.length}` }),
     mine.length ? el("div", { class: "files" }, mine.map(([e, ro]) => el("div", { class: "file" + (e.date < todayISO() ? " past" : "") }, [
       el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: evText(e) }), el("div", { class: "muted small", text: e.name })]),
-      el("span", { class: "pill p-prog", text: ro.label }),
+      el("span", { class: "pill p-prog", text: ro.label + (rShadow(r, e, me) ? " (shadow)" : "") }),
     ]))) : el("p", { class: "hint", style: "margin:0", text: "You're not on this quarter's roster." }),
     up.length ? null : mine.length ? el("p", { class: "hint", style: "margin:0", text: "All done for this quarter. Thank you!" }) : null,
     rBad(r.id, me).length ? el("p", { class: "muted small", style: "margin:0", text: `Your bad dates: ${rBad(r.id, me).map(rangeText).join(", ")}` }) : null,
@@ -6231,9 +6274,11 @@ function rWhoBox(r) {
 /* ---- the roster grid ---- */
 function rGridBox(r) {
   const build = rCanBuild(), published = r.status === "published", edit = build && (!published || rEditing), me = sMe();
-  const evs = rEvents(r);
+  const evs = rEvents(r).filter((e) => rSees(r, e));
   const counts = {};
   for (const e of evs) for (const ro of R_ROLES) for (const n of rPicks(r, e, ro.k)) if (n) counts[n] = (counts[n] || 0) + 1;
+  const setView = (v) => { rView = v; try { localStorage.setItem("lg-rview", v); } catch {} renderSRoster(true); };
+  const views = el("div", { class: "rviews", role: "group", "aria-label": "Roster view" }, [["across", "Dates across"], ["people", "By person"], ["list", edit ? "List (edit)" : "List"]].map(([v, t]) => el("button", { type: "button", "aria-pressed": String(rView === v), text: t, onclick: () => setView(v) })));
   const bar = el("div", { class: "filters", style: "justify-content:space-between" }, [
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Roster" }), el("span", { class: `pill ${published ? "p-ok" : "p-idle"}`, text: published ? `Published ${fmtDate(r.publishedAt, false)}` : "Draft: only cores and heads see it" })]),
     build ? el("span", { class: "inline", style: "flex-wrap:wrap" }, edit ? [
@@ -6251,11 +6296,11 @@ function rGridBox(r) {
   const rows = evs.map((e) => {
     const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
     return el("div", { class: "rrow" + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
-      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), el("span", { class: "muted small", text: e.name })]),
+      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), el("span", { class: "muted small", text: e.name }), e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null]),
       ...R_ROLES.map((ro) => {
         const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
         if (!need && !picks.filter(Boolean).length) return el("div", { class: "rcell none" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "muted small", text: "–" })]);
-        if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n })) : [el("span", { class: "muted small", text: "Not filled" })])]);
+        if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n + (rShadow(r, e, n) ? " (shadow)" : "") })) : [el("span", { class: "muted small", text: "Not filled" })])]);
         const pool = rPool(ro);
         return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...Array.from({ length: Math.max(need, picks.length) }, (_, i) => {
           const cur = picks[i] || "";
@@ -6276,10 +6321,64 @@ function rGridBox(r) {
   return el("div", { class: "sbox" }, [
     bar,
     rSheetMsg ? el("p", { class: "notice", style: "margin:0; white-space:pre-wrap", text: rSheetMsg }) : null,
-    evs.length ? el("div", { class: "rgrid" }, [head, ...rows]) : el("p", { class: "muted", style: "margin:0", text: "No dates yet. Use Services & people needed to add them." }),
+    evs.length ? el("div", { class: "inline", style: "justify-content:space-between; flex-wrap:wrap; gap:8px" }, [views, rView !== "list" && edit ? el("span", { class: "muted small", text: "To change names, switch to List (edit)." }) : null]) : null,
+    !evs.length ? el("p", { class: "muted", style: "margin:0", text: "No dates yet. Use Services & people needed to add them." })
+      : rView === "across" ? rAcross(r, evs) : rView === "people" ? rByPerson(r, evs, counts) : el("div", { class: "rgrid" }, [head, ...rows]),
     edit ? rOtherBox(r.start, r.end, r.events, (ev) => rUpdate(r, { events: [...(r.events || []), ev] }, `Added ${ev.name}, ${fmtDate(ev.date, false)}`)) : null,
     build && fair.length ? el("details", {}, [el("summary", { class: "small muted", text: "Turns per person" }),
       el("p", { class: "small", style: "margin:8px 0 0; line-height:1.7", text: fair.map(([n, c]) => `${n} ${c}`).join(" · ") + (idle.length ? `\nNot on yet: ${idle.join(", ")}` : "") })]) : null,
+  ]);
+}
+/* ---- horizontal views ---- */
+const rMonthName = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+const rDayShort = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+// Dates run left to right, roles down the side, grouped by month. Scrolls sideways on small screens.
+function rAcross(r, evs) {
+  const me = sMe(), t = todayISO();
+  const months = []; for (const e of evs) { const m = e.date.slice(0, 7); const last = months[months.length - 1]; if (last && last.m === m) last.n++; else months.push({ m, n: 1, d: e.date }); }
+  const mine = (e) => me && R_ROLES.some((ro) => inList(rPicks(r, e, ro.k), me));
+  const cls = (e) => [e.date < t ? "past" : "", mine(e) ? "mine" : ""].filter(Boolean).join(" ");
+  const head = [
+    el("tr", {}, [el("th", { class: "rxl", text: "" }), ...months.map((m) => el("th", { class: "rxm", colspan: String(m.n), text: rMonthName(m.d) }))]),
+    el("tr", {}, [el("th", { class: "rxl", text: "Date" }), ...evs.map((e) => el("th", { class: "rxd " + cls(e) }, [el("b", { text: `${wday(e.date)} ${rDayShort(e.date)}` }), el("span", { text: e.name }), e.coresOnly ? el("span", { class: "rxtag", text: "Cores only" }) : null]))]),
+  ];
+  const body = R_ROLES.map((ro) => el("tr", {}, [el("td", { class: "rxl", text: ro.label }), ...evs.map((e) => {
+    const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k).filter(Boolean);
+    return el("td", { class: cls(e) }, [picks.length ? el("div", { class: "rxc" }, picks.map((n) => el("span", { class: "rxn" + (me && key(n) === key(me) ? " me" : "") + (rShadow(r, e, n) ? " sh" : ""), text: rShort(n) + (rShadow(r, e, n) ? " (shadow)" : "") })))
+      : el("span", { class: "rxnone", text: need ? "Not filled" : "–" })]);
+  })]));
+  const notes = evs.filter((e) => e.note && !e.coresOnly);
+  return el("div", { style: "display:grid; gap:8px" }, [
+    el("div", { class: "rx" }, [el("table", {}, [el("thead", {}, head), el("tbody", {}, body)])]),
+    notes.length ? el("p", { class: "muted small", style: "margin:0" }, notes.map((e, i) => `${i ? " · " : ""}${rDayShort(e.date)} ${e.name}: ${e.note}`).join("")) : null,
+  ]);
+}
+// One row per person, one column per date: who's on what, bad dates shaded, turns totalled. Handy for checking fairness.
+function rByPerson(r, evs, counts) {
+  const me = sMe(), t = todayISO();
+  const short = { director: "D", stories: "IG", slides: "SL", chat: "LC" };
+  const groups = [["Directors", (p) => R_ROLES[0].dept && p.depts.includes("socmed") && (p.role === "core" || p.role === "head")], ["IG stories", (p) => p.depts.includes("socmed") && p.role !== "core" && p.role !== "head"], ["Slide design", (p) => p.depts.includes("design")], ["Live chat", (p) => p.depts.includes("writer")]];
+  const ppl = rRostered();
+  const head = el("tr", {}, [el("th", { class: "rxl", text: "Person" }), ...evs.map((e) => el("th", { class: "rxp1" + (e.date < t ? " past" : ""), title: `${dayText(e.date)} · ${e.name}${e.note ? " · " + e.note : ""}` }, [rDayShort(e.date), el("span", { text: wday(e.date) })])), el("th", { class: "rxp1", text: "Turns" })]);
+  const rows = [];
+  for (const [g, f] of groups) {
+    const list = ppl.filter(f).sort((a, b) => a.name.localeCompare(b.name));
+    if (!list.length) continue;
+    rows.push(el("tr", { class: "rxgrp" }, [el("td", { text: g }), el("td", { colspan: String(evs.length + 1) })]));
+    for (const p of list) rows.push(el("tr", { class: me && key(p.name) === key(me) ? "mine" : "" }, [
+      el("td", { class: "rxpn", text: rShort(p.name) }),
+      ...evs.map((e) => {
+        const ro = R_ROLES.find((x) => inList(rPicks(r, e, x.k), p.name)), away = rAway(r.id, p.name, e);
+        const sh = ro && rShadow(r, e, p.name);
+        return el("td", { class: "rxp1" + (away ? " rxbad" : "") + (e.date < t ? " past" : ""), title: `${p.name} · ${dayText(e.date)} ${e.name}${ro ? " · " + ro.label + (sh ? " (shadow)" : "") : ""}${away ? " · bad date" + (away.note ? ": " + away.note : "") : ""}` },
+          ro ? [el("span", { class: "rxr " + (sh ? "r-shadow" : "r-" + ro.k), text: sh ? "SH" : short[ro.k] })] : []);
+      }),
+      el("td", { class: "rxp1 rxtot", text: String(counts[p.name] || 0) }),
+    ]));
+  }
+  return el("div", { style: "display:grid; gap:8px" }, [
+    el("div", { class: "rx rxp" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]),
+    el("div", { class: "rxkey rx" }, [el("span", { class: "rxr r-director", text: "D" }), "Director", el("span", { class: "rxr r-stories", text: "IG" }), "IG stories", el("span", { class: "rxr r-slides", text: "SL" }), "Slide design", el("span", { class: "rxr r-chat", text: "LC" }), "Live chat", el("span", { class: "rxr r-shadow", text: "SH" }), "Shadowing", el("span", { class: "rxr rxbad", text: "\u00a0\u00a0" }), "Bad date"]),
   ]);
 }
 async function rUpdate(r, fields, msg) {
