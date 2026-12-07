@@ -35,6 +35,13 @@ function dueLine(iso, count) {
 }
 const validTg = (s) => /^[A-Za-z0-9_]{5,32}$/.test(String(s || "").replace(/^@/, ""));
 
+// Paused for now (Maxine, Dec 2026): the finished-video files / NAS backup reminders and their "done" updates.
+// Nothing about them goes to Telegram, the bell or phones. Remove a type here to bring it back.
+const PAUSED = ["files", "files-reminder", "final-reminder", "final", "files-done", "ratio-done"];
+// Review activity always goes to the group chat, tagging everyone it's for (heads and people with phone
+// notifications included), so the team sees drafts, comments and approvals as they happen.
+const ALWAYS_GC = ["draft", "comment", "approved", "changes", "concept"];
+
 exports.telegramAlert = onDocumentCreated(
   { document: "notify/{id}", region: "asia-southeast1", secrets: [TOKEN, CHAT], retry: false },
   async (event) => {
@@ -59,7 +66,7 @@ exports.telegramAlert = onDocumentCreated(
     if (n.social) { await snap.ref.update({ skipped: "social (bell only)" }); return; }
     // "Done" updates for the media heads (final uploaded to Drive, backed up to the NAS, files added,
     // extra screen versions added) and draft comments stay in the bell + phone only: too many for the group chat.
-    if (["final", "files-done", "ratio-done", "comment"].includes(n.type)) { await snap.ref.update({ skipped: "done update (bell only)" }); return; }
+    if (PAUSED.includes(n.type)) { await snap.ref.update({ skipped: "paused (finished-video files)" }); return; }
     if (n.videoId) { const vd = await db.doc("videos/" + n.videoId).get(); if (vd.exists && vd.data().demo) { await snap.ref.update({ skipped: "demo video" }); return; } }
     const sw = await db.doc("settings/telegram").get();
     if (!(sw.exists && sw.data().on === true)) { await snap.ref.update({ held: true }); return; }
@@ -72,7 +79,8 @@ exports.telegramAlert = onDocumentCreated(
     const pushed = new Set();
     (await db.collection("push").get()).forEach((p) => { const d = p.data() || {}; if ((d.subs || []).length) pushed.add(key(d.name)); });
     // tgToo: a reminder the heads asked to go out on both Telegram and the phone (e.g. deadline nudges).
-    const to = (n.to || []).filter((name) => !TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name))));
+    const gc = ALWAYS_GC.includes(n.type);
+    const to = (n.to || []).filter((name) => gc || (!TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name)))));
     if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram or on phone notifications" }); return; }
     const people = to.map((name) => {
       const first = esc(String(name).trim());
@@ -266,7 +274,7 @@ exports.pushAlert = onDocumentCreated(
     if (!snap) return;
     const n = snap.data() || {};
     const names = new Set((n.to || []).map(key));
-    if (!names.size) return;
+    if (!names.size || PAUSED.includes(n.type)) return;
     const db = admin.firestore();
     if (n.videoId) { const vd = await db.doc("videos/" + n.videoId).get(); if (vd.exists && vd.data().demo) return; }
     const webpush = require("web-push");

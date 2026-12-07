@@ -6693,8 +6693,11 @@ function drawPushBox() {
 // Each event writes one record to "notify". The bell reads it here; the Telegram relay sends the pop-ups.
 let notifs = [];
 const adminNames = () => team().filter((t) => t.role === "admin").map((t) => t.name);
+// Paused for now (Maxine, Dec 2026): finished-video files / NAS backup reminders and "done" updates.
+const NOTIFY_PAUSED = ["files", "files-reminder", "final-reminder", "final", "files-done", "ratio-done"];
 function pushNotify(type, v, to, text, extra) {
   if (v && v.demo) return;   // demo videos (for training) never notify anyone
+  if (NOTIFY_PAUSED.includes(type)) return;
   const me = key(myName());
   // You aren't told about your own actions, except a new brief assigned to yourself.
   const list = [...new Set((to || []).map(norm).filter((n) => n && (type === "brief" || key(n) !== me)))];
@@ -6726,6 +6729,7 @@ document.addEventListener("click", (e) => { if (!$("bellpanel").hidden && !e.tar
    that still has no final Drive link (approved over 20 hours ago, last reminded over 20 hours ago) gets one reminder. */
 let remindersChecked = false;
 async function checkFinalReminders() {
+  if (NOTIFY_PAUSED.includes("files-reminder")) return;   // paused for now: no finished-video files reminders
   if (remindersChecked || !db || !canWrite || !connected || socialOnly) return;
   remindersChecked = true;
   const DAY = 20 * 3600 * 1000, now = Date.now(), iso = new Date().toISOString(), today = iso.slice(0, 10).replace(/-/g, "");
