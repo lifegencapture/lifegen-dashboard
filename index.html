@@ -547,6 +547,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .cm.done { opacity: 0.55; }
 .cm.done .txt { text-decoration: line-through; }
 .cm .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmlink { color: inherit; text-decoration: underline; text-underline-offset: 2px; font-weight: 500; overflow-wrap: anywhere; }
 .cmby { display: flex; align-items: center; gap: 0; margin-bottom: 4px; }
 .cmby .mini { width: 22px; height: 22px; font-size: 0.62rem; }
 .cm .who { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
@@ -1526,6 +1527,21 @@ function setDemo(on) {
 }
 
 /* ================= helpers ================= */
+// Comment text with any web links made clickable (opens in a new tab). Everything else stays plain text.
+function linked(s) {
+  const out = [], re = /\b(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+  let last = 0, m;
+  s = String(s || "");
+  while ((m = re.exec(s))) {
+    let url = m[0]; const trail = (url.match(/[.,;:!?)\]]+$/) || [""])[0];
+    if (trail && !(trail.startsWith(")") && url.includes("("))) url = url.slice(0, url.length - trail.length);
+    if (m.index > last) out.push(s.slice(last, m.index));
+    out.push(el("a", { href: /^www\./i.test(url) ? "https://" + url : url, target: "_blank", rel: "noopener noreferrer", class: "cmlink", text: url, onclick: (e) => e.stopPropagation() }));
+    last = m.index + url.length; re.lastIndex = last;
+  }
+  if (last < s.length) out.push(s.slice(last));
+  return out;
+}
 function el(tag, attrs = {}, kids = []) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -3213,7 +3229,7 @@ function renderFeedback() {
     n.t != null ? el("button", { class: "tc", type: "button", text: fmtTCd(n.t), title: "Jump to this moment", onclick: () => seek(n.t, n) }) : el("span", { class: "tc none", text: "General" }),
     el("div", {}, [
       el("div", { class: "cmby" }, [miniAvatar(n.by || "Media head"), el("span", { class: "strong small", text: n.by || "Media head" })]),
-      el("div", { class: "txt", text: n.text }),
+      el("div", { class: "txt" }, linked(n.text)),
       el("div", { class: "who", text: [fmtDate(n.at), (n.v || 1) !== cv ? `on v${n.v || 1}` : "", n.pin || (n.draw && n.draw.length) ? "has marks on the frame" : ""].filter(Boolean).join(" · ") }),
     ]),
     canResolve
@@ -3223,7 +3239,7 @@ function renderFeedback() {
   $("fb-wrap").hidden = true;   // history removed to keep the pop-up clean
   $("fb-list").replaceChildren(...hist.map((f) => el("div", { class: `fb ${f.kind || ""}` }, [
     el("div", { class: "who", text: `${f.kind === "approved" ? "Approved" : "Changes requested"}${f.v ? " on v" + f.v : ""} · ${f.by || "Media head"} · ${fmtDate(f.at)}` }),
-    f.text ? el("div", { class: "txt", text: f.text }) : null,
+    f.text ? el("div", { class: "txt" }, linked(f.text)) : null,
   ])));
   $("review-wrap").hidden = !(admin && editing && s === "In review" && canWrite);
   if (!$("review-wrap").hidden) { $("f-newdue").value = ""; $("f-newdue").min = todayISO(); $("f-newdue-cur").textContent = editing.dueDate ? `Currently ${fmtDate(editing.dueDate)}` : "No due date yet"; }
@@ -3445,7 +3461,7 @@ function renderConcept(force = false) {
   } else if (c.text || (c.refs || []).length || (c.files || []).length) {
     kids.push(el("div", { class: "sbox" }, [
       el("div", { class: "small muted", text: [c.v ? `Concept v${c.v}` : "Draft (not sent yet)", c.submittedBy, c.submittedAt ? fmtDate(c.submittedAt) : ""].filter(Boolean).join(" · ") }),
-      c.text ? el("p", { class: "cctext", text: c.text }) : null,
+      c.text ? el("p", { class: "cctext" }, linked(c.text)) : null,
       (c.refs || []).length ? el("div", { class: "ccrefs" }, c.refs.map((r, i) => el("a", { class: "vlink", href: r, target: "_blank", rel: "noopener noreferrer", text: `Reference ${i + 1}: ${r.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)} ↗` }))) : null,
       (c.files || []).length ? ccThumbs(c.files, false) : null,
     ]));
@@ -3454,7 +3470,7 @@ function renderConcept(force = false) {
   const notes = d.conceptComments || [];
   if (notes.length) kids.push(el("div", { style: "display:grid; gap:8px" }, notes.map((n) => el("div", { class: "scomment" + (n.kind === "approved" ? " ok" : n.kind === "changes" ? " chg" : "") }, [
     el("div", { class: "who" }, [el("b", { text: n.by || "Someone" }), el("span", { text: { submitted: `sent concept v${n.v || 1}`, approved: "approved the concept", changes: "asked for changes" }[n.kind] || "commented" }), el("span", { text: fmtDate(n.at) })]),
-    n.text && n.kind !== "submitted" ? el("p", { text: n.text }) : null,
+    n.text && n.kind !== "submitted" ? el("p", {}, linked(n.text)) : null,
   ]))));
   if (ccCanTalk() && !drafted && (s !== "Not sent" || notes.length || (admin && !edit))) {
     const ta = el("textarea", { id: "cc-note", maxlength: "1000", style: "min-height:56px", placeholder: admin && s === "In review" ? "Feedback on the concept (needed to send it back)" : "Write a comment…", oninput: (e) => { ccNote = e.target.value; } });
@@ -3537,7 +3553,7 @@ async function ccDecide(kind) {
     const t = videoTitle(editing), eds = editorsOf(editing);
     if (kind === "approved") pushNotify("concept", editing, eds, `${me} approved your concept for ${t}. You can start editing${text ? `: "${text}"` : ""}`);
     else if (kind === "changes") pushNotify("concept", editing, eds, `${me} asked for changes to your concept for ${t}: "${text}"`);
-    else pushNotify("concept", editing, asAdmin() && !ccMine() ? eds : adminNames(), `${me} commented on the concept for ${t}: "${text}"`);
+    else pushNotify("concept", editing, asAdmin() ? eds : adminNames(), `${me} commented on the concept for ${t}: "${text}"`);
     toast(kind === "approved" ? "Concept approved" : kind === "changes" ? "Sent back for changes" : "Comment posted");
   } catch { toast("Couldn't save. Check your connection and try again."); }
   ccBusy = false; renderConcept(true); renderHeader(); renderCutUpload(); render();
@@ -5339,7 +5355,7 @@ async function campUpdate(c, fields, msg) {
 // Edit / delete your own comment (planned posts and social posts). getList returns the latest saved list,
 // write(newList) saves it. An approval or send-back keeps its stamp when deleted; only the words go.
 function cmBody(m, getList, write) {
-  const p = m.text ? el("p", { text: m.text }) : null;
+  const p = m.text ? el("p", {}, linked(m.text)) : null;
   const mine = !!m.text && !!sMe() && key(m.by) === key(sMe()) && !sPreview();
   if (!mine) return [p, m.editedAt && p ? el("span", { class: "muted small", text: "edited" }) : null];
   const wrap = el("div", { style: "display:grid; gap:6px" });

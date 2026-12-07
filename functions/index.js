@@ -80,7 +80,20 @@ exports.telegramAlert = onDocumentCreated(
     (await db.collection("push").get()).forEach((p) => { const d = p.data() || {}; if ((d.subs || []).length) pushed.add(key(d.name)); });
     // tgToo: a reminder the heads asked to go out on both Telegram and the phone (e.g. deadline nudges).
     const gc = ALWAYS_GC.includes(n.type);
-    const to = (n.to || []).filter((name) => gc || (!TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name)))));
+    let to = (n.to || []).filter((name) => gc || (!TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name)))));
+    // Review activity (Maxine, Dec 2026): when a head (Maxine, Li Jin, Mie Chelle) acts on a member's video,
+    // tag the member(s) only; when a member acts, tag Maxine only. Li Jin and Mie Chelle aren't tagged on Telegram.
+    if (gc) {
+      const isHead = (name) => TG_SKIP.includes(key(name));
+      if (isHead(n.by)) {
+        let eds = to.filter((name) => !isHead(name));
+        if (!eds.length && n.videoId) {
+          const vd = await db.doc("videos/" + n.videoId).get();
+          eds = ((vd.exists && vd.data().editors) || []).filter((name) => name && !isHead(name) && key(name) !== key(n.by));
+        }
+        to = eds;
+      } else to = ["Maxine"];
+    }
     if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram or on phone notifications" }); return; }
     const people = to.map((name) => {
       const first = esc(String(name).trim());
