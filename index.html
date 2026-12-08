@@ -1083,7 +1083,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
         </div>
           <section id="review-wrap" class="reviewbox" hidden>
             <div class="label" style="color:var(--review)">Done reviewing?</div>
-            <textarea id="f-feedback" maxlength="2000" placeholder="Optional overall note for the editor. Say what works too." style="min-height:56px"></textarea>
+            <textarea id="f-feedback" hidden aria-hidden="true"></textarea>
             <label class="inline" style="gap:10px; flex-wrap:wrap"><span class="small strong">New due date for the next version</span><input id="f-newdue" type="date" style="width:auto; padding:6px 8px"><span class="muted small" id="f-newdue-cur"></span></label>
             <div class="inline" style="flex-wrap:wrap">
               <button class="btn late sm" type="button" id="btn-changes">Send comments to editor</button>
@@ -4456,9 +4456,9 @@ $("f-save2").onclick = async () => {
   if (await saveVideo(s === "Not started" || s === "Needs changes" ? "In progress" : undefined)) toast(s === "Not started" ? "Marked as in progress" : "Progress saved");
 };
 async function review(kind) {
-  const text = $("f-feedback").value.trim();
+  const text = "";   // no overall note any more (Maxine, Dec 2026): feedback lives in the timed comments
   const openNotes = feedbackOf().filter((f) => f.kind === "note" && !f.resolved).length;
-  if (kind === "changes" && !text && !openNotes) { $("f-err").textContent = "Add at least one comment (or an overall note) so the editor knows what to change."; return; }
+  if (kind === "changes" && !text && !openNotes) { $("f-err").textContent = "Add at least one comment on the video so the editor knows what to change."; return; }
   const cv = currentCut() ? currentCut().v : undefined;
   const fb = [...feedbackOf(), { id: Math.random().toString(36).slice(2, 10), kind, text, by: myName() || "Media head", at: new Date().toISOString(), ...(cv ? { v: cv } : {}) }];
   const target = editing;
