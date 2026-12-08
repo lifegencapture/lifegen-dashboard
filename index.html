@@ -218,6 +218,7 @@ button.uprow:hover { background: var(--surface); }
 .rslot .rsel { flex: 1; min-width: 0; }
 .rx .rxedit-cell .rsel { font-size: 0.78rem; padding: 4px 6px; min-width: 104px; }
 .rcell.none.editable { display: grid; }
+.rsel.rnone { color: var(--muted); font-style: italic; }
 .raddgrid { display: grid; grid-template-columns: 160px 160px minmax(0, 1fr) 220px; gap: 10px; align-items: end; }
 .raddgrid .field { margin: 0; display: grid; gap: 4px; }
 @media (max-width: 760px) { .raddgrid { grid-template-columns: 1fr 1fr; } }
@@ -6341,7 +6342,7 @@ function rGridBox(r) {
       el("div", { class: "rdate" }, [el("b", { text: evText(e) }), rNameEl(r, e, edit, "muted small"), e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null, edit ? el("button", { class: "rxadd rxdel", type: "button", text: "Remove date", onclick: () => rRemoveEvent(r, e) }) : null]),
       ...R_ROLES.map((ro) => {
         const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
-        if (!need && !picks.length) return el("div", { class: "rcell none" + (edit ? " editable" : "") }, [el("span", { class: "rlab", text: ro.label }), edit ? rSlots(r, e, ro, false) : el("span", { class: "muted small", text: "–" })]);
+        if (!need && !picks.length) return el("div", { class: "rcell none" + (edit ? " editable" : "") }, [el("span", { class: "rlab", text: ro.label }), ...(edit ? rSlots(r, e, ro, false) : [el("span", { class: "muted small", text: "–" })])]);
         if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n + (rShadow(r, e, n) ? " (shadow)" : "") })) : [el("span", { class: "muted small", text: "Not filled" })])]);
         return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...rSlots(r, e, ro, false)]);
       }),
@@ -6369,12 +6370,18 @@ function rSlots(r, e, ro, compact) {
   const pool = rPool(ro), others = rRostered().map((p) => p.name).filter((n) => !inList(pool, n)).sort((a, b) => a.localeCompare(b));
   const save = (arr) => rUpdate(r, { [`assign.${e.id}.${ro.k}`]: arr });
   const opt = (n, cur) => { const a = rAway(r.id, n, e), busy = key(n) !== key(cur) && inEvent.some((x) => key(x) === key(n)); const o = el("option", { value: n, text: rShort(n) + (a ? " · bad date" : busy ? " · already on" : "") }); if (n === cur) o.selected = true; return o; };
+  // Not needed here (e.g. no live chat at prayer): still a dropdown, starting at "Not needed", in case someone's wanted after all.
+  if (!need && !picks.length) {
+    const sel = el("select", { class: "rsel rnone", "aria-label": `${ro.label} on ${dayText(e.date)}` }, [el("option", { value: "", text: "Not needed" }), ...pool.map((n) => opt(n, "")), others.length ? el("optgroup", { label: "Other teams" }, others.map((n) => opt(n, ""))) : null]);
+    sel.onchange = () => { if (sel.value) save([sel.value]); };
+    return [sel];
+  }
   const out = Array.from({ length: Math.max(need, picks.length) }, (_, i) => {
     const cur = picks[i] || "";
     const away = cur && rAway(r.id, cur, e), dup = cur && inEvent.filter((n) => key(n) === key(cur)).length > 1;
     const extra = [...(cur && !inList(pool, cur) && !inList(others, cur) ? [cur] : [])];
     const sel = el("select", { class: "rsel" + (away || dup ? " warn" : ""), "aria-label": `${ro.label} ${i + 1} on ${dayText(e.date)}`, title: away ? `${cur} has a bad date${away.note ? ": " + away.note : ""}` : dup ? `${cur} is already serving this day` : "" }, [
-      el("option", { value: "", text: "—" }),
+      el("option", { value: "", text: need ? "—" : "Not needed" }),
       ...[...pool, ...extra].map((n) => opt(n, cur)),
       others.length ? el("optgroup", { label: "Other teams" }, others.map((n) => opt(n, cur))) : null,
     ]);
