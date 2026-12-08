@@ -1932,7 +1932,7 @@ function render() {
   { const ph = uid && members[uid] && members[uid].photo; $("avatar").classList.toggle("photo", !!ph); $("avatar").style.backgroundImage = ph ? `url(${blobUrl(ph)})` : ""; }
   $("avatar").title = nm ? `Signed in as ${nm}` : "Choose your name";
   $("btn-brief").hidden = !admin || !canWrite;
-  $("btn-log").hidden = !canWrite;
+  $("btn-log").hidden = !admin || !canWrite;   // only the media heads log videos; editors upload drafts under their brief
   document.querySelectorAll("[data-newbrief]").forEach((b) => (b.hidden = !admin || !canWrite));
   document.querySelectorAll("[data-archive]").forEach((b) => (b.hidden = !admin || !canWrite));
   $("c-archive").hidden = !admin || !canWrite;
@@ -2329,7 +2329,7 @@ function renderCat(admin) {
   if (!yKeys.length) {
     $("c-out").replaceChildren(el("div", { class: "panel empty" }, [
       el("h3", { text: list.length ? "Nothing matches these filters" : `No ${def.plural.toLowerCase()} yet` }),
-      el("p", { text: list.length ? "Clear a filter to see more." : admin ? "Post a brief or log a finished video and it will show here." : "Log a finished video and it will show here." }),
+      el("p", { text: list.length ? "Clear a filter to see more." : admin ? "Post a brief or log a finished video and it will show here." : "Nothing here yet. Your briefs show on your Home page." }),
     ]));
     return;
   }
@@ -4355,7 +4355,7 @@ function openDialog(m, v = null) {
   if (m !== "edit") $("f-title").focus();
 }
 $("btn-brief").onclick = () => openDialog("brief");
-$("btn-log").onclick = () => openDialog("log");
+$("btn-log").onclick = () => { if (asAdmin()) openDialog("log"); };
 document.querySelectorAll("[data-newbrief]").forEach((b) => (b.onclick = () => openDialog("brief", { category: b.dataset.newbrief })));
 $("dlg-x").onclick = $("f-cancel").onclick = () => dlg.close();
 
