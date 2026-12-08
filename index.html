@@ -1230,7 +1230,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <textarea id="f-brief" maxlength="4000" placeholder="Length, mood, aspect ratio, where it will play, song version, key moments to include…"></textarea></div>
         <div class="field"><label for="f-ref">Reference link <small>(footage folder, song audio, mood board)</small></label>
           <input id="f-ref" type="url" inputmode="url" placeholder="https://"></div>
-        <label class="tick" id="concept-wrap" hidden><input type="checkbox" id="f-concept"><span>Editor sends a concept first <small class="muted">(their idea, reference links and screenshots, approved by a media head before they start editing)</small></span></label>
+        <label class="tick" id="concept-wrap" hidden><input type="checkbox" id="f-concept"><span>Editor sends a concept first <small class="muted">(their idea, reference links and screenshots, approved by a media head before they start editing)</small> <small class="muted" id="concept-always" hidden>· always on for lyric videos</small></span></label>
         <div class="field" id="bfiles-field" hidden>
           <span class="lbl">Brief files <small>(up to 1 GB each)</small></span>
           <div class="files" id="f-bfiles"></div>
@@ -1627,6 +1627,8 @@ function hasDraft(v) { return !!((v.cut && v.cut.id) || (v.deliveryFiles || []).
 const CONCEPT_CATS = ["lyric", "presentation"];
 const C_STATUSES = ["Not sent", "In review", "Changes needed", "Approved"];
 const C_LABEL = { "Not sent": "Concept needed", "In review": "Concept to review", "Changes needed": "Concept changes", Approved: "Concept approved" };
+// Lyric videos already drafted or approved keep whatever they had: the "always a concept" rule is for new work.
+const lyricDone = () => !!editing && (st(editing) === "Approved" || hasDraft(editing));
 const needsConcept = (v) => !!v && !!v.conceptNeeded && CONCEPT_CATS.includes(v.category);
 const cStatus = (v) => (v && v.concept && C_STATUSES.includes(v.concept.status) ? v.concept.status : "Not sent");
 // Still waiting on the concept (once a draft is in, the concept step is over).
@@ -3000,6 +3002,11 @@ function syncCatFields() {
   $("night-wrap").hidden = !hasNights(cat, $("f-event").value);   // nights only matter for openings
   $("purpose-wrap").hidden = cat !== "recap";
   $("concept-wrap").hidden = !CONCEPT_CATS.includes(cat) || mode === "log" || archiveMode;
+  // Lyric videos always start with a concept (Maxine, Dec 2026): the tick is on and locked.
+  const lyricLock = cat === "lyric" && !lyricDone();
+  if (lyricLock) $("f-concept").checked = true;
+  $("f-concept").disabled = lyricLock;
+  $("concept-always").hidden = !lyricLock;
   $("f-cat").closest(".field").hidden = !!lockedCat;                          // the tab decides the type
   $("f-title").style.textTransform = cat === "lyric" ? "uppercase" : "";
   $("f-title-lbl").textContent = cat === "lyric" ? "Song title" : NIGHT_CATS.includes(cat) ? "Video title (optional)" : "Video title";
@@ -4255,7 +4262,7 @@ function openDialog(m, v = null) {
   $("f-ref").value = d.refLink || "";
   $("f-final").value = d.finalLink || "";
   $("f-project").value = d.projectLink || "";
-  $("f-concept").checked = m === "edit" ? !!d.conceptNeeded : true;
+  $("f-concept").checked = m === "edit" ? !!d.conceptNeeded || (d.category === "lyric" && !lyricDone()) : true;
   ccW = null; ccNote = "";
   resetCompressor();
   pendingCut = null; pendingSlides = []; cmFilter = "current"; draft = { pin: null, draw: [] }; markMode = ""; shownNote = null;
@@ -4395,7 +4402,7 @@ function collect() {
   });
   if (canEditBrief && asAdmin()) Object.assign(out, {
     dueDate: $("f-due").value || "", brief: $("f-brief").value.trim(), refLink: $("f-ref").value.trim(),
-    conceptNeeded: CONCEPT_CATS.includes(cat) && mode !== "log" && !archiveMode && $("f-concept").checked,
+    conceptNeeded: CONCEPT_CATS.includes(cat) && mode !== "log" && !archiveMode && ((cat === "lyric" && !lyricDone()) || $("f-concept").checked),
     briefFiles: bFiles.filter((f) => f.id).map(({ id, name, contentType, size }) => ({ id, name, contentType: contentType || "", size: size || 0 })),
   });
   if (canEditDelivery || mode !== "edit") Object.assign(out, {
