@@ -1084,12 +1084,11 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <section id="review-wrap" class="reviewbox" hidden>
             <div class="label" style="color:var(--review)">Done reviewing?</div>
             <textarea id="f-feedback" hidden aria-hidden="true"></textarea>
-            <label class="inline" style="gap:10px; flex-wrap:wrap"><span class="small strong">New due date for the next version</span><input id="f-newdue" type="date" style="width:auto; padding:6px 8px"><span class="muted small" id="f-newdue-cur"></span></label>
+            <label class="inline" style="gap:10px; flex-wrap:wrap"><span class="small strong">New due date for the next version</span><input id="f-newdue" type="date" style="width:auto; padding:6px 8px"><button class="btn line sm" type="button" id="btn-setdue">Set due date</button><span class="muted small" id="f-newdue-cur"></span></label>
             <div class="inline" style="flex-wrap:wrap">
-              <button class="btn late sm" type="button" id="btn-changes">Send comments to editor</button>
               <button class="btn ok sm" type="button" id="btn-approve">Approve</button>
             </div>
-            <p class="hint" id="rev-hint">Sending your comments changes the status to Changes needed so the editor knows to make a new version, and tells them the new due date if you set one.</p>
+            <p class="hint" id="rev-hint">Each comment goes straight to the editor, who can upload the next version whenever they're ready. Set a new due date if you need it by a certain day.</p>
           </section>
         <div class="cutup" id="cutup">
           <div class="cmp" id="cmp-wrap">
@@ -3295,11 +3294,9 @@ function renderFeedback() {
     el("div", { class: "who", text: `${f.kind === "approved" ? "Approved" : "Changes requested"}${f.v ? " on v" + f.v : ""} · ${f.by || "Media head"} · ${fmtDate(f.at)}` }),
     f.text ? el("div", { class: "txt" }, linked(f.text)) : null,
   ])));
-  $("review-wrap").hidden = !(admin && editing && s === "In review" && canWrite);
+  $("review-wrap").hidden = !(admin && editing && (s === "In review" || s === "Needs changes") && !!c && canWrite);
   if (!$("review-wrap").hidden) { $("f-newdue").value = ""; $("f-newdue").min = todayISO(); $("f-newdue-cur").textContent = editing.dueDate ? `Currently ${fmtDate(editing.dueDate)}` : "No due date yet"; }
   const openNow = allNotes.filter((f) => !f.resolved && (f.v || 1) === cv).length;
-  const who = editing ? editorsText(editing) : "editor";
-  $("btn-changes").textContent = openNow ? `Send ${openNow} comment${openNow === 1 ? "" : "s"} to ${who === "Unassigned" ? "editor" : who}` : `Send to ${who === "Unassigned" ? "editor" : who}`;
   renderMarks(); renderCutUpload();
   if (asAdmin() && editing) renderPlayer();   // keeps the admin summary (open comments) current
 }
@@ -3310,9 +3307,9 @@ function seek(t, note) {
   shownNote = note && (note.pin || (note.draw && note.draw.length)) ? note : null; drawOverlay();
   $("cut-wrap").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-async function writeFeedback(fb) {
-  await db.doc("videos/" + editing.id).update({ feedback: fb, updatedAt: new Date().toISOString() });
-  editing = { ...editing, feedback: fb }; renderFeedback();
+async function writeFeedback(fb, extra) {
+  await db.doc("videos/" + editing.id).update({ feedback: fb, updatedAt: new Date().toISOString(), ...(extra || {}) });
+  editing = { ...editing, feedback: fb, ...(extra || {}) }; renderFeedback();
 }
 async function addComment() {
   const text = $("cm-text").value.trim();
@@ -3328,7 +3325,10 @@ async function addComment() {
   if (strokes.length) note.draw = strokes;
   $("cm-add-btn").disabled = true;
   try {
-    await writeFeedback([...feedbackOf(), note]);
+    // A head's comment on a draft waiting for review sends it back to the editor straight away (no separate
+    // "send back" step): it shows as Changes needed on their Home and they can upload the next version.
+    const backToEditor = asAdmin() && !isMine(editing) && st(editing) === "In review";
+    await writeFeedback([...feedbackOf(), note], backToEditor ? { status: "Needs changes" } : undefined);
     $("cm-text").value = ""; $("cm-tc").value = ""; draft = { pin: null, draw: [] };
     if (markMode) setMarkMode(markMode); else drawOverlay();
     $("cm-clear").hidden = true; cmFilter = "current"; renderFeedback(); toast("Comment posted");
@@ -3348,7 +3348,7 @@ function notifyComment(v, note) {
   const fromEditor = isMine(v) && !asAdmin();
   const where = note.t != null ? ` at ${fmtTCd(note.t)}` : "";
   const txt = note.text.length > 80 ? note.text.slice(0, 80) + "…" : note.text;
-  pushNotify("comment", v, fromEditor ? adminNames() : editorsOf(v), `${myName() || "Someone"} commented on ${note.v ? "v" + note.v + " of " : ""}${videoTitle(v)}${where}: "${txt}"`);
+  pushNotify("comment", v, fromEditor ? adminNames() : editorsOf(v), `${myName() || "Someone"} commented on ${note.v ? "v" + note.v + " of " : ""}${videoTitle(v)}${where}: "${txt}"${fromEditor ? "" : ". Upload your next version when you're ready."}`);
 }
 async function toggleResolved(i, val) {
   const fb = feedbackOf().map((f, j) => (j === i ? { ...f, resolved: val } : f));
@@ -4473,7 +4473,18 @@ async function review(kind) {
   }
 }
 $("btn-approve").onclick = () => review("approved");
-$("btn-changes").onclick = () => review("changes");
+$("btn-setdue").onclick = async () => {
+  const d = $("f-newdue").value, target = editing;
+  if (!d || !target) { $("f-err").textContent = "Pick the new due date first."; return; }
+  if (d < todayISO()) { $("f-err").textContent = "Pick a new due date from today onwards."; return; }
+  $("f-err").textContent = "";
+  try {
+    await db.doc("videos/" + target.id).update({ dueDate: d, updatedAt: new Date().toISOString() });
+    editing = { ...editing, dueDate: d }; $("f-due").value = d; renderFeedback();
+    pushNotify("changes", target, editorsOf(target), `${myName() || "A media head"} set a new due date for ${videoTitle(target)}: please upload the next version by ${fmtDate(d)}.`, { due: new Date(d + "T23:59:00+08:00").toISOString() });
+    toast(`Due date set: ${fmtDate(d)}`);
+  } catch { toast("Couldn't save the due date. Try again."); }
+};
 
 /* ================= fixing a misspelt name =================
    A name is stored on the team list, on each video's editors, on social posts and
