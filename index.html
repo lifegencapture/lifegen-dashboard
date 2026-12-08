@@ -1074,14 +1074,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           </div>
           <span class="err" id="cm-err"></span>
         </div>
-        <div id="cm-wrap">
-          <div class="filters" style="justify-content:space-between">
-            <h3 class="cmhead">Comments <span class="muted" id="cm-count">0</span></h3>
-            <div class="seg" id="cm-filter" role="group" aria-label="Show comments for"></div>
-          </div>
-          <div class="cmlist" id="cm-list"></div>
-        </div>
-          <section id="review-wrap" class="reviewbox" hidden>
+        <section id="review-wrap" class="reviewbox" hidden>
             <div class="label" style="color:var(--review)">Done reviewing?</div>
             <textarea id="f-feedback" hidden aria-hidden="true"></textarea>
             <label class="inline" style="gap:10px; flex-wrap:wrap"><span class="small strong">New due date for the next version</span><input id="f-newdue" type="date" style="width:auto; padding:6px 8px"><button class="btn line sm" type="button" id="btn-setdue">Set due date</button><span class="muted small" id="f-newdue-cur"></span></label>
@@ -1090,6 +1083,13 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
             </div>
             <p class="hint" id="rev-hint">Each comment goes straight to the editor, who can upload the next version whenever they're ready. Set a new due date if you need it by a certain day.</p>
           </section>
+        <div id="cm-wrap">
+          <div class="filters" style="justify-content:space-between">
+            <h3 class="cmhead">Comments <span class="muted" id="cm-count">0</span></h3>
+            <div class="seg" id="cm-filter" role="group" aria-label="Show comments for"></div>
+          </div>
+          <div class="cmlist" id="cm-list"></div>
+        </div>
         <div class="cutup" id="cutup">
           <div class="cmp" id="cmp-wrap">
             <div class="strong" id="cmp-title">Making your review copy</div>
