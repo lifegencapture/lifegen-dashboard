@@ -255,6 +255,8 @@ button.uprow:hover { background: var(--surface); }
 .rx .r-director { background: #ede4ff; color: #5b34b5; }
 .rx .r-stories { background: #ffe4ef; color: #b0245e; }
 .rx .r-slides { background: #dff3ff; color: #126b9c; }
+.rxhint { display: block; font-size: 0.66rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); margin-top: 2px; white-space: normal; }
+.rx .r-pre { background: #fff1d6; color: #9a5b00; }
 .rx .r-chat { background: #e3f6e6; color: #22773a; }
 .rx .r-shadow { background: var(--surface); color: var(--muted); border: 1px dashed var(--line); }
 .rx .rxtot { text-align: center; font-weight: 700; }
@@ -262,7 +264,7 @@ button.uprow:hover { background: var(--surface); }
 .rxkey .rx { display: contents; }
 
 .rgrid { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
-.rrow { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
+.rrow { display: grid; grid-template-columns: 150px repeat(5, minmax(0, 1fr)); gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: start; }
 .rrow:first-child { border-top: 0; }
 .rhead { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--surface); }
 .rrow.past { opacity: 0.55; }
@@ -6023,18 +6025,21 @@ $("scform").addEventListener("submit", (e) => e.preventDefault());
 /* ================= serving roster (social media team) =================
    Each quarter: everyone on the roster enters their bad dates by a deadline, then the cores and
    heads put the roster together (auto-fill, then tweak), publish it, and copy it into the Google Sheet. */
+// Sunday design is split in two (Dec 2026): pre-service = speaker story + YouTube cover, service = slides + sermon quote.
+// The writer does Telegram + live chat. "alias" = the row's old name in the Google Sheet.
 const R_ROLES = [
   { k: "director", label: "Director", dept: "socmed", core: true, sheet: "SOCMED DIRECTOR" },
   { k: "stories", label: "IG stories", dept: "socmed", sheet: "SOCMED" },
-  { k: "slides", label: "Slide design", dept: "design", sheet: "SLIDES" },
-  { k: "chat", label: "Live chat", dept: "writer", sheet: "LIVE CHAT" },
+  { k: "pre", label: "Designer (pre-service)", dept: "design", sheet: "DESIGNER (PRE SERVICE)", alias: ["DESIGNER (PRE-SERVICE)"], hint: "Speaker story + YouTube cover" },
+  { k: "slides", label: "Designer (service)", dept: "design", sheet: "DESIGNER (SERVICE)", alias: ["SLIDES"], hint: "Slides + sermon quote" },
+  { k: "chat", label: "Tele + live chat PIC", dept: "writer", sheet: "TELE + LIVE CHAT PIC", alias: ["LIVE CHAT", "TELE + LIVE CHAT"], hint: "Telegram post + live chat" },
 ];
 const R_DEPTS = [["socmed", "Social media"], ["design", "Design"], ["writer", "Writers"]];
 const R_KINDS = {
-  sunday: { label: "Sunday service", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
-  youth: { label: "LifeGen Youth", need: { director: 1, stories: 1, slides: 0, chat: 0 } },
-  prayer: { label: "LifeGen Prayer", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
-  special: { label: "Special event", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
+  sunday: { label: "Sunday service", need: { director: 1, stories: 2, pre: 1, slides: 1, chat: 1 } },
+  youth: { label: "LifeGen Youth", need: { director: 1, stories: 1, pre: 0, slides: 0, chat: 0 } },
+  prayer: { label: "LifeGen Prayer", need: { director: 1, stories: 1, pre: 0, slides: 1, chat: 0 } },
+  special: { label: "Special event", need: { director: 1, stories: 2, pre: 0, slides: 1, chat: 0 } },
 };
 const ROSTER_SHEET_ID = "1gL2nmJuMsi6jqOCmjCTzWYppAPDeNPRqoUG7GsfL158";
 let rosters = [], badDates = {}, rQid = null, rSetup = null, rEditing = false, rSheetMsg = "";
@@ -6342,7 +6347,7 @@ function rGridBox(r) {
       el("button", { class: "btn sm line", type: "button", text: "Update Google Sheet", onclick: () => rToSheet(r) }),
     ]) : null,
   ]);
-  const head = el("div", { class: "rrow rhead" }, [el("span", { text: "Date" }), ...R_ROLES.map((ro) => el("span", { text: ro.label }))]);
+  const head = el("div", { class: "rrow rhead" }, [el("span", { text: "Date" }), ...R_ROLES.map((ro) => el("span", { title: ro.hint || "" }, [ro.label, ro.hint ? el("span", { class: "rxhint", text: ro.hint }) : null]))]);
   const rows = evs.map((e) => {
     const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
     return el("div", { class: "rrow" + (rType(e) ? " rt-" + rType(e) : "") + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
@@ -6399,7 +6404,7 @@ function rSlots(r, e, ro, compact) {
   return out;
 }
 const R_ADD_TYPES = {
-  sunday: { label: "Sunday service", kind: "sunday", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
+  sunday: { label: "Sunday service", kind: "sunday", need: { director: 1, stories: 2, pre: 1, slides: 1, chat: 1 } },
   special: { label: "Special event", kind: "special", need: { director: 1, stories: 2, slides: 1, chat: 0 } },
   prayer: { label: "Prayer", kind: "prayer", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
   ctm: { label: "Creative team meet", kind: "special", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
@@ -6446,7 +6451,7 @@ async function rRemoveEvent(r, e) {
 // Event name with a small pencil for heads and cores: tap it to rename the event in place.
 function rNameEl(r, e, can, cls) {
   const wrap = el("span", { class: "rxname " + (cls || "") });
-  const show = () => wrap.replaceChildren(el("span", { text: e.name }), can ? el("button", { class: "rxedit", type: "button", title: "Rename this event", "aria-label": `Rename ${e.name}`, text: "✎", onclick: (ev) => { ev.stopPropagation(); edit(); } }) : null);
+  const show = () => wrap.replaceChildren(...[el("span", { text: e.name }), can ? el("button", { class: "rxedit", type: "button", title: "Rename this event", "aria-label": `Rename ${e.name}`, text: "✎", onclick: (ev) => { ev.stopPropagation(); edit(); } }) : null].filter(Boolean));
   const edit = () => {
     const i = el("input", { value: e.name, maxlength: "60", "aria-label": "Event name", class: "rxinput" });
     let done = false;
@@ -6483,7 +6488,7 @@ function rAcross(r, evs, edit) {
     el("tr", {}, [el("th", { class: "rxl", text: "" }), ...months.map((m) => el("th", { class: "rxm", colspan: String(m.n), text: rMonthName(m.d) }))]),
     el("tr", {}, [el("th", { class: "rxl", text: "Date" }), ...evs.map((e) => el("th", { class: "rxd " + cls(e) }, [el("b", { text: `${wday(e.date)} ${rDayShort(e.date)}` }), rNameEl(r, e, !!edit), e.coresOnly ? el("span", { class: "rxtag", text: "Cores only" }) : null, edit ? el("button", { class: "rxadd rxdel", type: "button", text: "Remove", onclick: () => rRemoveEvent(r, e) }) : null]))]),
   ];
-  const body = R_ROLES.map((ro) => el("tr", {}, [el("td", { class: "rxl", text: ro.label }), ...evs.map((e) => {
+  const body = R_ROLES.map((ro) => el("tr", {}, [el("td", { class: "rxl" }, [ro.label, ro.hint ? el("span", { class: "rxhint", text: ro.hint }) : null]), ...evs.map((e) => {
     const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k).filter(Boolean);
     if (edit) return el("td", { class: cls(e) }, [el("div", { class: "rxc rxedit-cell" }, rSlots(r, e, ro, true))]);
     return el("td", { class: cls(e) }, [picks.length ? el("div", { class: "rxc" }, picks.map((n) => el("span", { class: "rxn" + (me && key(n) === key(me) ? " me" : "") + (rShadow(r, e, n) ? " sh" : ""), text: rShort(n) + (rShadow(r, e, n) ? " (shadow)" : "") })))
@@ -6499,8 +6504,8 @@ function rAcross(r, evs, edit) {
 // One row per person, one column per date: who's on what, bad dates shaded, turns totalled. Handy for checking fairness.
 function rByPerson(r, evs, counts) {
   const me = sMe(), t = todayISO();
-  const short = { director: "D", stories: "IG", slides: "SL", chat: "LC" };
-  const groups = [["Directors", (p) => R_ROLES[0].dept && p.depts.includes("socmed") && (p.role === "core" || p.role === "head")], ["IG stories", (p) => p.depts.includes("socmed") && p.role !== "core" && p.role !== "head"], ["Slide design", (p) => p.depts.includes("design")], ["Live chat", (p) => p.depts.includes("writer")]];
+  const short = { director: "D", stories: "IG", pre: "PRE", slides: "SVC", chat: "TLC" };
+  const groups = [["Directors", (p) => R_ROLES[0].dept && p.depts.includes("socmed") && (p.role === "core" || p.role === "head")], ["IG stories", (p) => p.depts.includes("socmed") && p.role !== "core" && p.role !== "head"], ["Designers", (p) => p.depts.includes("design")], ["Tele + live chat", (p) => p.depts.includes("writer")]];
   const ppl = rRostered();
   const head = el("tr", {}, [el("th", { class: "rxl", text: "Person" }), ...evs.map((e) => el("th", { class: "rxp1" + (e.date < t ? " past" : "") + (rType(e) ? " rt-" + rType(e) : ""), title: `${dayText(e.date)} · ${e.name}${e.note ? " · " + e.note : ""}` }, [rDayShort(e.date), el("span", { text: wday(e.date) })])), el("th", { class: "rxp1", text: "Turns" })]);
   const rows = [];
@@ -6522,7 +6527,7 @@ function rByPerson(r, evs, counts) {
   return el("div", { style: "display:grid; gap:8px" }, [
     el("div", { class: "rx rxp" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]),
     rTypeKey(evs),
-    el("div", { class: "rxkey rx" }, [el("span", { class: "rxr r-director", text: "D" }), "Director", el("span", { class: "rxr r-stories", text: "IG" }), "IG stories", el("span", { class: "rxr r-slides", text: "SL" }), "Slide design", el("span", { class: "rxr r-chat", text: "LC" }), "Live chat", el("span", { class: "rxr r-shadow", text: "SH" }), "Shadowing", el("span", { class: "rxr rxbad", text: "\u00a0\u00a0" }), "Bad date"]),
+    el("div", { class: "rxkey rx" }, [el("span", { class: "rxr r-director", text: "D" }), "Director", el("span", { class: "rxr r-stories", text: "IG" }), "IG stories", el("span", { class: "rxr r-pre", text: "PRE" }), "Designer (pre-service)", el("span", { class: "rxr r-slides", text: "SVC" }), "Designer (service)", el("span", { class: "rxr r-chat", text: "TLC" }), "Tele + live chat PIC", el("span", { class: "rxr r-shadow", text: "SH" }), "Shadowing", el("span", { class: "rxr rxbad", text: "\u00a0\u00a0" }), "Bad date"]),
   ]);
 }
 async function rUpdate(r, fields, msg) {
@@ -6686,8 +6691,29 @@ async function rReadTab(id, tab) {
     prevM = mi;
     cols.push({ c, date: `${y}-${String(mi + 1).padStart(2, "0")}-${String(Number(m[1])).padStart(2, "0")}`, name: String((rows[nameRow] || [])[c] || "").replace(/\s+/g, " ").trim() });
   }
-  const roleRow = {}; for (const ro of R_ROLES) roleRow[ro.k] = rows.findIndex((r) => String(r[0] || "").trim().toUpperCase() === ro.sheet);
-  return { rows, cols, roleRow };
+  const lab = (r) => String(r[0] || "").trim().toUpperCase().replace(/\s+/g, " ");
+  const roleRow = {}, oldName = {};
+  for (const ro of R_ROLES) {
+    let i = rows.findIndex((r) => lab(r) === ro.sheet);
+    if (i < 0) for (const a of ro.alias || []) { i = rows.findIndex((r) => lab(r) === a); if (i >= 0) { oldName[ro.k] = a; break; } }
+    roleRow[ro.k] = i;
+  }
+  return { rows, cols, roleRow, oldName };
+}
+// Brings a year's tab up to date with the roster's rows: renames SLIDES / LIVE CHAT and adds the
+// DESIGNER (PRE SERVICE) row above DESIGNER (SERVICE) when it isn't there yet.
+async function rFixTabRows(id, tab, rd) {
+  const meta = await sheetsApi(`${id}?fields=sheets.properties(title,sheetId)`);
+  const sheetId = ((meta.sheets || []).find((x) => x.properties.title === tab) || {}).properties?.sheetId;
+  const renames = R_ROLES.filter((ro) => rd.oldName[ro.k]).map((ro) => ({ range: `'${tab}'!A${rd.roleRow[ro.k] + 1}`, values: [[ro.sheet]] }));
+  if (renames.length) await sheetsApi(`${id}/values:batchUpdate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valueInputOption: "RAW", data: renames }) });
+  const pre = R_ROLES.find((x) => x.k === "pre");
+  if (rd.roleRow.pre < 0 && rd.roleRow.slides >= 0 && sheetId != null) {
+    const at = rd.roleRow.slides;   // insert above the service designer row
+    await sheetsApi(`${id}:batchUpdate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requests: [{ insertDimension: { range: { sheetId, dimension: "ROWS", startIndex: at, endIndex: at + 1 }, inheritFromBefore: false } }] }) });
+    await sheetsApi(`${id}/values/${encodeURIComponent(`'${tab}'!A${at + 1}`)}?valueInputOption=RAW`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values: [[pre.sheet]] }) });
+  }
+  return rReadTab(id, tab);
 }
 async function rImportSheet(st) {
   const [start, end] = qRange(st.y, st.q);
@@ -6713,8 +6739,9 @@ async function rToSheet(r) {
     // This year's tab first; last year's tab can hold the first days of January.
     const cols = [], roleRows = {};
     for (const t of [tab, prev].filter(Boolean)) {
-      const rd = await rReadTab(id, t);
-      const missingRows = R_ROLES.filter((ro) => rd.roleRow[ro.k] < 0).map((ro) => ro.sheet);
+      let rd = await rReadTab(id, t);
+      if (t === tab && (Object.keys(rd.oldName).length || rd.roleRow.pre < 0)) rd = await rFixTabRows(id, t, rd);
+      const missingRows = R_ROLES.filter((ro) => rd.roleRow[ro.k] < 0 && !(ro.k === "pre" && t !== tab)).map((ro) => ro.sheet);
       if (missingRows.length) { if (t === tab) throw new Error(`“${t}” has no ${missingRows.join(", ")} row`); continue; }
       roleRows[t] = rd.roleRow;
       for (const x of rd.cols) cols.push({ ...x, tab: t, c: x.c, uid: t + "|" + x.c });
@@ -6729,7 +6756,7 @@ async function rToSheet(r) {
       used.add(best.uid); tabsUsed.add(best.tab);
       for (const ro of R_ROLES) {
         const names = rPicks(r, e, ro.k).filter(Boolean);
-        if (names.length) data.push({ range: `'${best.tab}'!${colA1(best.c)}${roleRows[best.tab][ro.k] + 1}`, values: [[names.map(rShort).join("\n")]] });
+        if (names.length && roleRows[best.tab][ro.k] >= 0) data.push({ range: `'${best.tab}'!${colA1(best.c)}${roleRows[best.tab][ro.k] + 1}`, values: [[names.map(rShort).join("\n")]] });
       }
     }
     if (data.length) await sheetsApi(`${id}/values:batchUpdate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ valueInputOption: "RAW", data }) });

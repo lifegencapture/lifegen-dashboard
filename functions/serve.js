@@ -1,6 +1,7 @@
 /* Serving reminders for the social media team, straight from the Google Sheet
  * "LIFEGEN MEDIA SERVICE SCHEDULE", tab "MEDIA SERVING SCHEDULE <year>" (shared as anyone-with-the-link).
- * Rows used: EVENT DATE (with the event name in the row above), SLIDES, LIVE CHAT, SOCMED DIRECTOR, SOCMED.
+ * Rows used: EVENT DATE (with the event name in the row above), SOCMED DIRECTOR, SOCMED, DESIGNER (PRE SERVICE),
+ * DESIGNER (SERVICE) (was SLIDES) and TELE + LIVE CHAT PIC (was LIVE CHAT). Old row names still work.
  * Edits in the sheet are picked up automatically, and next year's tab works the same way.
  *
  *   Monday 9am:      "You're serving this week" for everyone on Mon–Sun.
@@ -8,10 +9,11 @@
  */
 const SHEET_ID = "1gL2nmJuMsi6jqOCmjCTzWYppAPDeNPRqoUG7GsfL158";
 const ROLES = [
-  { row: "SOCMED DIRECTOR", label: "Socmed director" },
-  { row: "SOCMED", label: "IG stories" },
-  { row: "SLIDES", label: "Slides" },
-  { row: "LIVE CHAT", label: "Live chat" },
+  { rows: ["SOCMED DIRECTOR"], label: "Socmed director" },
+  { rows: ["SOCMED"], label: "IG stories" },
+  { rows: ["DESIGNER (PRE SERVICE)", "DESIGNER (PRE-SERVICE)"], label: "Designer (pre-service: speaker story + YouTube cover)", optional: true },
+  { rows: ["DESIGNER (SERVICE)", "SLIDES"], label: "Designer (service: slides + sermon quote)" },
+  { rows: ["TELE + LIVE CHAT PIC", "TELE + LIVE CHAT", "LIVE CHAT"], label: "Tele + live chat PIC" },
 ];
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const key = (s) => String(s || "").trim().toLowerCase();
@@ -31,16 +33,24 @@ function parseCsv(text) {
 }
 
 // One year's tab → [{ date: "2026-12-06", name: "Sunday service", roles: { "Socmed director": ["Lynn"], ... } }]
+// The tab can still be marked "[IN PROGRESS]" while the heads are building it; both names work.
 async function readYear(year) {
-  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent("MEDIA SERVING SCHEDULE " + year)}`;
+  for (const tab of [`MEDIA SERVING SCHEDULE ${year}`, `[IN PROGRESS] MEDIA SERVING SCHEDULE ${year}`]) {
+    const out = await readTab(year, tab);
+    if (out.length) return out;
+  }
+  return [];
+}
+async function readTab(year, tab) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(tab)}`;
   const res = await fetch(url);
   if (!res.ok) return [];
   const rows = parseCsv(await res.text());
   const find = (label) => rows.findIndex((r) => key(r[0]).replace(/\s+/g, " ") === key(label));
   const dateRow = find("EVENT DATE");
-  const roleRows = ROLES.map((ro) => ({ ...ro, i: find(ro.row) }));
+  const roleRows = ROLES.map((ro) => ({ ...ro, i: ro.rows.map(find).find((i) => i >= 0) ?? -1 }));
   // A missing tab makes Google send the first tab instead (an old schedule): only trust a tab with all the social rows.
-  if (dateRow < 1 || roleRows.some((r) => r.i < 0)) return [];
+  if (dateRow < 1 || roleRows.some((r) => r.i < 0 && !r.optional)) return [];
   const out = [];
   for (let c = 1; c < rows[dateRow].length; c++) {
     const m = /^(\d{1,2})-([A-Za-z]{3})/.exec(String(rows[dateRow][c]).trim());
@@ -51,6 +61,7 @@ async function readYear(year) {
     const name = raw ? raw.replace(/\b[A-Z][A-Z']+\b/g, (w) => (/^(LGY|LG|NYE|PFC|YA)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())) : wd === 0 ? "Sunday service" : "Service";
     const roles = {};
     for (const ro of roleRows) {
+      if (ro.i < 0) continue;
       const names = String((rows[ro.i] || [])[c] || "").split(/[\n\/,&]+/).map((s) => s.trim()).filter(Boolean);
       if (names.length) roles[ro.label] = names;
     }
