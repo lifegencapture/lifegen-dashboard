@@ -210,6 +210,17 @@ button.uprow:hover { background: var(--surface); }
 .rrow[class*="rt-"] { background: var(--rtbg); box-shadow: inset 4px 0 0 var(--rt); }
 .rtkey { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted); }
 .rtkey::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--rtbg); box-shadow: inset 0 3px 0 var(--rt); border: 1px solid var(--rt); }
+.rxadd { font: inherit; font-size: 0.74rem; border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 2px 9px; cursor: pointer; justify-self: start; }
+.rxadd:hover { color: var(--ink); border-color: var(--ink); }
+.rxdel { border-style: solid; margin-top: 4px; }
+.rxdel:hover { color: var(--late); border-color: var(--late); }
+.rslot { display: flex; gap: 2px; align-items: center; min-width: 0; }
+.rslot .rsel { flex: 1; min-width: 0; }
+.rx .rxedit-cell .rsel { font-size: 0.78rem; padding: 4px 6px; min-width: 104px; }
+.rcell.none.editable { display: grid; }
+.raddgrid { display: grid; grid-template-columns: 160px 160px minmax(0, 1fr) 220px; gap: 10px; align-items: end; }
+.raddgrid .field { margin: 0; display: grid; gap: 4px; }
+@media (max-width: 760px) { .raddgrid { grid-template-columns: 1fr 1fr; } }
 .rviews { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--surface); }
 .rviews button { font: inherit; font-size: 0.8rem; border: 0; background: none; color: var(--muted); padding: 5px 12px; border-radius: 999px; cursor: pointer; }
 .rviews button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
@@ -6312,6 +6323,7 @@ function rGridBox(r) {
   const bar = el("div", { class: "filters", style: "justify-content:space-between" }, [
     el("span", { class: "inline", style: "flex-wrap:wrap" }, [el("span", { class: "label", style: "color:var(--ink)", text: "Roster" }), el("span", { class: `pill ${published ? "p-ok" : "p-idle"}`, text: published ? `Published ${fmtDate(r.publishedAt, false)}` : "Draft: only cores and heads see it" })]),
     build ? el("span", { class: "inline", style: "flex-wrap:wrap" }, edit ? [
+      el("button", { class: "btn sm", type: "button", text: "+ Add event", onclick: () => { rAdd = { date: "", to: "", name: "", type: "special" }; renderSRoster(true); } }),
       el("button", { class: "btn sm line", type: "button", text: "Auto-fill empty spots", onclick: () => rAutoFill(r) }),
       el("button", { class: "btn sm quiet", type: "button", text: "Services & people needed", onclick: () => { rSetup = rSetupFrom(r); renderSRoster(true); } }),
       el("button", { class: "btn sm quiet", type: "button", text: "Clear", onclick: async () => { if (confirm("Clear every name from this roster?")) await rUpdate(r, { assign: {} }, "Roster cleared"); } }),
@@ -6326,23 +6338,12 @@ function rGridBox(r) {
   const rows = evs.map((e) => {
     const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
     return el("div", { class: "rrow" + (rType(e) ? " rt-" + rType(e) : "") + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
-      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), rNameEl(r, e, edit, "muted small"), e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null]),
+      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), rNameEl(r, e, edit, "muted small"), e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null, edit ? el("button", { class: "rxadd rxdel", type: "button", text: "Remove date", onclick: () => rRemoveEvent(r, e) }) : null]),
       ...R_ROLES.map((ro) => {
         const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
-        if (!need && !picks.filter(Boolean).length) return el("div", { class: "rcell none" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "muted small", text: "–" })]);
+        if (!need && !picks.length) return el("div", { class: "rcell none" + (edit ? " editable" : "") }, [el("span", { class: "rlab", text: ro.label }), edit ? rSlots(r, e, ro, false) : el("span", { class: "muted small", text: "–" })]);
         if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n + (rShadow(r, e, n) ? " (shadow)" : "") })) : [el("span", { class: "muted small", text: "Not filled" })])]);
-        const pool = rPool(ro);
-        return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...Array.from({ length: Math.max(need, picks.length) }, (_, i) => {
-          const cur = picks[i] || "";
-          const away = cur && rAway(r.id, cur, e), dup = cur && inEvent.filter((n) => key(n) === key(cur)).length > 1;
-          const s = el("select", { class: "rsel" + (away || dup ? " warn" : ""), "aria-label": `${ro.label} ${i + 1} on ${dayText(e.date)}`, title: away ? `${cur} has a bad date${away.note ? ": " + away.note : ""}` : dup ? `${cur} is already serving this day` : "" },
-            [el("option", { value: "", text: "—" }), ...[...new Set([...pool, ...(cur && !inList(pool, cur) ? [cur] : [])])].map((n) => {
-              const a = rAway(r.id, n, e), busy = key(n) !== key(cur) && inEvent.some((x) => key(x) === key(n));
-              const o = el("option", { value: n, text: n + (a ? " · bad date" : busy ? " · already on" : "") }); if (n === cur) o.selected = true; return o;
-            })]);
-          s.onchange = () => { const arr = [...picks]; while (arr.length <= i) arr.push(""); arr[i] = s.value; rUpdate(r, { [`assign.${e.id}.${ro.k}`]: arr }); };
-          return s;
-        })]);
+        return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...rSlots(r, e, ro, false)]);
       }),
     ]);
   });
@@ -6351,13 +6352,82 @@ function rGridBox(r) {
   return el("div", { class: "sbox" }, [
     bar,
     rSheetMsg ? el("p", { class: "notice", style: "margin:0; white-space:pre-wrap", text: rSheetMsg }) : null,
-    evs.length ? el("div", { class: "inline", style: "justify-content:space-between; flex-wrap:wrap; gap:8px" }, [views, rView !== "list" && edit ? el("span", { class: "muted small", text: "Tap ✎ to rename an event. To change who serves, switch to List (edit)." }) : null]) : null,
+    edit && rAdd ? rAddBox(r) : null,
+    evs.length ? el("div", { class: "inline", style: "justify-content:space-between; flex-wrap:wrap; gap:8px" }, [views, rView === "people" && edit ? el("span", { class: "muted small", text: "To change who serves, use Dates across or List (edit)." }) : edit ? el("span", { class: "muted small", text: "Pick names in the boxes · + Add for an extra spot · ✎ rename · Remove takes a date off" }) : null]) : null,
     !evs.length ? el("p", { class: "muted", style: "margin:0", text: "No dates yet. Use Services & people needed to add them." })
-      : rView === "across" ? rAcross(r, evs) : rView === "people" ? rByPerson(r, evs, counts) : el("div", { class: "rgrid" }, [head, ...rows]),
+      : rView === "across" ? rAcross(r, evs, edit) : rView === "people" ? rByPerson(r, evs, counts) : el("div", { class: "rgrid" }, [head, ...rows]),
     edit ? rOtherBox(r.start, r.end, r.events, (ev) => rUpdate(r, { events: [...(r.events || []), ev] }, `Added ${ev.name}, ${fmtDate(ev.date, false)}`)) : null,
     build && fair.length ? el("details", {}, [el("summary", { class: "small muted", text: "Turns per person" }),
       el("p", { class: "small", style: "margin:8px 0 0; line-height:1.7", text: fair.map(([n, c]) => `${n} ${c}`).join(" · ") + (idle.length ? `\nNot on yet: ${idle.join(", ")}` : "") })]) : null,
   ]);
+}
+// Name pickers for one role on one date (heads and cores). The role's own team comes first, then everyone else,
+// so anyone can be put on. "+ Add" adds an extra spot (e.g. a 3rd IG stories person); × removes an extra one.
+function rSlots(r, e, ro, compact) {
+  const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
+  const inEvent = R_ROLES.flatMap((x) => rPicks(r, e, x.k)).filter(Boolean);
+  const pool = rPool(ro), others = rRostered().map((p) => p.name).filter((n) => !inList(pool, n)).sort((a, b) => a.localeCompare(b));
+  const save = (arr) => rUpdate(r, { [`assign.${e.id}.${ro.k}`]: arr });
+  const opt = (n, cur) => { const a = rAway(r.id, n, e), busy = key(n) !== key(cur) && inEvent.some((x) => key(x) === key(n)); const o = el("option", { value: n, text: rShort(n) + (a ? " · bad date" : busy ? " · already on" : "") }); if (n === cur) o.selected = true; return o; };
+  const out = Array.from({ length: Math.max(need, picks.length) }, (_, i) => {
+    const cur = picks[i] || "";
+    const away = cur && rAway(r.id, cur, e), dup = cur && inEvent.filter((n) => key(n) === key(cur)).length > 1;
+    const extra = [...(cur && !inList(pool, cur) && !inList(others, cur) ? [cur] : [])];
+    const sel = el("select", { class: "rsel" + (away || dup ? " warn" : ""), "aria-label": `${ro.label} ${i + 1} on ${dayText(e.date)}`, title: away ? `${cur} has a bad date${away.note ? ": " + away.note : ""}` : dup ? `${cur} is already serving this day` : "" }, [
+      el("option", { value: "", text: "—" }),
+      ...[...pool, ...extra].map((n) => opt(n, cur)),
+      others.length ? el("optgroup", { label: "Other teams" }, others.map((n) => opt(n, cur))) : null,
+    ]);
+    sel.onchange = () => { const arr = [...picks]; while (arr.length <= i) arr.push(""); arr[i] = sel.value; save(arr); };
+    return i >= need ? el("span", { class: "rslot" }, [sel, el("button", { class: "rxedit", type: "button", title: "Remove this extra spot", "aria-label": "Remove this spot", text: "×", onclick: () => { const arr = [...picks]; arr.splice(i, 1); save(arr); } })]) : sel;
+  });
+  out.push(el("button", { class: "rxadd", type: "button", text: compact ? "+ Add" : `+ Add ${ro.label.toLowerCase()}`, onclick: () => { const arr = [...picks]; while (arr.length < need) arr.push(""); arr.push(""); save(arr); } }));
+  return out;
+}
+const R_ADD_TYPES = {
+  sunday: { label: "Sunday service", kind: "sunday", need: { director: 1, stories: 2, slides: 1, chat: 1 } },
+  special: { label: "Special event", kind: "special", need: { director: 1, stories: 2, slides: 1, chat: 0 } },
+  prayer: { label: "Prayer", kind: "prayer", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
+  ctm: { label: "Creative team meet", kind: "special", need: { director: 1, stories: 1, slides: 1, chat: 0 } },
+  leaders: { label: "Leaders meet (cores only)", kind: "special", need: { director: 1, stories: 0, slides: 1, chat: 0 }, coresOnly: true },
+  youth: { label: "LifeGen Youth", kind: "youth", need: { director: 1, stories: 1, slides: 0, chat: 0 } },
+};
+let rAdd = null;   // the "Add an event" form while it's open
+function rAddBox(r) {
+  const f = rAdd;
+  const d = el("input", { type: "date", value: f.date, min: r.start, max: r.end, "aria-label": "Date" }); d.onchange = () => (f.date = d.value);
+  const d2 = el("input", { type: "date", value: f.to, min: r.start, max: r.end, "aria-label": "Last day (if it runs over several days)" }); d2.onchange = () => (f.to = d2.value);
+  const n = el("input", { value: f.name, maxlength: "60", placeholder: "e.g. LifeGen Good Friday Service", "aria-label": "Event name" }); n.oninput = () => (f.name = n.value);
+  const t = el("select", { "aria-label": "Type" }, Object.entries(R_ADD_TYPES).map(([k, x]) => { const o = el("option", { value: k, text: x.label }); if (k === f.type) o.selected = true; return o; })); t.onchange = () => (f.type = t.value);
+  const err = el("span", { class: "err" });
+  const add = async () => {
+    if (!f.date) return (err.textContent = "Pick the date.");
+    if (!f.name.trim()) return (err.textContent = "Give it a name.");
+    if (f.to && f.to < f.date) return (err.textContent = "The last day is before the first day.");
+    const ty = R_ADD_TYPES[f.type], days = [];
+    for (let x = new Date(f.date + "T00:00:00Z"); x.toISOString().slice(0, 10) <= (f.to || f.date); x.setUTCDate(x.getUTCDate() + 1)) days.push(x.toISOString().slice(0, 10));
+    // Events over several days get their own team each day.
+    const evs = days.map((day, i) => ({ id: sid(), date: day, to: "", name: f.name.trim() + (days.length > 1 ? ` (Day ${i + 1})` : ""), kind: ty.kind, need: { ...ty.need }, ...(ty.coresOnly ? { coresOnly: true } : {}) }));
+    const cur = rosters.find((x) => x.id === r.id) || r;
+    if (await rUpdate(cur, { events: [...(cur.events || []), ...evs] }, days.length > 1 ? `Added ${f.name.trim()} (${days.length} days)` : `Added ${f.name.trim()}`)) { rAdd = null; renderSRoster(true); }
+  };
+  return el("div", { class: "sbox", style: "gap:10px" }, [
+    el("span", { class: "label", style: "color:var(--ink)", text: "Add an event" }),
+    el("div", { class: "raddgrid" }, [
+      el("label", { class: "field" }, [el("span", { class: "small muted", text: "Date" }), d]),
+      el("label", { class: "field" }, [el("span", { class: "small muted", text: "Last day (only if it runs over several days)" }), d2]),
+      el("label", { class: "field" }, [el("span", { class: "small muted", text: "Name" }), n]),
+      el("label", { class: "field" }, [el("span", { class: "small muted", text: "Type (sets who's needed)" }), t]),
+    ]),
+    el("p", { class: "hint", style: "margin:0", text: "Several days get a separate team for each day. You can add or remove spots for each role afterwards." }),
+    el("div", { class: "inline", style: "flex-wrap:wrap" }, [el("button", { class: "btn sm ok", type: "button", text: "Add to roster", onclick: add }), el("button", { class: "btn sm quiet", type: "button", text: "Cancel", onclick: () => { rAdd = null; renderSRoster(true); } }), err]),
+  ]);
+}
+async function rRemoveEvent(r, e) {
+  if (!confirm(`Remove ${e.name} (${dayText(e.date)}) and everyone on it from the roster?`)) return;
+  const cur = rosters.find((x) => x.id === r.id) || r;
+  const assign = { ...(cur.assign || {}) }; delete assign[e.id];
+  await rUpdate(cur, { events: (cur.events || []).filter((x) => x.id !== e.id), assign }, `Removed ${e.name}`);
 }
 // Event name with a small pencil for heads and cores: tap it to rename the event in place.
 function rNameEl(r, e, can, cls) {
@@ -6390,17 +6460,18 @@ function rTypeKey(evs) {
 const rMonthName = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 const rDayShort = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // Dates run left to right, roles down the side, grouped by month. Scrolls sideways on small screens.
-function rAcross(r, evs) {
+function rAcross(r, evs, edit) {
   const me = sMe(), t = todayISO();
   const months = []; for (const e of evs) { const m = e.date.slice(0, 7); const last = months[months.length - 1]; if (last && last.m === m) last.n++; else months.push({ m, n: 1, d: e.date }); }
   const mine = (e) => me && R_ROLES.some((ro) => inList(rPicks(r, e, ro.k), me));
   const cls = (e) => [e.date < t ? "past" : "", mine(e) ? "mine" : "", rType(e) ? "rt-" + rType(e) : ""].filter(Boolean).join(" ");
   const head = [
     el("tr", {}, [el("th", { class: "rxl", text: "" }), ...months.map((m) => el("th", { class: "rxm", colspan: String(m.n), text: rMonthName(m.d) }))]),
-    el("tr", {}, [el("th", { class: "rxl", text: "Date" }), ...evs.map((e) => el("th", { class: "rxd " + cls(e) }, [el("b", { text: `${wday(e.date)} ${rDayShort(e.date)}` }), rNameEl(r, e, rCanBuild() && (r.status !== "published" || rEditing)), e.coresOnly ? el("span", { class: "rxtag", text: "Cores only" }) : null]))]),
+    el("tr", {}, [el("th", { class: "rxl", text: "Date" }), ...evs.map((e) => el("th", { class: "rxd " + cls(e) }, [el("b", { text: `${wday(e.date)} ${rDayShort(e.date)}` }), rNameEl(r, e, !!edit), e.coresOnly ? el("span", { class: "rxtag", text: "Cores only" }) : null, edit ? el("button", { class: "rxadd rxdel", type: "button", text: "Remove", onclick: () => rRemoveEvent(r, e) }) : null]))]),
   ];
   const body = R_ROLES.map((ro) => el("tr", {}, [el("td", { class: "rxl", text: ro.label }), ...evs.map((e) => {
     const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k).filter(Boolean);
+    if (edit) return el("td", { class: cls(e) }, [el("div", { class: "rxc rxedit-cell" }, rSlots(r, e, ro, true))]);
     return el("td", { class: cls(e) }, [picks.length ? el("div", { class: "rxc" }, picks.map((n) => el("span", { class: "rxn" + (me && key(n) === key(me) ? " me" : "") + (rShadow(r, e, n) ? " sh" : ""), text: rShort(n) + (rShadow(r, e, n) ? " (shadow)" : "") })))
       : el("span", { class: "rxnone", text: need ? "Not filled" : "–" })]);
   })]));
