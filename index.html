@@ -5781,6 +5781,39 @@ function mediaGrid(files) {
       el("a", { class: "btn sm line fdl", href: url, target: "_blank", rel: "noopener noreferrer", text: "Open ↗", title: f.name || "" })]);
   }));
 }
+// Heads and cores save the post's files straight to their phone (Photos), ready to post. On phones this opens the
+// share sheet (Save Image / Save Video, or straight to Instagram); on computers the files download.
+const spSaved = {};
+function saveName(p, f, i, n) {
+  const ext = (String(f.name || "").match(/\.[A-Za-z0-9]+$/) || [/^video\//.test(f.contentType || "") ? ".mp4" : ".jpg"])[0];
+  return `${sTitle(p)}${n > 1 ? " " + (i + 1) : ""}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) + ext;
+}
+async function savePostFiles(p, files, btn) {
+  const key = files.map((f) => f.id).join(","), label = btn.textContent;
+  try {
+    let got = spSaved[key];
+    if (!got) {
+      btn.disabled = true; btn.textContent = "Getting files…";
+      got = await Promise.all(files.map(async (f, i) => {
+        const r = await fetch(blobUrl(f.id)); if (!r.ok) throw new Error(r.status);
+        const b = await r.blob();
+        return new File([b], saveName(p, f, i, files.length), { type: f.contentType || b.type });
+      }));
+      spSaved[key] = got;
+    }
+    btn.disabled = false;
+    if (navigator.canShare && navigator.canShare({ files: got })) {
+      try { await navigator.share({ files: got }); btn.textContent = label; return; }
+      catch (e) {
+        if (e && e.name === "AbortError") { btn.textContent = label; return; }
+        // Safari needs a fresh tap after a slow download. The files are ready now, so one more tap opens the share sheet.
+        if (e && e.name === "NotAllowedError") { btn.textContent = "Files ready, tap to save"; return; }
+      }
+    }
+    for (const f of got) { await downloads.save({ filename: f.name, data: f }); await new Promise((r) => setTimeout(r, 400)); }
+    btn.textContent = label; toast(got.length > 1 ? `${got.length} files downloaded` : "Downloaded");
+  } catch { btn.disabled = false; btn.textContent = label; toast("Couldn't get the files. Check your connection and try again."); }
+}
 function sInfo(label, value) { return value ? el("div", { class: "field" }, [el("span", { class: "label", text: label }), el("div", { text: value })]) : null; }
 function drawPost() {
   const p = spPost;
@@ -5830,6 +5863,14 @@ function drawPost() {
   if (cur) {
     work.push(el("div", { class: "muted small", text: `V${cur.v}${vi === vs.length - 1 ? " (latest)" : ""} · ${cur.files.length > 1 ? cur.files.length + " files · " : ""}uploaded by ${cur.by || "someone"} on ${fmtDate(cur.at)}` }));
     work.push(mediaGrid(cur.files || []));
+    // Only once it's approved, and only the approved (latest) version.
+    if (sApprover() && (s === "Approved" || s === "Posted") && vi === vs.length - 1 && (cur.files || []).length) {
+      const n = cur.files.length, kind = cur.files.every((f) => /^video\//.test(f.contentType || "")) ? (n > 1 ? "videos" : "video") : cur.files.every((f) => /^image\//.test(f.contentType || "")) ? (n > 1 ? "images" : "image") : n > 1 ? "files" : "file";
+      work.push(el("div", { class: "filters", style: "gap:8px; align-items:center" }, [
+        el("button", { class: "btn sm", type: "button", text: n > 1 ? `Save all ${n} ${kind} to phone ↓` : `Save ${kind} to phone ↓`, onclick: (e) => savePostFiles(p, cur.files, e.currentTarget) }),
+        el("span", { class: "muted small", text: "Opens your phone's share sheet: tap Save Image / Save Video, or share straight to Instagram." }),
+      ]));
+    }
     if (cur.note) work.push(el("p", { style: "margin:0; white-space:pre-wrap", text: cur.note }));
   } else work.push(el("p", { class: "muted", style: "margin:0", text: sIsMine(p) ? "Upload your draft here when it's ready. Videos and images both work, straight from your phone." : "No draft yet." }));
   if (sCanWork(p) && s !== "Posted") {
