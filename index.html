@@ -1260,6 +1260,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <p class="hint" id="nas-hint" style="margin:0"></p>
         </div>
         <p class="hint" id="drive-hint"></p>
+        <p class="hint" id="drive-acct" hidden></p>
         <div class="namebox" id="namebox"></div>
         <div class="grid2" data-for="lyric">
           <div class="field"><label for="f-colours">Colours used</label>
@@ -2444,18 +2445,44 @@ function ckAction(d, k) {
 /* ================= Google Drive: upload the final video straight into the right folder ================= */
 const DRIVE = { token: "", exp: 0, ready: false, busy: null };
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
-function driveConnect() {
+// Which Google account uploads to Drive is up to each person, and remembered on this device. Editors whose own
+// Drive is full can connect with the LifeGen Capture account instead, so the files use its storage.
+const driveAcct = () => { try { return localStorage.getItem("lg-drive-acct") || ""; } catch { return ""; } };
+function driveConnect(choose = false) {
   return new Promise((ok, bad) => {
-    if (DRIVE.token && Date.now() < DRIVE.exp - 60000) return ok(DRIVE.token);
+    if (!choose && DRIVE.token && Date.now() < DRIVE.exp - 60000) return ok(DRIVE.token);
     const id = window.LIFEGEN_GOOGLE_CLIENT_ID;
     if (!id || /PASTE/.test(id) || !(window.google && google.accounts && google.accounts.oauth2)) return bad(new Error("Drive upload isn't switched on yet. Ask Maxine, or use Paste link."));
+    // First time on this device (or when switching): Google shows the account chooser.
+    const remembered = driveAcct(), pick = choose || !remembered;
     const c = google.accounts.oauth2.initTokenClient({
-      client_id: id, scope: "https://www.googleapis.com/auth/drive", hint: (window.lgAccess && window.lgAccess.email) || undefined,
-      callback: (r) => { if (r.error) return bad(new Error("Google didn't allow Drive access.")); DRIVE.token = r.access_token; DRIVE.exp = Date.now() + (Number(r.expires_in) || 3600) * 1000; ok(DRIVE.token); },
+      client_id: id, scope: "https://www.googleapis.com/auth/drive", hint: pick ? undefined : remembered,
+      callback: async (r) => {
+        if (r.error) return bad(new Error("Google didn't allow Drive access."));
+        DRIVE.token = r.access_token; DRIVE.exp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+        try { const a = await (await driveFetch(`${DRIVE_API}/about?fields=user(emailAddress)`)).json(); DRIVE.email = (a.user && a.user.emailAddress) || ""; if (DRIVE.email) localStorage.setItem("lg-drive-acct", DRIVE.email); } catch {}
+        renderDriveAcct(); ok(DRIVE.token);
+      },
       error_callback: () => bad(new Error("The Google pop-up was closed. Try again.")),
     });
-    c.requestAccessToken({ prompt: "" });
+    c.requestAccessToken({ prompt: pick ? "select_account" : "" });
   });
+}
+async function switchDriveAccount() {
+  DRIVE.token = ""; DRIVE.exp = 0; DRIVE.ready = false;
+  try { await driveConnect(true); DRIVE.ready = true; renderChecklist(); renderRatios(); toast(`Uploading to Drive as ${DRIVE.email || "the account you picked"}`); }
+  catch (e) { toast(e.message); }
+}
+function renderDriveAcct() {
+  const box = $("drive-acct"); if (!box) return;
+  const on = window.LIFEGEN_GOOGLE_CLIENT_ID && !/PASTE/.test(window.LIFEGEN_GOOGLE_CLIENT_ID);
+  const who = DRIVE.email || driveAcct();
+  box.hidden = !on || !editing || isViewer();
+  if (box.hidden) return;
+  box.replaceChildren(
+    el("span", { text: who ? `Upload to Drive uses ${who}. ` : "Upload to Drive asks which Google account to use. If your own Drive is full, pick the LifeGen Capture account. " }),
+    ...(who ? [el("button", { class: "linkbtn small", type: "button", text: "Use a different Google account", onclick: switchDriveAccount })] : []),
+  );
 }
 async function driveFetch(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { Authorization: "Bearer " + DRIVE.token, ...(opts.headers || {}) } });
@@ -4342,6 +4369,7 @@ function openDialog(m, v = null) {
     : "Upload the final video to Google Drive, set sharing to the media team, then paste the link here.";
   // Drive upload uses LifeGen's own Google app, which Google hasn't "verified" (that needs a paid security review).
   // The warning is expected; say so up front so editors don't think something's wrong.
+  renderDriveAcct();
   if (!DRIVE.ready && window.LIFEGEN_GOOGLE_CLIENT_ID && !/PASTE/.test(window.LIFEGEN_GOOGLE_CLIENT_ID)) $("drive-hint").textContent += " First time using Upload to Drive? Google will say it “hasn't verified this app”. That's normal for our own dashboard: tap Advanced › Go to lifegenvideo.my, then Continue and tick to allow Drive.";
 
   // footer
