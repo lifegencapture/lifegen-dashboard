@@ -4340,6 +4340,9 @@ function openDialog(m, v = null) {
   $("drive-hint").textContent = d.category === "lyric" ? "Lyric videos are saved on the church server only, no Drive link needed."
     : validUrl(settings.driveFolder) || folderLink(d.category) ? "Upload the final video to your category folder (Open folder, in the name box above), then paste its share link here."
     : "Upload the final video to Google Drive, set sharing to the media team, then paste the link here.";
+  // Drive upload uses LifeGen's own Google app, which Google hasn't "verified" (that needs a paid security review).
+  // The warning is expected; say so up front so editors don't think something's wrong.
+  if (!DRIVE.ready && window.LIFEGEN_GOOGLE_CLIENT_ID && !/PASTE/.test(window.LIFEGEN_GOOGLE_CLIENT_ID)) $("drive-hint").textContent += " First time using Upload to Drive? Google will say it “hasn't verified this app”. That's normal for our own dashboard: tap Advanced › Go to lifegenvideo.my, then Continue and tick to allow Drive.";
 
   // footer
   $("f-delete").hidden = !(admin && m === "edit" && canWrite);
