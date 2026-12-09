@@ -5040,6 +5040,8 @@ function sNotifyRaw(type, title, to, text, ids) {
   if (!db || !list.length) return;
   db.collection("notify").add({ type, social: true, postId: "", campId: "", videoId: "", ...ids, title, text, to: list, by: sMe() || "", at: new Date().toISOString(), sent: false }).catch(() => {});
 }
+// Everyone on a post: the people assigned, its PICs, and anyone who has commented or uploaded on it.
+const sCrew = (p) => [...(p.assignees || []), ...sPics(p), ...(p.comments || []).map((m) => m.by), ...sVersions(p).map((v) => v.by)].filter(Boolean);
 const sNotify = (type, p, to, text) => p && p.id && sNotifyRaw(type, sTitle(p), to, text, { postId: p.id });
 const cNotify = (type, c, to, text) => c && c.id && sNotifyRaw(type, c.name, to, text, { campId: c.id });
 
@@ -5881,7 +5883,7 @@ function drawPost() {
       el("input", { id: "sp-note", maxlength: "300", placeholder: "Note for the reviewers (optional)", value: keepNote }),
       el("div", { class: "inline", style: "flex-wrap:wrap" }, [
         el("label", { class: "btn", for: "sp-up", style: "cursor:pointer", text: `Upload draft (V${n})` }), inp,
-        sIsMine(p) && s === "Brief" ? el("button", { class: "btn line", type: "button", text: "I'm working on it", onclick: async () => { if (await spUpdate({ status: "In progress", startedAt: new Date().toISOString() }, "Marked as in progress")) sNotify("started", p, sPics(p), `${sMe()} started on ${sTitle(p)}`); } }) : null,
+        sIsMine(p) && s === "Brief" ? el("button", { class: "btn line", type: "button", text: "I'm working on it", onclick: async () => { if (await spUpdate({ status: "In progress", startedAt: new Date().toISOString() }, "Marked as in progress")) sNotify("started", p, sCrew(p), `${sMe()} started on ${sTitle(p)}`); } }) : null,
       ]),
       el("div", { class: "sprog", id: "sp-prog", hidden: true }, el("i")),
       el("p", { class: "hint", style: "margin:0", text: "For a carousel, pick all the slides at once, in order. Uploading sends it for review." }),
@@ -5897,7 +5899,7 @@ function drawPost() {
   cap.addEventListener("input", () => (cap.dataset.dirty = "1"));
   kids.push(el("div", { class: "sbox" }, [el("span", { class: "label", text: "Caption" }), capEdit || p.caption ? cap : el("p", { class: "muted", style: "margin:0", text: "No caption yet." }),
     el("div", { class: "inline", style: "flex-wrap:wrap" }, [
-      capEdit ? el("button", { class: "btn sm line", type: "button", text: "Save caption", onclick: async () => { if (await spUpdate({ caption: $("sp-cap").value }, "Caption saved")) delete $("sp-cap").dataset.dirty; } }) : null,
+      capEdit ? el("button", { class: "btn sm line", type: "button", text: "Save caption", onclick: async () => { const old = p.caption || "", cap = $("sp-cap").value; if (await spUpdate({ caption: cap }, "Caption saved")) { delete $("sp-cap").dataset.dirty; if (cap.trim() !== old.trim()) sNotify("caption", p, [...sCrew(p), ...(sStatus(p) === "In review" ? sReviewers(p) : [])], `${sMe()} ${old.trim() ? "updated" : "added"} the caption for ${sTitle(p)}`); } } }) : null,
       p.caption ? el("button", { class: "btn sm quiet", type: "button", text: "Copy caption", onclick: async () => { try { await navigator.clipboard.writeText(p.caption); toast("Caption copied"); } catch { toast("Couldn't copy. Select the text instead."); } } }) : null,
     ])]));
 
@@ -5938,7 +5940,7 @@ function drawPost() {
         const save = el("button", { class: "btn sm", type: "button", text: "Save link", hidden: true, onclick: async () => {
           const link = inp.value.trim();
           if (link && !validUrl(link)) { $("sp-err").textContent = "Paste the full link, starting with https://"; return; }
-          await spUpdate({ postedLink: link }, "Link saved");
+          if (await spUpdate({ postedLink: link }, "Link saved") && link !== (p.postedLink || "")) sNotify("link", p, sCrew(p), `${sMe()} updated the live link for ${sTitle(p)}`);
         } });
         box.push(inp, el("div", { class: "inline", style: "flex-wrap:wrap" }, [
           el("button", { class: "btn sm line", type: "button", text: validUrl(p.postedLink) ? "Edit link" : "Add link", onclick: (e) => { inp.hidden = false; save.hidden = false; e.target.hidden = true; inp.focus(); } }),
@@ -5955,7 +5957,7 @@ function drawPost() {
         el("div", {}, el("button", { class: "btn ok", type: "button", text: "Mark as posted", onclick: async () => {
           const link = $("sp-plink").value.trim();
           if (link && !validUrl(link)) { $("sp-err").textContent = "Paste the full link, starting with https://"; return; }
-          if (await spUpdate({ status: "Posted", postedLink: link, postedAt: new Date().toISOString(), postedBy: sMe() }, "Marked as posted")) sNotify("posted", p, [...sPics(p), ...(p.assignees || [])], `${sTitle(p)} is live 🎉`);
+          if (await spUpdate({ status: "Posted", postedLink: link, postedAt: new Date().toISOString(), postedBy: sMe() }, "Marked as posted")) sNotify("posted", p, sCrew(p), `${sMe()} posted ${sTitle(p)}. It's live 🎉`);
         } })));
     } else box.push(el("p", { class: "muted", style: "margin:0", text: "Approved and waiting to be posted." }));
     kids.push(el("div", { class: "sbox" }, box));
@@ -5993,7 +5995,7 @@ async function uploadDraft(files, n) {
     await db.doc("socialPosts/" + p.id).update({ versions: arrAdd(p.versions, ver), status: "In review", submittedAt: iso, updatedAt: iso });
     if ($("sp-note")) $("sp-note").value = "";
     spVer = null; $("sp-err").textContent = "";
-    sNotify("draft", p, sReviewers(p), `${sMe()} uploaded V${n} of ${sTitle(p)}: ready for review`);
+    sNotify("draft", p, [...sReviewers(p), ...sCrew(p)], `${sMe()} uploaded V${n} of ${sTitle(p)}: ready for review`);
     toast(`V${n} uploaded and sent for review`);
   } catch (e) { $("sp-err").textContent = `Upload stopped${out.length ? ` after ${out.length} of ${files.length} files` : ""}. Check your connection and try again.`; }
   spBusy = false;
@@ -6011,10 +6013,10 @@ async function spComment(kind) {
   $("sp-err").textContent = "";
   if (!(await spUpdate({ comments: arrAdd(p.comments, m), ...extra }, kind === "approved" ? "Approved" : kind === "changes" ? "Sent back for changes" : "Comment added"))) return;
   $("sp-cm").value = "";
-  const to = [...(p.assignees || []), ...sPics(p)];
+  const to = sCrew(p);
   if (kind === "approved") sNotify("approved", p, to, `${sTitle(p)} is approved ✅${p.postDate ? ` Post it on ${fmtDate(p.postDate)}.` : ""}`);
   else if (kind === "changes") sNotify("changes", p, to, `${sMe()} sent ${sTitle(p)} back for changes`);
-  else sNotify("comment", p, sIsMine(p) ? sReviewers(p) : to, `${sMe()} commented on ${sTitle(p)}: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`);
+  else sNotify("comment", p, sIsMine(p) ? [...to, ...sReviewers(p)] : to, `${sMe()} commented on ${sTitle(p)}: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`);
 }
 $("sp-x").onclick = () => spdlg.close();
 $("spform").addEventListener("submit", (e) => e.preventDefault());
