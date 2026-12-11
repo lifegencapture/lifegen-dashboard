@@ -3330,8 +3330,8 @@ function renderFeedback() {
     n.t != null ? el("button", { class: "tc", type: "button", text: fmtTCd(n.t), title: "Jump to this moment", onclick: () => seek(n.t, n) }) : el("span", { class: "tc none", text: "General" }),
     el("div", {}, [
       el("div", { class: "cmby" }, [miniAvatar(n.by || "Media head"), el("span", { class: "strong small", text: n.by || "Media head" })]),
-      el("div", { class: "txt" }, linked(n.text)),
-      el("div", { class: "who", text: [fmtDate(n.at), (n.v || 1) !== cv ? `on v${n.v || 1}` : "", n.pin || (n.draw && n.draw.length) ? "has marks on the frame" : ""].filter(Boolean).join(" · ") }),
+      ...noteBody(n),
+      el("div", { class: "who", text: [fmtDate(n.at), (n.v || 1) !== cv ? `on v${n.v || 1}` : "", n.pin || (n.draw && n.draw.length) ? "has marks on the frame" : "", n.editedAt ? "edited" : ""].filter(Boolean).join(" · ") }),
     ]),
     canResolve
       ? el("label", { class: "fix" }, [(() => { const cb = el("input", { type: "checkbox" }); cb.checked = !!n.resolved; cb.onchange = () => toggleResolved(n._i, cb.checked); return cb; })(), "Fixed"])
@@ -3347,6 +3347,37 @@ function renderFeedback() {
   const openNow = allNotes.filter((f) => !f.resolved && (f.v || 1) === cv).length;
   renderMarks(); renderCutUpload();
   if (asAdmin() && editing) renderPlayer();   // keeps the admin summary (open comments) current
+}
+// Edit / delete your own comment on a draft. Matches by id (older comments without one, by position).
+function noteBody(n) {
+  const txt = el("div", { class: "txt" }, linked(n.text));
+  if (!canWrite || isViewer() || !editing || !myName() || key(n.by) !== key(myName())) return [txt];
+  const wrap = el("div", { style: "display:grid; gap:4px" });
+  const same = (f, i) => (n.id ? f.id === n.id : i === n._i);
+  const show = () => wrap.replaceChildren(txt, el("div", { class: "inline cmtools", style: "gap:4px" }, [
+    el("button", { class: "linkbtn small", type: "button", text: "Edit", onclick: edit }),
+    el("button", { class: "linkbtn small", type: "button", text: "Delete", onclick: del }),
+  ]));
+  const edit = () => {
+    const ta = el("textarea", { rows: "3" }); ta.value = n.text || "";
+    wrap.replaceChildren(ta, el("div", { class: "inline", style: "gap:6px" }, [
+      el("button", { class: "btn sm", type: "button", text: "Save", onclick: async () => {
+        const t = ta.value.trim(); if (!t) { toast("Write something, or tap Delete instead."); return; }
+        if (t === n.text) { show(); return; }
+        try { await writeFeedback(feedbackOf().map((f, i) => (same(f, i) ? { ...f, text: t, editedAt: new Date().toISOString() } : f))); toast("Comment updated"); }
+        catch { toast("Couldn't save. Check your connection and try again."); }
+      } }),
+      el("button", { class: "btn sm quiet", type: "button", text: "Cancel", onclick: show }),
+    ]));
+    ta.focus();
+  };
+  const del = async () => {
+    if (!confirm("Delete this comment?")) return;
+    try { await writeFeedback(feedbackOf().filter((f, i) => !same(f, i))); toast("Comment deleted"); }
+    catch { toast("Couldn't delete. Check your connection and try again."); }
+  };
+  show();
+  return [wrap];
 }
 function seek(t, note) {
   if (!currentCut()) { toast(`No cut uploaded. Open the video in Drive at ${fmtTC(t)}.`); return; }
