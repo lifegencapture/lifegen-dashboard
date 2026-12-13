@@ -2926,7 +2926,7 @@ function renderKits() {
   const box = $("kits"); if (!box) return;
   box.replaceChildren(...liveKits().map((k) => {
     const files = k.files || [], imgs = files.filter((f) => /^image\//.test(f.contentType)), fonts = files.filter((f) => /font|otf|ttf|woff/i.test(f.contentType + f.name));
-    const dl = (f) => el("a", { class: "btn sm line kitdl", href: blobUrl(f.id), download: f.name, target: "_blank", rel: "noopener noreferrer", text: `↓ ${f.label || f.name}` });
+    const dl = (f) => el("button", { class: "btn sm line kitdl", type: "button", text: `↓ ${f.label || f.name}`, onclick: (e) => saveToDevice([f], e.currentTarget) });
     const copy = (hex) => { (navigator.clipboard ? navigator.clipboard.writeText(hex) : Promise.reject()).then(() => toast(`Copied ${hex}`), () => toast(hex)); };
     return el("section", { class: "kit", id: "kit-" + k.id }, [
       el("div", { class: "kithead" }, [
@@ -5821,8 +5821,11 @@ function saveName(p, f, i, n) {
   const ext = (String(f.name || "").match(/\.[A-Za-z0-9]+$/) || [/^video\//.test(f.contentType || "") ? ".mp4" : ".jpg"])[0];
   return `${sTitle(p)}${n > 1 ? " " + (i + 1) : ""}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) + ext;
 }
-async function savePostFiles(p, files, btn) {
-  const key = files.map((f) => f.id).join(","), label = btn.textContent;
+const savePostFiles = (p, files, btn) => saveToDevice(files.map((f, i) => ({ ...f, name: saveName(p, f, i, files.length) })), btn);
+// Save stored files to the device. Phones get the share sheet (Save Image / Save Video / Save to Files);
+// computers download. Used by social posts and the brand kits.
+async function saveToDevice(files, btn) {
+  const key = files.map((f) => f.id).join(","), label = btn.dataset.label || (btn.dataset.label = btn.textContent);
   try {
     let got = spSaved[key];
     if (!got) {
@@ -5830,7 +5833,7 @@ async function savePostFiles(p, files, btn) {
       got = await Promise.all(files.map(async (f, i) => {
         const r = await fetch(blobUrl(f.id)); if (!r.ok) throw new Error(r.status);
         const b = await r.blob();
-        return new File([b], saveName(p, f, i, files.length), { type: f.contentType || b.type });
+        return new File([b], f.name || "file", { type: f.contentType || b.type });
       }));
       spSaved[key] = got;
     }
