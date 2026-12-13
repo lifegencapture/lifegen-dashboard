@@ -3625,7 +3625,8 @@ function ccFooter(show) {
   const save = $("f-save"), save2 = $("f-save2");
   if (save.dataset.base == null) return;
   const d = editing, s = d ? cStatus(d) : "";
-  const sending = show && ccCanEdit();
+  // Heads editing a brief they wrote (often before anyone is assigned) just save it; only the assigned editor sends the concept.
+  const sending = show && ccCanEdit() && !(asAdmin() && !isMine(d));
   const waiting = show && !sending && ccMine() && !asAdmin() && conceptPending(d);
   save.dataset.cc = sending ? "1" : "";
   if (sending) {
