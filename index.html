@@ -165,6 +165,10 @@ nav.main a[aria-current="page"]::before { content: ""; width: 5px; height: 5px; 
 .kitsample { font-size: 2rem; line-height: 1.1; color: #f1ccaf; letter-spacing: .03em; }
 .kitnote { margin: 0; color: #e8c9b0; }
 .kit .kitdl { color: #f6e3d2; border-color: rgba(241,204,175,.55); background: transparent; }
+.mention { color: var(--accent, #f1ccaf); font-weight: 700; }
+.mentionmenu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mentionopt { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .85rem; padding: 5px 10px 5px 5px; border-radius: 999px; border: 1px solid var(--line, rgba(255,255,255,.2)); background: var(--card, transparent); color: inherit; cursor: pointer; }
+.mentionopt.on, .mentionopt:hover { border-color: currentColor; }
 .kit .kitdl:hover { background: rgba(241,204,175,.15); }
 @media (max-width: 640px) { .kit { padding: 16px; } .kitart img { height: 200px; } }
 .ccard.locked { cursor: default; opacity: .85; }
@@ -1608,8 +1612,64 @@ function linked(s) {
     last = m.index + url.length; re.lastIndex = last;
   }
   if (last < s.length) out.push(s.slice(last));
+  return out.flatMap((x) => (typeof x === "string" ? withMentions(x) : [x]));
+}
+/* ===== @tagging in comments: anyone commenting can tag anyone on the video or social team ===== */
+function tagNames() {
+  const all = [...team().map((t) => t.name), ...(typeof sTeamNames === "function" ? sTeamNames() : [])].map(norm).filter(Boolean);
+  const seen = new Set(); return all.filter((n) => (seen.has(key(n)) ? false : seen.add(key(n)))).sort((a, b) => a.localeCompare(b));
+}
+// Names tagged in a comment ("@Wei Ren"), longest names first so "@Li Jin" isn't read as "@Li".
+function mentionsIn(text) {
+  const t = String(text || "").toLowerCase(), out = [];
+  for (const n of tagNames().sort((a, b) => b.length - a.length)) {
+    const i = t.indexOf("@" + n.toLowerCase());
+    if (i >= 0 && !/[a-z0-9]/i.test(t.charAt(i + n.length + 1)) && !out.some((o) => o.toLowerCase().includes(n.toLowerCase()))) out.push(n);
+  }
   return out;
 }
+function withMentions(str) {
+  const names = mentionsIn(str); if (!names.length) return [str];
+  const re = new RegExp("@(" + names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![A-Za-z0-9])", "gi");
+  const out = []; let last = 0, m;
+  while ((m = re.exec(str))) { if (m.index > last) out.push(str.slice(last, m.index)); out.push(el("b", { class: "mention", text: m[0] })); last = m.index + m[0].length; }
+  if (last < str.length) out.push(str.slice(last));
+  return out;
+}
+// Type @ in a comment box to pick someone. The list shows under the box; tap a name, or use ↑ ↓ and Enter.
+function attachMention(ta) {
+  if (!ta || ta.dataset.mention) return; ta.dataset.mention = "1";
+  const menu = el("div", { class: "mentionmenu", hidden: true, role: "listbox" });
+  ta.insertAdjacentElement("afterend", menu);
+  let hits = [], sel = 0, start = -1;
+  const close = () => { menu.hidden = true; hits = []; start = -1; };
+  const pick = (n) => {
+    const v = ta.value, end = ta.selectionStart;
+    ta.value = v.slice(0, start) + "@" + n + " " + v.slice(end);
+    const c = start + n.length + 2; ta.setSelectionRange(c, c); close(); ta.focus();
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const draw = () => menu.replaceChildren(...hits.map((n, i) => el("button", { type: "button", class: "mentionopt" + (i === sel ? " on" : ""), role: "option",
+    onmousedown: (e) => e.preventDefault(), onclick: () => pick(n) }, [miniAvatar(n), el("span", { text: n })])));
+  const update = () => {
+    const before = ta.value.slice(0, ta.selectionStart), m = before.match(/(^|[\s(])@([^\s@]{0,20}(?: [^\s@]{0,20})?)$/);
+    if (!m) return close();
+    const q = m[2].toLowerCase(); start = before.length - m[2].length - 1;
+    hits = tagNames().filter((n) => n.toLowerCase().startsWith(q) || n.toLowerCase().split(" ").some((w) => w.startsWith(q))).slice(0, 6);
+    if (!hits.length) return close();
+    sel = Math.min(sel, hits.length - 1); menu.hidden = false; draw();
+  };
+  ta.addEventListener("input", () => { sel = 0; update(); });
+  ta.addEventListener("click", update);
+  ta.addEventListener("blur", () => setTimeout(close, 150));
+  ta.addEventListener("keydown", (e) => {
+    if (menu.hidden || !hits.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; draw(); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); pick(hits[sel]); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  }, true);
+}
+const tagHint = (who) => `${who || "Someone"} tagged you`;
 function el(tag, attrs = {}, kids = []) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -3158,7 +3218,7 @@ function updateTime() {
   $("fill").style.width = pct + "%"; $("head").style.left = pct + "%";
   $("pc-play").textContent = player.paused ? "Play" : "Pause";
   $("bigplay").hidden = !player.paused || !!markMode;
-  $("cm-text").placeholder = currentCut() ? `What should change at ${fmtTCd(t)}?` : "Write a comment. Add a timecode on the right if it's about a moment.";
+  $("cm-text").placeholder = currentCut() ? `What should change at ${fmtTCd(t)}? Type @ to tag someone.` : "Write a comment. Add a timecode on the right if it's about a moment. Type @ to tag someone.";
   if (player.paused && !markMode && !draftHasMarks()) {
     const near = visibleNotes().find((n) => n.t != null && (n.pin || (n.draw && n.draw.length)) && Math.abs(n.t - t) < 0.25) || null;
     if (near !== shownNote && !(near && shownNote && near.id === shownNote.id)) { shownNote = near; drawOverlay(); }
@@ -3411,7 +3471,9 @@ async function addComment() {
     $("cm-text").value = ""; $("cm-tc").value = ""; draft = { pin: null, draw: [] };
     if (markMode) setMarkMode(markMode); else drawOverlay();
     $("cm-clear").hidden = true; cmFilter = "current"; renderFeedback(); toast("Comment posted");
-    notifyComment(editing, note);
+    const tagged = mentionsIn(note.text).filter((n) => key(n) !== key(myName()));
+    notifyComment(editing, note, tagged);
+    if (tagged.length) pushNotify("mention", editing, tagged, `${tagHint(myName())} on ${note.v ? "v" + note.v + " of " : ""}${videoTitle(editing)}${note.t != null ? " at " + fmtTCd(note.t) : ""}: "${note.text.length > 120 ? note.text.slice(0, 120) + "…" : note.text}"`);
   } catch { $("cm-err").textContent = "Couldn't save the comment. Try again."; }
   finally { $("cm-add-btn").disabled = false; }
 }
@@ -3419,7 +3481,7 @@ async function addComment() {
 // One notification per video every 20 minutes, so a run of comments isn't a run of pings
 // (the "Changes needed" message still sums them all up).
 const commentPinged = {};
-function notifyComment(v, note) {
+function notifyComment(v, note, tagged = []) {
   if (!v || !v.id) return;
   const now = Date.now();
   if (commentPinged[v.id] && now - commentPinged[v.id] < 20 * 60e3) return;
@@ -3427,13 +3489,14 @@ function notifyComment(v, note) {
   const fromEditor = isMine(v) && !asAdmin();
   const where = note.t != null ? ` at ${fmtTCd(note.t)}` : "";
   const txt = note.text.length > 80 ? note.text.slice(0, 80) + "…" : note.text;
-  pushNotify("comment", v, fromEditor ? adminNames() : editorsOf(v), `${myName() || "Someone"} commented on ${note.v ? "v" + note.v + " of " : ""}${videoTitle(v)}${where}: "${txt}"${fromEditor ? "" : ". Upload your next version when you're ready."}`);
+  pushNotify("comment", v, (fromEditor ? adminNames() : editorsOf(v)).filter((n) => !tagged.some((t) => key(t) === key(n))), `${myName() || "Someone"} commented on ${note.v ? "v" + note.v + " of " : ""}${videoTitle(v)}${where}: "${txt}"${fromEditor ? "" : ". Upload your next version when you're ready."}`);
 }
 async function toggleResolved(i, val) {
   const fb = feedbackOf().map((f, j) => (j === i ? { ...f, resolved: val } : f));
   try { await writeFeedback(fb); } catch { toast("Couldn't update the comment. Try again."); renderFeedback(); }
 }
 $("cm-add-btn").onclick = addComment;
+attachMention($("cm-text"));
 $("cm-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addComment(); } });
 $("cm-text").addEventListener("focus", () => { if (!player.paused) player.pause(); });
 
@@ -5454,7 +5517,8 @@ function renderSCamps() {
     const talk = cCanTalk(c) && !post;
     let box = null;
     if (talk) {
-      box = el("textarea", { id: "pc-" + it.id, rows: "3", placeholder: sApprover() ? "Feedback on this post. Be specific and kind." : "Write a comment or reply" });
+      box = el("textarea", { id: "pc-" + it.id, rows: "3", placeholder: (sApprover() ? "Feedback on this post. Be specific and kind." : "Write a comment or reply") + " Type @ to tag someone." });
+      setTimeout(() => attachMention(box), 0);
       box.value = pcDraft[it.id] || ""; box.addEventListener("input", () => (pcDraft[it.id] = box.value));
     }
     const det = el("details", { class: "plpost", "data-item": it.id }, [
@@ -5571,6 +5635,8 @@ async function itemAct(c, it, kind) {
   delete pcDraft[it.id];
   render();
   const snip = text.length > 80 ? text.slice(0, 80) + "…" : text;
+  const tagged = mentionsIn(text).filter((n) => key(n) !== key(me));
+  if (tagged.length) cNotify("mention", c, tagged, `${tagHint(me)} on a ${c.name} post (${name}): ${snip}`);
   if (kind === "approved") {
     sNotify("brief", post, post.assignees, `New social post for you: ${name}. The brief is ready.`);
     cNotify("plan-approved", c, (c.pics || []).filter((n) => !inList(post.assignees, n)), `${name} is approved ✅ It's now a brief for the team.`);
@@ -5950,7 +6016,8 @@ function drawPost() {
   }
   if (sMe()) {
     const latest = vs[vs.length - 1];
-    const cm = el("textarea", { id: "sp-cm", rows: "3", placeholder: sApprover() ? "Your feedback. Be specific and kind." : "Write a comment" });
+    const cm = el("textarea", { id: "sp-cm", rows: "3", placeholder: (sApprover() ? "Your feedback. Be specific and kind." : "Write a comment") + " Type @ to tag someone." });
+    setTimeout(() => attachMention(cm), 0);
     cm.value = keepCm;
     const slideSel = latest && latest.files.length > 1 ? el("select", { id: "sp-slide", "aria-label": "Which slide", style: "width:auto" }, [el("option", { value: "", text: "Whole post" }), ...latest.files.map((_, i) => el("option", { value: String(i + 1), text: `Slide ${i + 1}` }))]) : null;
     const canDecide = sApprover() && latest && (s === "In review" || s === "Changes needed" || s === "In progress");
@@ -6048,7 +6115,9 @@ async function spComment(kind) {
   $("sp-err").textContent = "";
   if (!(await spUpdate({ comments: arrAdd(p.comments, m), ...extra }, kind === "approved" ? "Approved" : kind === "changes" ? "Sent back for changes" : "Comment added"))) return;
   $("sp-cm").value = "";
-  const to = sCrew(p);
+  const tagged = mentionsIn(text).filter((n) => key(n) !== key(sMe()));
+  if (tagged.length) sNotify("mention", p, tagged, `${tagHint(sMe())} on ${sTitle(p)}: ${text.length > 120 ? text.slice(0, 120) + "…" : text}`);
+  const to = sCrew(p).filter((n) => !tagged.some((t) => key(t) === key(n)));
   if (kind === "approved") sNotify("approved", p, to, `${sTitle(p)} is approved ✅${p.postDate ? ` Post it on ${fmtDate(p.postDate)}.` : ""}`);
   else if (kind === "changes") sNotify("changes", p, to, `${sMe()} sent ${sTitle(p)} back for changes`);
   else sNotify("comment", p, sIsMine(p) ? [...to, ...sReviewers(p)] : to, `${sMe()} commented on ${sTitle(p)}: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`);
