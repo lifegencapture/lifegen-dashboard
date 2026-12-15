@@ -2936,7 +2936,7 @@ function renderBrand() {
   const files = Array.isArray(brand.files) ? brand.files : [];
   $("brand-empty").hidden = files.length > 0;
   $("brand-files").replaceChildren(...files.map((f, i) => el("div", { class: "file" }, [
-    el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }),
+    fileLink(f),
     asAdmin() ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: async () => {
       const next = files.filter((_, j) => j !== i);
       try { await db.doc("content/brand").set({ files: next, updatedAt: new Date().toISOString() }, { merge: true }); toast("Removed"); } catch { toast("Couldn't remove it. Try again."); }
@@ -3106,7 +3106,7 @@ function renderEditorChips() {
 }
 function fileList(container, arr, canRemove, rerender) {
   container.replaceChildren(...arr.map((f, i) => el("div", { class: "file" }, [
-    f.id ? el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }) : el("span", { class: "muted", text: f.name }),
+    f.id ? fileLink(f) : el("span", { class: "muted", text: f.name }),
     canRemove ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { arr.splice(i, 1); rerender(); } }) : null,
   ])));
 }
@@ -4003,7 +4003,7 @@ function openDialog(m, v = null) {
       $("look-colours").replaceChildren(norm(d.colours) ? swatches(d.colours) : el("span", { class: "muted small", text: vw ? ASK_MAXINE("colours") : "Not added yet." }));
       $("look-font").hidden = !needsLook(d) || (!norm(d.font) && !vw && !ff);
       $("look-font").replaceChildren(...(norm(d.font) ? ["Font: ", el("b", { text: d.font })] : vw ? [el("span", { class: "muted", text: ASK_MAXINE("font") })] : []),
-        ff ? el("a", { class: "vlink", href: blobUrl(ff.id), target: "_blank", rel: "noopener noreferrer", download: ff.name || "", text: " Download the font file ↓", style: "margin-left:8px" }) : "");
+        ff ? fileLink(ff, { class: "vlink", text: "Download the font file ↓", style: "margin-left:8px" }) : "");
     } }
   $("bup-wrap").hidden = true;   // brief files removed; the reference link covers it
   $("bfiles-field").hidden = !(d.briefFiles || []).length;
@@ -5071,7 +5071,7 @@ function renderSCamps() {
       pl.objective ? el("div", { class: "field" }, [el("span", { class: "label", text: "Objective" }), el("p", { class: "strong", style: "margin:0; white-space:pre-wrap", text: pl.objective })]) : null,
       pl.look ? el("div", { class: "field" }, [el("span", { class: "label", text: "Description / brief" }), el("p", { style: "margin:0; white-space:pre-wrap", text: pl.look })]) : null,
       (pl.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...pl.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
-      (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
+      (pl.files || []).length ? el("div", { class: "files" }, pl.files.map((f) => el("div", { class: "file" }, [fileLink(f)]))) : null,
     ]));
   } else briefKids.push(el("p", { class: "muted", style: "margin:0", text: cIsPic(c) ? "Start here: write the objective (a description and reference links are optional), then add the posts you're planning below and send them for approval." : "The PICs haven't written the brief yet." }));
   kids.push(el("div", { class: "sbox" }, briefKids));
@@ -5293,7 +5293,7 @@ $("pl-count").addEventListener("change", () => {
 });
 function drawPlFiles() {
   $("pl-files").replaceChildren(...plW.files.map((f, i) => el("div", { class: "file" }, [
-    el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }),
+    fileLink(f),
     el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { plW.files.splice(i, 1); drawPlFiles(); } }),
   ])));
 }
@@ -5393,7 +5393,7 @@ function fillPostForm(p, preset) {
 $("sp-camp").addEventListener("change", drawAssign);
 function drawBFiles() {
   $("sp-bfiles").replaceChildren(...spBFiles.map((f, i) => el("div", { class: "file" }, [
-    el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" }),
+    fileLink(f),
     el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { spBFiles.splice(i, 1); drawBFiles(); } }),
   ])));
 }
@@ -5458,7 +5458,7 @@ function mediaGrid(files) {
     const url = blobUrl(f.id), t = f.contentType || "";
     const media = /^image\//.test(t) ? el("img", { src: url, alt: f.name || `Slide ${i + 1}`, loading: "lazy" })
       : /^video\//.test(t) ? el("video", { src: url, controls: true, playsinline: true, preload: "metadata" })
-      : el("a", { class: "vlink", href: url, target: "_blank", rel: "noopener noreferrer", text: f.name || "Open file", style: "color:#fff; padding:20px" });
+      : fileLink(f, { class: "vlink", text: f.name || "Save file", style: "color:#fff; padding:20px" });
     return el("figure", {}, [media, files.length > 1 ? el("figcaption", { text: String(i + 1) }) : null,
       el("a", { class: "btn sm line fdl", href: url, target: "_blank", rel: "noopener noreferrer", text: "Open ↗", title: f.name || "" })]);
   }));
@@ -5473,7 +5473,21 @@ function saveName(p, f, i, n) {
 const savePostFiles = (p, files, btn) => saveToDevice(files.map((f, i) => ({ ...f, name: saveName(p, f, i, files.length) })), btn);
 // Save stored files to the device. Phones get the share sheet (Save Image / Save Video / Save to Files);
 // computers download. Used by social posts and the brand kits.
+const onPhone = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches);
+const SAVE_MAX = 400 * 1048576;   // bigger files open in a new tab instead, so phones don't run out of memory
+// A link to a stored file. Photos, videos, audio and PDFs open to view; anything else (fonts, zips, project files…) saves.
+function fileLink(f, attrs = {}) {
+  const view = blobUrl(f.id) && (/^(image|video|audio)\/|pdf/.test(f.contentType || "") || f.size > SAVE_MAX);
+  return el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File", ...attrs,
+    ...(view ? {} : { title: `Save ${f.name || "file"}`, onclick: (e) => { e.preventDefault(); e.stopPropagation(); saveToDevice([f], e.currentTarget); } }) });
+}
 async function saveToDevice(files, btn) {
+  if (btn.dataset.busy) return;
+  if (files.some((f) => !blobUrl(f.id))) { toast("This file is missing from the dashboard. Ask Maxine to upload it again."); return; }
+  btn.dataset.busy = "1";
+  try { await saveFiles(files, btn); } finally { delete btn.dataset.busy; }
+}
+async function saveFiles(files, btn) {
   const key = files.map((f) => f.id).join(","), label = btn.dataset.label || (btn.dataset.label = btn.textContent);
   try {
     let got = spSaved[key];
@@ -5487,7 +5501,7 @@ async function saveToDevice(files, btn) {
       spSaved[key] = got;
     }
     btn.disabled = false;
-    if (navigator.canShare && navigator.canShare({ files: got })) {
+    if (onPhone() && navigator.canShare && navigator.canShare({ files: got })) {
       try { await navigator.share({ files: got }); btn.textContent = label; return; }
       catch (e) {
         if (e && e.name === "AbortError") { btn.textContent = label; return; }
@@ -5538,7 +5552,7 @@ function drawPost() {
       sInfo("Brief by", p.createdBy),
     ]),
     (p.refs || []).length ? el("div", { class: "field" }, [el("span", { class: "label", text: "References" }), ...p.refs.map((r) => el("a", { class: "sref", href: r, target: "_blank", rel: "noopener noreferrer", text: r }))]) : null,
-    (p.briefFiles || []).length ? el("div", { class: "files" }, p.briefFiles.map((f) => el("div", { class: "file" }, [el("a", { href: blobUrl(f.id), target: "_blank", rel: "noopener noreferrer", text: f.name || "File" })]))) : null,
+    (p.briefFiles || []).length ? el("div", { class: "files" }, p.briefFiles.map((f) => el("div", { class: "file" }, [fileLink(f)]))) : null,
   ]));
 
   // Drafts
