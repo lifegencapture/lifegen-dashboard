@@ -631,7 +631,6 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .cm-add .inline { flex-wrap: wrap; }
 .cm-add #cm-text { flex: 1 1 220px; }
 .tcinput { width: 84px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-.cmp { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
 .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .bar span { display: block; height: 100%; width: 0; background: var(--ink); transition: width .3s; }
 .namebox { border: 1px dashed var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 6px; }
@@ -1109,28 +1108,6 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <div class="cmlist" id="cm-list"></div>
         </div>
         <div class="cutup" id="cutup">
-          <div class="cmp" id="cmp-wrap">
-            <div class="strong" id="cmp-title">Making your review copy</div>
-            <p class="small" id="cmp-heavy" hidden style="margin:0"></p>
-            <p class="hint" style="margin:0">Big or heavy videos are shrunk into a review copy on your own computer (nothing is sent anywhere while it works), then uploaded here. It plays your video through once, so keep this tab open and on screen. Use Google Chrome.</p>
-            <div class="inline" style="flex-wrap:wrap">
-              <span id="cmp-pick" hidden></span>
-              <input id="f-compress" type="file" accept="video/*" hidden>
-              <span class="muted small" id="cmp-info"></span>
-            </div>
-            <div id="cmp-run" hidden>
-              <div class="bar"><span id="cmp-bar"></span></div>
-              <div class="inline" style="justify-content:space-between; flex-wrap:wrap; margin-top:6px">
-                <span class="small" id="cmp-text"></span>
-                <span class="inline"><button class="btn sm" type="button" id="cmp-start">Start</button><button class="btn sm quiet" type="button" id="cmp-cancel">Cancel</button></span>
-              </div>
-            </div>
-            <span class="err" id="cmp-err"></span>
-            <p class="hint" id="cmp-diag" hidden style="margin:0;font-family:ui-monospace,monospace;font-size:0.72rem;user-select:all"></p>
-            <details class="hint" style="margin:0"><summary>Tip: export a review copy straight from your editing app</summary>
-              <p style="margin:6px 0 0">If this keeps failing, export a review copy from your editing app and upload that instead (it goes straight up, no shrinking): <b>H.264 MP4, 1920×1080, bitrate 5 Mbps (1-pass VBR), audio AAC 128 kbps.</b> For long videos use 3 Mbps. The full-quality export still goes to Google Drive.</p>
-            </details>
-          </div>
           <div class="okbar" id="cut-meta" hidden></div>
           <button class="btn wide" type="button" id="cut-upload">Upload v1</button>
           <input id="cut-file" type="file" accept="video/*" hidden>
@@ -1523,15 +1500,13 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/fix-webm-duration@1.0.5/fix-webm-duration.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="bridge.js?v=3"></script>
+<script src="bridge.js?v=4"></script>
 <script>
 /* ================= constants ================= */
 const UPLOAD_MAX = 1024 * 1024 * 1024;   // Firebase Storage: drafts up to 1 GB upload straight away, no shrinking
@@ -3786,495 +3761,104 @@ const reviewing = () => asAdmin() && !!editing && !isMine(editing);
 function renderCutUpload() {
   const c = currentCut(), s = editing ? st(editing) : "", admin = asAdmin();
   const cpend = !admin && !!editing && conceptPending(editing);
-  const locked = cpend || (!admin && (s === "In review" || s === "Approved"));
+  // Editors can replace a draft while it's waiting for review (e.g. the wrong file went up). Only approval closes it.
+  const locked = cpend || (!admin && s === "Approved");
   $("cutup").hidden = !canUploadCut();
   $("cut-upload").textContent = `Upload v${c ? c.v + 1 : 1}`;
-  $("cut-upload").disabled = locked || cmpBusy || !!cmpFile;
+  $("cut-upload").disabled = locked || !!cutUp;
   $("cut-meta").hidden = true;   // kept out of the way: the player already shows the current version
   if (c) $("cut-meta").textContent = `v${c.v} · ${c.name || "review copy"}${c.size ? " · " + fmtMB(c.size) : ""}${c.uploadedAt ? " · uploaded " + fmtDate(c.uploadedAt) : ""}${c.by ? " by " + c.by : ""}`;
-  if (cpend) {
+  if (cutUp) {
+    $("cut-hint").textContent = cutUp.id === cutFor() ? `Uploading v${cutUp.v}… ${cutUp.pct}%${cutUp.big ? " · keep this tab open" : ""}` : `Another draft is still uploading (${cutUp.pct}%). You can upload this one after.`;
+  } else if (cutErr && cutErr.id === cutFor()) {
+    $("cut-hint").replaceChildren(el("span", { class: "err", text: cutErr.text }));
+  } else if (cpend) {
     $("cut-hint").textContent = cStatus(editing) === "In review" ? "Your concept is with the media heads. Once it's approved you can start editing and upload v1." : "Send your concept first (above). Once a media head approves it, you can upload v1.";
   } else if (locked) {
-    $("cut-hint").textContent = s === "Approved" ? "This video is approved, so no more versions are needed." : "Submitted. The media heads will review it. You can upload a new version once they've replied.";
+    $("cut-hint").textContent = "This video is approved, so no more versions are needed.";
   } else {
     // The export rule always shows, before every upload.
     $("cut-hint").replaceChildren(...[
-      el("span", { class: "rule" }, [el("b", { text: "Export a review copy: " }), "H.264 MP4 at 1080p, 6–8 Mbps. Heavier files lag on phones, so they get shrunk here first."]),
+      el("span", { class: "rule" }, [el("b", { text: "Best format: " }), "H.264 MP4 at 1080p, up to 1 GB. It uploads exactly as you exported it."]),
+      s === "In review" ? el("span", { text: " Sent for review. Wrong file? You can still replace it." }) : null,
       c ? el("span", { text: ` v${c.v + 1} replaces v${c.v}.` }) : null,
     ].filter(Boolean));
   }
 }
 $("cut-upload").onclick = () => $("cut-file").click();
-$("cut-file").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) await prepareCompress(f); });
+$("cut-file").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) await sendCut(f); });
+let cutUp = null, cutErr = null;   // the draft being uploaded { id, v, pct, big }, and the last problem { id, text }
+const cutFor = () => (editing ? editing.id : "new");
+const cutProblem = (id, text) => { cutErr = { id, text }; renderCutUpload(); };
+// Checks the file, then uploads the original as it is.
+async function sendCut(file) {
+  if (cutUp) { toast("Another draft is still uploading. Wait for it to finish."); return; }
+  const id = cutFor(); cutErr = null;
+  if (file.size > UPLOAD_MAX) { cutProblem(id, `${file.name} is ${fmtMB(file.size)}, over the 1 GB limit. Export it again as an H.264 MP4 at 1080p and upload that.`); return; }
+  let meta = {}, bad = false;
+  try { meta = await probeDuration(file); bad = !meta.w; } catch (e) { bad = e.message === "unreadable"; }
+  if (id !== cutFor()) return;
+  if (bad && !confirm(`${file.name} doesn't play in this browser (it may be ProRes or HEVC), so the media heads might not be able to watch it. An H.264 MP4 works for everyone.\n\nUpload it anyway?`)) return;
+  await uploadCut(file, meta);
+}
+window.addEventListener("beforeunload", (e) => { if (cutUp) { e.preventDefault(); e.returnValue = ""; } });
 async function uploadCut(file, meta = {}) {
-  const prev = currentCut(), v = prev ? prev.v + 1 : 1;
-  $("cut-upload").disabled = true; $("cut-hint").textContent = `Uploading v${v}… 0%`;
+  // Remember which video this is for: the pop-up can be closed, or another video opened, while it uploads.
+  const target = editing, id = cutFor(), prev = currentCut(), v = prev ? prev.v + 1 : 1;
+  const here = () => cutFor() === id && $("dlg").open;
+  cutUp = { id, v, pct: 0, big: file.size > 100 * 1048576 }; renderCutUpload();
   let r;
-  try { r = await assets.upload(file, (pct) => { $("cut-hint").textContent = `Uploading v${v}… ${pct}%${file.size > 100 * 1048576 ? " · keep this tab open" : ""}`; }); }
+  try { r = await assets.upload(file, (pct) => { if (cutUp && cutUp.pct !== pct) { cutUp.pct = pct; renderCutUpload(); } }); }
   catch (ex) {
     const code = ex && (ex.code || ex.name);
-    $("cut-hint").textContent = `Couldn't upload v${v}${code ? " (" + code + ")" : ""}. Check your internet and try again.`;
-    renderCutUpload(); return false;
+    cutUp = null;
+    cutProblem(id, code === "storage/unauthorized" ? `Couldn't upload v${v}: this Google account isn't allowed to upload. Check you're signed in with the right one, or ask Maxine.`
+      : `Couldn't upload v${v}${code ? " (" + code + ")" : ""}. Check your internet and try again.`);
+    if (!here()) toast(`v${v} of ${target ? videoTitle(target) : "your video"} didn't upload. Open it and try again.`);
+    return false;
   }
   const cut = { id: r.id, name: file.name, contentType: r.contentType || file.type || "", size: r.sizeBytes || file.size, w: meta.w || 0, h: meta.h || 0, v, uploadedAt: new Date().toISOString(), by: myName() || "" };
-  if (editing) {
+  let saved = null;
+  if (target) {
+    const now = allVideos.concat(videos).find((x) => x.id === target.id) || target;
     const patch = { cut, cutVersion: v, updatedAt: cut.uploadedAt };
     // A new draft counts as a submission: it goes to the media heads for review.
-    if (st(editing) !== "Approved") { patch.status = "In review"; patch.submittedAt = cut.uploadedAt; }
-    if (prev && prev.legacy) { dFiles = dFiles.filter((f) => f.id !== prev.id); patch.deliveryFiles = dFiles.map(({ id, name, contentType, size }) => ({ id, name, contentType: contentType || "", size: size || 0 })); }
-    try { await db.doc("videos/" + editing.id).update(patch); editing = { ...editing, ...patch }; }
-    catch { $("cut-hint").textContent = `v${v} uploaded but couldn't be saved. Try again.`; renderCutUpload(); return false; }
-  } else pendingCut = cut;
+    if (st(now) !== "Approved") { patch.status = "In review"; patch.submittedAt = cut.uploadedAt; }
+    if (prev && prev.legacy) {
+      const keep = (here() ? dFiles : target.deliveryFiles || []).filter((f) => f.id && f.id !== prev.id); if (here()) dFiles = keep;
+      patch.deliveryFiles = keep.map(({ id, name, contentType, size }) => ({ id, name, contentType: contentType || "", size: size || 0 }));
+    }
+    try { await db.doc("videos/" + target.id).update(patch); }
+    catch { cutUp = null; cutProblem(id, `v${v} uploaded but couldn't be saved. Try again.`); return false; }
+    saved = { ...now, ...patch };
+    if (editing && editing.id === target.id) editing = { ...editing, ...patch };
+  } else if (here()) pendingCut = cut;
+  cutUp = null;
   if (prev && prev.id && prev.id !== cut.id && assets.delete) { try { await assets.delete(prev.id); } catch { /* keep going: the old copy just stays stored */ } }
-  cmFilter = "current"; shownNote = null;
-  renderDFiles(); renderPlayer(); renderFeedback(); renderNameBox(); renderHeader();
-  if (editing && st(editing) === "In review") pushNotify("draft", editing, adminNames(), `${myName() || "An editor"} uploaded v${v} of ${videoTitle(editing)} for review`);
-  toast(editing && st(editing) === "In review" ? `v${v} uploaded and sent for review` : `v${v} uploaded`);
+  if (here()) { cmFilter = "current"; shownNote = null; renderDFiles(); renderPlayer(); renderFeedback(); renderNameBox(); renderHeader(); }
+  const sent = saved && st(saved) === "In review";
+  if (sent) pushNotify("draft", saved, adminNames(), `${myName() || "An editor"} uploaded v${v} of ${videoTitle(saved)} for review`);
+  toast(sent ? `v${v} uploaded and sent for review` : `v${v} uploaded`);
   return true;
 }
 $("dlg").addEventListener("close", () => {
-  player.pause(); if (cmpBusy && cmpStop) cmpStop(true);
+  player.pause();
   if (markMode) setMarkMode(markMode);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 });
 
-/* ---------- review copy compressor (runs in the browser, real time) ---------- */
-const HEAVY_MBPS = 12, HEAVY_MIN = 150 * 1024 * 1024;   // drafts above both go through the review-copy maker first
-const CMP_TARGET = 170 * 1024 * 1024;   // aim under the 200 MB upload limit with headroom
-let cmpFile = null, cmpBusy = false, cmpStop = null, cmpQuality = 1;
+/* Drafts upload exactly as exported: the dashboard never shrinks or converts them. */
 const fmtMB = (b) => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB";
-const fmtDur = (s) => { s = Math.max(0, Math.round(s)); return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`; };
-function pickMime() {
-  if (typeof MediaRecorder === "undefined") return null;
-  return allMimes()[0] || null;
-}
-// VP9/VP8 (software) keep to the requested size far better than hardware H.264 encoders, so try them first.
-function allMimes() {
-  if (typeof MediaRecorder === "undefined") return [];
-  return ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/mp4;codecs=avc1.42E01E,mp4a.40.2"].filter((t) => MediaRecorder.isTypeSupported(t));
-}
-let cmpMimeIdx = 0;
-function fixWebmDuration(blob, ms) {
-  return new Promise((res) => {
-    let done = false; const fin = (b) => { if (!done) { done = true; res(b || blob); } };
-    if (typeof window.ysFixWebmDuration !== "function") return fin(blob);
-    try { const r = window.ysFixWebmDuration(blob, ms, fin); if (r && typeof r.then === "function") r.then(fin, () => fin(blob)); } catch { fin(blob); }
-    setTimeout(() => fin(blob), 15000);
-  });
-}
-function resetCompressor() {
-  if (cmpBusy && cmpStop) cmpStop(true);
-  cmpFile = null; cmpBusy = false; cmpQuality = 1;
-  $("cmp-run").hidden = true; $("cmp-info").textContent = ""; $("cmp-err").textContent = ""; $("cmp-bar").style.width = "0";
-  $("cmp-wrap").hidden = true; $("cmp-heavy").hidden = true;
-  if (dlg.open) renderCutUpload();
-}
 function probeDuration(file) {
   return new Promise((res, rej) => {
     const v = document.createElement("video"); v.preload = "metadata"; v.muted = true;
-    const url = URL.createObjectURL(file); v.src = url;
-    v.onloadedmetadata = () => { const d = v.duration, w = v.videoWidth, h = v.videoHeight; URL.revokeObjectURL(url); res({ d, w, h }); };
-    v.onerror = () => { URL.revokeObjectURL(url); rej(new Error("unreadable")); };
+    const url = URL.createObjectURL(file);
+    const fin = (fn, x) => { clearTimeout(timer); v.onloadedmetadata = v.onerror = null; v.removeAttribute("src"); URL.revokeObjectURL(url); fn(x); };
+    const timer = setTimeout(() => fin(rej, new Error("slow")), 10000);
+    v.onloadedmetadata = () => fin(res, { d: v.duration, w: v.videoWidth, h: v.videoHeight });
+    v.onerror = () => fin(rej, new Error("unreadable"));
+    v.src = url;
   });
-}
-function plan(d, w, h) {
-  // raw = the bitrate that would land on the target size. Never hand the encoder less than a safe floor:
-  // a zero/negative bitrate wraps around to a huge number and the copy balloons (the 825 MB bug).
-  const raw = Math.floor((CMP_TARGET * 8 * cmpQuality) / d);
-  const total = Math.max(200000, Math.min(4000000, raw));
-  const short = raw >= 1200000 ? 720 : raw >= 280000 ? 480 : 360;   // 720p for short videos, 480p for longer ones (cleaner at a low bitrate)
-  const fps = raw >= 280000 ? 30 : 20;
-  const audio = total > 800000 ? 96000 : 48000;
-  const video = Math.max(100000, total - audio);
-  const scale = Math.min(1, short / Math.min(w, h));
-  return { raw, bps: total, video, audio, fps, w: Math.round((w * scale) / 2) * 2, h: Math.round((h * scale) / 2) * 2 };
-}
-// Shrink the target after an oversized attempt, but never by more than 60% in one go (early estimates are noisy).
-const shrinkBy = (size) => Math.max(0.4, Math.min(0.9, (CMP_TARGET / size) * 0.85));
-$("f-compress").addEventListener("change", async (e) => {
-  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-  await prepareCompress(file);
-});
-async function prepareCompress(file) {
-  $("cmp-err").textContent = ""; $("f-upload-err").textContent = "";
-  if (file.size > 1024 * 1024 * 1024) {
-    $("cut-hint").textContent = `${file.name} is ${fmtMB(file.size)}, over the 1 GB limit. Export again at 1080p, about 5 Mbps, and upload that.`;
-    return;
-  }
-  // Too heavy to stream: a full-quality export (20+ Mbps) stutters on phones and church wifi for everyone reviewing it.
-  let heavy = "";
-  if (file.size <= UPLOAD_MAX) {
-    let meta = {}; try { meta = await probeDuration(file); } catch {}
-    const mbps = meta.d > 0 && isFinite(meta.d) ? (file.size * 8) / meta.d / 1e6 : 0;
-    if (!(mbps > HEAVY_MBPS && file.size > HEAVY_MIN)) { await uploadCut(file, meta); return; }
-    heavy = `${file.name} is ${fmtMB(file.size)} for ${fmtDur(meta.d)} (about ${Math.round(mbps)} Mbps), so it would lag for the people reviewing it on their phones. Tap Start to make a lighter review copy here, or export one from your editing app: H.264 MP4, 1080p, 6–8 Mbps.`;
-  }
-  $("cmp-wrap").hidden = false;
-  $("cmp-title").textContent = heavy ? "This draft is too heavy to play smoothly" : "Making your review copy";
-  $("cmp-heavy").hidden = !heavy; $("cmp-heavy").textContent = heavy;
-  if (!pickMime() || !HTMLCanvasElement.prototype.captureStream) { $("cmp-err").textContent = "This browser can't make review copies. Use Google Chrome on a computer, or export a smaller copy (1080p, about 5 Mbps) from your editing app."; return; }
-  try {
-    const { d, w, h } = await probeDuration(file);
-    if (!isFinite(d) || d <= 0) throw new Error("unreadable");
-    const p = plan(d, w, h);
-    if (p.raw < 300000) { $("cmp-err").textContent = `This video is ${fmtDur(d)} long, too long to shrink here. Export a smaller copy (1080p, about 3 Mbps) from your editing app and upload that.`; return; }
-    cmpFile = { file, d, w, h };
-    $("cmp-info").textContent = `${file.name} · ${fmtMB(file.size)} · ${fmtDur(d)}`;
-    $("cmp-text").textContent = `Makes a ${p.h > p.w ? p.w + "×" + p.h : p.w + "×" + p.h} copy, about ${fmtMB(Math.min(CMP_TARGET, (p.bps * d) / 8))}. Takes about ${fmtDur(d)} (it plays the video through once). Keep this tab open and on screen.`;
-    $("cmp-run").hidden = false; $("cmp-start").hidden = false; $("cmp-start").textContent = "Start"; $("cmp-bar").style.width = "0";
-    renderCutUpload();
-    $("cmp-wrap").scrollIntoView({ block: "nearest", behavior: "smooth" });
-  } catch { $("cmp-err").textContent = "Couldn't read this video. Export it as an MP4 or MOV and try again."; }
-}
-$("cmp-cancel").onclick = () => { if (cmpBusy && cmpStop) cmpStop(true); resetCompressor(); };
-let cmpAttempts = 0;
-$("cmp-start").onclick = () => { cmpAttempts = 0; cmpMimeIdx = 0; cmpQuality = 1; startCompress(); };
-async function runCompress() {
-  if (!cmpFile || cmpBusy) return;
-  cmpAttempts++;
-  const { file, d, w, h } = cmpFile, p = plan(d, w, h);
-  const mimes = allMimes(), mime = mimes[Math.min(cmpMimeIdx, mimes.length - 1)];
-  if (/mp4/.test(mime)) { p.video = Math.max(100000, p.video - (96000 - p.audio)); p.audio = 96000; }   // the AAC encoder errors at lower audio bitrates
-  cmpBusy = true; $("cmp-start").hidden = true; $("cmp-err").textContent = ""; renderCutUpload();
-  const url = URL.createObjectURL(file);
-  const v = document.createElement("video"); v.src = url; v.playsInline = true; v.preload = "auto";
-  // Keep the source video in the page (invisible) so the browser keeps decoding frames for it.
-  v.setAttribute("aria-hidden", "true");
-  v.style.cssText = "position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
-  document.body.append(v);
-  const c = document.createElement("canvas"); c.width = p.w; c.height = p.h; const x = c.getContext("2d");
-  let ac = null, dest = null, rec = null, cancelled = false, ended = false, watchdog = null, failed = "", silent = false;
-  let bytes = 0, checked = false, projected = 0, retryNext = false, onVis = null;
-  const MAX_ATTEMPTS = 4;
-  // Set up audio and start playback right inside the click, so the browser treats it as the user's action.
-  try {
-    ac = new AudioContext();
-    const src = ac.createMediaElementSource(v); dest = ac.createMediaStreamDestination(); src.connect(dest);
-  } catch { ac = null; dest = null; }
-  const firstPlay = v.play();
-  $("cmp-text").textContent = "Opening your video…";
-  try {
-    try { await firstPlay; }
-    catch (e1) {
-      if (e1 && e1.name === "NotAllowedError") { silent = true; v.muted = true; await v.play(); }  // sound blocked here: make a silent copy
-      else throw new Error("read");
-    }
-    v.pause();
-    await new Promise((res) => { v.onseeked = res; v.currentTime = 0; });
-    const stream = c.captureStream(p.fps);
-    if (dest && !silent) dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-    rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: p.video, audioBitsPerSecond: p.audio });
-    const chunks = [];
-    rec.ondataavailable = (ev) => {
-      if (!ev.data || !ev.data.size) return;
-      chunks.push(ev.data); bytes += ev.data.size;
-      // Hard stop: never keep recording once the copy is already past the limit.
-      if (bytes > UPLOAD_MAX && !ended) { projected = Math.max(projected, (bytes / Math.max(1, v.currentTime)) * d); failed = "overshoot"; cmpStop(true); }
-    };
-    const stopped = new Promise((r) => (rec.onstop = r));
-    rec.onerror = () => { failed = "encoder"; ended = true; v.pause(); };
-    cmpStop = (cancel) => { cancelled = !!cancel; ended = true; v.pause(); if (rec.state !== "inactive") rec.stop(); };
-    // Draw on every animation frame (falls back to a timer if the tab is hidden).
-    const tick = () => {
-      if (ended) return;
-      x.drawImage(v, 0, 0, p.w, p.h);
-      const pct = Math.min(1, v.currentTime / d);
-      $("cmp-bar").style.width = (pct * 100).toFixed(1) + "%";
-      $("cmp-text").textContent = `Making review copy… ${Math.round(pct * 100)}% · about ${fmtDur(d - v.currentTime)} left. Keep this tab open and on screen.`;
-      if (!document.hidden) requestAnimationFrame(tick);
-    };
-    v.onended = () => { ended = true; setTimeout(() => rec.state !== "inactive" && rec.stop(), 250); };
-    v.onerror = () => { failed = "play"; cmpStop(true); };
-    x.drawImage(v, 0, 0, p.w, p.h);
-    rec.start(1000);
-    if (ac && ac.state === "suspended") await ac.resume();
-    await v.play();
-    tick();
-    // Browsers stop drawing video frames in hidden tabs, which would freeze the copy. Pause until the tab is back.
-    onVis = () => {
-      if (ended) return;
-      if (document.hidden) { v.pause(); if (rec.state === "recording") rec.pause(); $("cmp-text").textContent = "Paused because this tab is hidden. Come back to this tab to continue."; }
-      else { if (rec.state === "paused") rec.resume(); v.play().catch(() => {}); tick(); }
-    };
-    document.addEventListener("visibilitychange", onVis);
-    // If playback doesn't move within 8 seconds, this browser can't decode the file.
-    let last = -1, still = 0;
-    watchdog = setInterval(() => {
-      if (ended) return;
-      if (!ended && v.paused && !document.hidden && rec.state === "recording") v.play().catch(() => {});   // got paused by itself while on screen: carry on
-      if (v.currentTime === last && !v.paused) { if (++still >= 8) { failed = "stalled"; cmpStop(true); } }
-      else { still = 0; last = v.currentTime; }
-      // Early size check: the encoder often overshoots, so measure after ~12 s and restart at the right setting.
-      const sample = Math.min(12, d * 0.25);
-      if (!checked && v.currentTime >= sample && v.currentTime >= 4 && bytes > 0) {
-        checked = true;
-        projected = (bytes / v.currentTime) * d;
-        if (projected > 19 * 1048576) diag(`backup ${mime.split(";")[0]}/${(mime.split("codecs=")[1] || "").split(",")[0]} attempt ${cmpAttempts}: ${p.w}x${p.h} heading for ${fmtMB(projected)}`);
-        console.info("[review copy] attempt", cmpAttempts, mime, `${p.w}x${p.h}@${p.fps}`, "video kbps", Math.round(p.video / 1000), "at", v.currentTime.toFixed(1) + "s", "projected MB", (projected / 1048576).toFixed(1));
-        if (projected > 19 * 1048576) { failed = "overshoot"; cmpStop(true); }
-      }
-    }, 1000);
-    await stopped;
-    if (failed === "overshoot") {
-      if (cmpAttempts >= MAX_ATTEMPTS) {
-        // This format won't get small enough here: try the next one, otherwise stop early with a clear message.
-        if (cmpMimeIdx < mimes.length - 1) { cmpMimeIdx++; cmpAttempts = MAX_ATTEMPTS - 2; cmpQuality = 1; $("cmp-text").textContent = "Trying another format…"; $("cmp-bar").style.width = "0"; retryNext = true; return; }
-        $("cmp-text").textContent = "";
-        $("cmp-err").textContent = `This computer couldn't get the copy under 1 GB (it was heading for about ${fmtMB(projected)}). Export a smaller review copy from your editing app instead (see the tip below).`;
-        $("cmp-start").hidden = false; $("cmp-start").textContent = "Try again";
-        return;
-      }
-      cmpQuality *= shrinkBy(projected);
-      $("cmp-err").textContent = "";
-      $("cmp-text").textContent = `This video needs a smaller setting (it was heading for about ${fmtMB(projected)}). Adjusting and restarting…`;
-      $("cmp-bar").style.width = "0";
-      retryNext = true;
-      return;
-    }
-    if (failed === "encoder" && cmpMimeIdx < mimes.length - 1) {
-      cmpMimeIdx++; cmpAttempts--;
-      $("cmp-text").textContent = "That format didn't work on this computer. Trying another…";
-      $("cmp-bar").style.width = "0"; retryNext = true; return;
-    }
-    if (failed) throw new Error(failed);
-    if (cancelled) return;
-    const type = mime.split(";")[0], ext = type === "video/mp4" ? "mp4" : "webm";
-    const base = file.name.replace(/\.[^.]+$/, "");
-    const out = new File(chunks, `${base} review.${ext}`, { type });
-    if (out.size > UPLOAD_MAX) diag(`backup ${type} attempt ${cmpAttempts}: ${fmtMB(out.size)}`);
-    if (out.size > UPLOAD_MAX) {
-      cmpQuality *= shrinkBy(out.size);
-      if (cmpAttempts < MAX_ATTEMPTS) {
-        $("cmp-text").textContent = `The copy came out at ${fmtMB(out.size)}, over the 1 GB limit. Making a smaller one…`;
-        $("cmp-bar").style.width = "0"; retryNext = true; return;
-      }
-      $("cmp-text").textContent = "";
-      $("cmp-err").textContent = `Even at the lowest setting the copy came out at ${fmtMB(out.size)}. Export a smaller copy (1080p, about 3 Mbps) from your editing app and upload that.`;
-      $("cmp-start").hidden = false; $("cmp-start").textContent = "Try again";
-      return;
-    }
-    if (out.size < 1024) throw new Error("empty");
-    $("cmp-text").textContent = `Review copy ready (${fmtMB(out.size)}). Uploading…`;
-    $("cmp-bar").style.width = "100%";
-    // Write the length into the WebM file so the player can show the time and seek properly.
-    const fixed = ext === "webm" ? await fixWebmDuration(out, d * 1000) : out;
-    const finalFile = fixed === out ? out : new File([fixed], out.name, { type });
-    cmpBusy = false;
-    const ok = await uploadCut(finalFile, { w: p.w, h: p.h });
-    if (!ok) { $("cmp-text").textContent = "The review copy was made but didn't upload. Press Try again."; $("cmp-start").hidden = false; $("cmp-start").textContent = "Try again"; return; }
-    if (silent) toast("Uploaded without sound: this window blocked audio. Use Chrome for sound.");
-    resetCompressor();
-  } catch (err) {
-    const why = err && err.message;
-    diag("backup error: " + ((err && (err.name + " " + err.message)) || "unknown"));
-    $("cmp-err").textContent = err && err.name === "NotAllowedError" ? "The browser blocked playback. Press Start again."
-      : why === "play" || why === "stalled" || why === "read" ? "This browser can't play this video file, so it can't make a copy. It may use a format like HEVC or ProRes. Open the dashboard in Google Chrome, or export an H.264 MP4 and try again."
-      : `Couldn't make the review copy (${(err && (err.name + ": " + err.message)) || "unknown error"}). Try Google Chrome on a computer, or export a 480p copy from your editing app.`;
-    $("cmp-start").hidden = false; $("cmp-start").textContent = "Try again";
-    $("cmp-text").textContent = "";
-  } finally {
-    cmpBusy = false; cmpStop = null;
-    clearInterval(watchdog);
-    if (onVis) document.removeEventListener("visibilitychange", onVis);
-    try { ac && ac.close(); } catch {}
-    v.pause(); v.removeAttribute("src"); v.remove();
-    URL.revokeObjectURL(url);
-    if (retryNext) setTimeout(runCompress, 400);
-  }
-}
-
-/* ===== review copy via WebCodecs (exact bitrate) — MediaRecorder above is only the fallback ===== */
-let cmpDiag = [];
-function diag(msg) {
-  cmpDiag.push(msg); console.info("[review copy]", msg);
-  const n = $("cmp-diag"); n.hidden = false;
-  n.textContent = "Details for Maxine: " + cmpDiag.join(" · ") + ` · ${(navigator.userAgentData && navigator.userAgentData.brands || []).map((b) => b.brand + " " + b.version).filter((t) => !/Not/.test(t)).join(", ") || navigator.userAgent.slice(-40)}`;
-}
-function wcMissing() { return ["VideoEncoder", "VideoFrame", "AudioEncoder", "MediaStreamTrackProcessor"].filter((k) => typeof window[k] === "undefined").concat(window.Mp4Muxer ? [] : ["Mp4Muxer"]); }
-function wcAvailable() { return typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined" && typeof AudioEncoder !== "undefined" && typeof MediaStreamTrackProcessor !== "undefined" && !!window.Mp4Muxer; }
-async function wcVideoConfig(p) {
-  const level = p.w * p.h > 414720 ? "1f" : "1e";   // 3.1 for 720p, 3.0 for 480p and below
-  for (const codec of ["avc1.4d40" + level, "avc1.4200" + level])
-    for (const hardwareAcceleration of ["prefer-software", "no-preference"])
-      for (const bitrateMode of ["constant", "variable"]) {
-        const cfg = { codec, width: p.w, height: p.h, bitrate: p.video, bitrateMode, framerate: p.fps, hardwareAcceleration, latencyMode: "quality", avc: { format: "avc" } };
-        try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch {}
-      }
-  return null;
-}
-async function wcAudioConfig(sampleRate) {
-  for (const [codec, bitrate] of [["mp4a.40.2", 64000], ["mp4a.40.2", 96000], ["opus", 64000]]) {
-    const cfg = { codec, sampleRate, numberOfChannels: 2, bitrate };
-    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return cfg; } catch {}
-  }
-  return null;
-}
-async function startCompress() {
-  if (cmpAttempts === 0) { cmpDiag = []; $("cmp-diag").hidden = true; }
-  if (!wcAvailable()) { diag("new engine unavailable, missing " + wcMissing().join("/")); return runCompress(); }
-  const r = await runCompressWC();
-  if (r === "fallback") { cmpAttempts = 0; cmpMimeIdx = 0; cmpQuality = 1; cmpBusy = false; runCompress(); }
-}
-async function runCompressWC() {
-  if (!cmpFile || cmpBusy) return "busy";
-  const { file, d, w, h } = cmpFile, p = plan(d, w, h);
-  p.audio = 64000; p.video = Math.max(150000, Math.min(2400000, p.raw - p.audio));
-  const vcfg = await wcVideoConfig(p);
-  if (!vcfg) { diag(`no H.264 encoder for ${p.w}x${p.h} @ ${Math.round(p.video / 1000)} kbps`); return "fallback"; }
-  cmpAttempts++;
-  const MAX_ATTEMPTS = 4, LIMIT = 19.5 * 1048576;
-  cmpBusy = true; $("cmp-start").hidden = true; $("cmp-err").textContent = ""; renderCutUpload();
-  const url = URL.createObjectURL(file);
-  const v = document.createElement("video"); v.src = url; v.playsInline = true; v.preload = "auto";
-  v.setAttribute("aria-hidden", "true");
-  v.style.cssText = "position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
-  document.body.append(v);
-  const c = document.createElement("canvas"); c.width = p.w; c.height = p.h; const x = c.getContext("2d", { alpha: false });
-  let ac = null, dest = null, silent = false, ended = false, cancelled = false, failed = "", retry = false, fallback = false;
-  let venc = null, aenc = null, reader = null, watchdog = null, onVis = null, bytes = 0, projected = 0, frames = 0, lastTs = -1, nextAt = 0;
-  try { ac = new AudioContext(); const src = ac.createMediaElementSource(v); dest = ac.createMediaStreamDestination(); src.connect(dest); } catch { ac = null; dest = null; }
-  const firstPlay = v.play();
-  $("cmp-text").textContent = "Opening your video…";
-  try {
-    try { await firstPlay; }
-    catch (e1) { if (e1 && e1.name === "NotAllowedError") { silent = true; v.muted = true; await v.play(); } else throw new Error("read"); }
-    v.pause();
-    await new Promise((res) => { v.onseeked = res; v.currentTime = 0; });
-    const acfg = !silent && dest ? await wcAudioConfig(ac.sampleRate) : null;
-    const muxer = new Mp4Muxer.Muxer({
-      target: new Mp4Muxer.ArrayBufferTarget(),
-      video: { codec: "avc", width: p.w, height: p.h, frameRate: p.fps },
-      ...(acfg ? { audio: { codec: acfg.codec === "opus" ? "opus" : "aac", numberOfChannels: 2, sampleRate: acfg.sampleRate } } : {}),
-      fastStart: "in-memory", firstTimestampBehavior: "offset",
-    });
-    const stop = (why) => { if (!ended) { if (why) failed = why; ended = true; v.pause(); } };
-    cmpStop = (cancel) => { cancelled = !!cancel; stop(cancel ? "cancel" : ""); };
-    venc = new VideoEncoder({ output: (ch, meta) => { bytes += ch.byteLength; muxer.addVideoChunk(ch, meta); if (bytes > LIMIT) stop("overshoot"); }, error: (e) => { diag("video encoder error: " + (e && e.message)); stop("encoder"); } });
-    venc.configure(vcfg);
-    let audioDone = Promise.resolve();
-    if (acfg) {
-      aenc = new AudioEncoder({ output: (ch, meta) => { bytes += ch.byteLength; muxer.addAudioChunk(ch, meta); }, error: (e) => { diag("audio encoder error: " + (e && e.message)); stop("encoder"); } });
-      aenc.configure(acfg);
-      const track = dest.stream.getAudioTracks()[0];
-      reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
-      let aNext = -1, wasPlaying = false;
-      audioDone = (async () => {
-        while (!ended) {
-          const { value: a, done } = await reader.read();
-          if (done || !a) break;
-          const playing = !v.paused && !ended && !document.hidden;
-          if (!playing) { wasPlaying = false; a.close(); continue; }
-          if (!wasPlaying) { aNext = Math.max(aNext, Math.round(v.currentTime * 1e6)); wasPlaying = true; }
-          const n = a.numberOfFrames, chs = a.numberOfChannels, buf = new Float32Array(n * 2);
-          try {
-            for (let i = 0; i < 2; i++) a.copyTo(buf.subarray(i * n, (i + 1) * n), { planeIndex: Math.min(i, chs - 1), format: "f32-planar" });
-            const out = new AudioData({ format: "f32-planar", sampleRate: a.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: aNext, data: buf });
-            if (aenc.state === "configured") aenc.encode(out);
-            out.close();
-          } catch {}
-          aNext += Math.round((n / a.sampleRate) * 1e6);
-          a.close();
-        }
-      })();
-    }
-    // Encode a frame whenever playback moves on by one frame interval.
-    const step = 1 / p.fps;
-    const tick = () => {
-      if (ended) return;
-      const t = v.currentTime;
-      if (!v.paused && t >= nextAt && venc.encodeQueueSize < 8) {
-        const ts = Math.round(t * 1e6);
-        if (ts > lastTs) {
-          x.drawImage(v, 0, 0, p.w, p.h);
-          const f = new VideoFrame(c, { timestamp: ts, duration: Math.round(step * 1e6) });
-          venc.encode(f, { keyFrame: frames % (p.fps * 2) === 0 });
-          f.close(); frames++; lastTs = ts; nextAt = t + step * 0.98;
-        }
-      }
-      const pct = Math.min(1, t / d);
-      $("cmp-bar").style.width = (pct * 100).toFixed(1) + "%";
-      $("cmp-text").textContent = `Making review copy… ${Math.round(pct * 100)}% · about ${fmtDur(d - t)} left. Keep this tab open and on screen.`;
-      if (!document.hidden) requestAnimationFrame(tick);
-    };
-    const finished = new Promise((res) => {
-      v.onended = () => { ended = true; res(); };
-      v.onerror = () => { stop("play"); res(); };
-      const poll = setInterval(() => { if (ended) { clearInterval(poll); res(); } }, 300);
-    });
-    if (ac && ac.state === "suspended") await ac.resume();
-    await v.play();
-    tick();
-    onVis = () => {
-      if (ended) return;
-      if (document.hidden) { v.pause(); $("cmp-text").textContent = "Paused because this tab is hidden. Come back to this tab to continue."; }
-      else { v.play().catch(() => {}); tick(); }
-    };
-    document.addEventListener("visibilitychange", onVis);
-    let last = -1, still = 0;
-    watchdog = setInterval(() => {
-      if (ended) return;
-      if (v.paused && !document.hidden) v.play().catch(() => {});
-      if (v.currentTime === last && !v.paused) { if (++still >= 8) stop("stalled"); } else { still = 0; last = v.currentTime; }
-      if (v.currentTime >= Math.min(15, d * 0.3) && v.currentTime >= 5 && bytes > 0) {
-        projected = (bytes / v.currentTime) * d;
-        if (projected > LIMIT * 1.05) stop("overshoot");
-      }
-    }, 1000);
-    await finished;
-    if (reader) { try { await reader.cancel(); } catch {} }
-    await audioDone;
-    if (cancelled) return "cancelled";
-    if (failed === "encoder") { fallback = true; return "fallback"; }
-    if (failed === "overshoot") {
-      diag(`attempt ${cmpAttempts}: ${p.w}x${p.h} ${vcfg.codec} ${vcfg.hardwareAcceleration} ${vcfg.bitrateMode} ${Math.round(p.video / 1000)}kbps heading for ${fmtMB(Math.max(projected, bytes))} at ${Math.round(v.currentTime)}s`);
-      projected = Math.max(projected, bytes > LIMIT ? (bytes / Math.max(1, v.currentTime)) * d : 0);
-      if (cmpAttempts < MAX_ATTEMPTS) {
-        cmpQuality *= shrinkBy(projected || LIMIT * 1.3);
-        $("cmp-text").textContent = `Heading for about ${fmtMB(projected)}. Restarting a little smaller…`;
-        $("cmp-bar").style.width = "0"; retry = true; return "retry";
-      }
-      fallback = true; return "fallback";
-    }
-    if (failed) throw new Error(failed);
-    await venc.flush(); if (aenc) await aenc.flush();
-    muxer.finalize();
-    const base = file.name.replace(/\.[^.]+$/, "");
-    const out = new File([muxer.target.buffer], `${base} review.mp4`, { type: "video/mp4" });
-    console.info("[review copy] webcodecs", `${p.w}x${p.h}@${p.fps}`, "video kbps", Math.round(p.video / 1000), "result MB", (out.size / 1048576).toFixed(1), "attempt", cmpAttempts);
-    if (out.size > UPLOAD_MAX) {
-      if (cmpAttempts < MAX_ATTEMPTS) { cmpQuality *= shrinkBy(out.size); $("cmp-text").textContent = `Came out at ${fmtMB(out.size)}. Making a smaller one…`; $("cmp-bar").style.width = "0"; retry = true; return "retry"; }
-      diag("new engine copy still " + fmtMB(out.size)); fallback = true; return "fallback";
-    }
-    if (out.size < 1024 || !frames) throw new Error("empty");
-    $("cmp-text").textContent = `Review copy ready (${fmtMB(out.size)}). Uploading…`;
-    $("cmp-bar").style.width = "100%";
-    cmpBusy = false;
-    const ok = await uploadCut(out, { w: p.w, h: p.h });
-    if (!ok) { $("cmp-text").textContent = "The review copy was made but didn't upload. Press Try again."; $("cmp-start").hidden = false; $("cmp-start").textContent = "Try again"; return "done"; }
-    if (silent) toast("Uploaded without sound: this window blocked audio. Use Chrome for sound.");
-    resetCompressor();
-    return "done";
-  } catch (err) {
-    const why = err && err.message;
-    if (why === "play" || why === "stalled" || why === "read") {
-      $("cmp-err").textContent = "This browser can't play this video file, so it can't make a copy. It may use a format like HEVC or ProRes. Open the dashboard in Google Chrome, or export an H.264 MP4 and try again.";
-      $("cmp-start").hidden = false; $("cmp-start").textContent = "Try again"; $("cmp-text").textContent = "";
-      return "failed";
-    }
-    diag("new engine error: " + ((err && (err.name + " " + err.message)) || "unknown"));
-    fallback = true; return "fallback";
-  } finally {
-    cmpBusy = false; cmpStop = null;
-    clearInterval(watchdog);
-    if (onVis) document.removeEventListener("visibilitychange", onVis);
-    try { venc && venc.state !== "closed" && venc.close(); } catch {}
-    try { aenc && aenc.state !== "closed" && aenc.close(); } catch {}
-    try { ac && ac.close(); } catch {}
-    v.pause(); v.removeAttribute("src"); v.remove();
-    URL.revokeObjectURL(url);
-    if (retry) setTimeout(startCompress, 400);
-    if (fallback) $("cmp-text").textContent = "Trying the backup method…";
-  }
 }
 
 /* file naming */
@@ -4318,8 +3902,6 @@ async function uploadInto(input, arr, rerender) {
   for (const file of list) {
     if (file.size > UPLOAD_MAX) {
       ok = false;
-      // A big video picked with "Upload files" goes to the review-copy maker instead of being refused.
-      if (arr === dFiles && /^video\//.test(file.type) && canUploadCut() && !cmpBusy) { await prepareCompress(file); continue; }
       $("f-upload-err").textContent = `${file.name} is over 1 GB. Upload it to the Drive folder and paste the link instead.`; continue;
     }
     const tmp = { id: "", name: `${file.name} (uploading…)` }; arr.push(tmp); rerender();
@@ -4388,7 +3970,7 @@ function openDialog(m, v = null) {
   $("f-project").value = d.projectLink || "";
   $("f-concept").checked = m === "edit" ? !!d.conceptNeeded || (d.category === "lyric" && !lyricDone()) : true;
   ccW = null; ccNote = "";
-  resetCompressor();
+  cutErr = null;
   pendingCut = null; pendingSlides = []; cmFilter = "current"; draft = { pin: null, draw: [] }; markMode = ""; shownNote = null;
   stage.classList.remove("marking"); $("qmenu").hidden = true; $("cm-pin").setAttribute("aria-pressed", "false"); $("cm-draw").setAttribute("aria-pressed", "false"); $("cm-clear").hidden = true;
   archiveMode = false;
@@ -4546,7 +4128,7 @@ function collect() {
 function validate(doc, targetStatus) {
   const cat = doc.category || (editing && editing.category);
   if (canEditBrief && !NIGHT_CATS.includes(cat) && !doc.title) return cat === "lyric" ? "Add the song title." : "Add a title for the video.";
-  if (cmpBusy) return "Wait for the review copy to finish.";
+  if (cutUp && cutUp.id === cutFor()) return "Wait for the draft to finish uploading.";
   for (const [k, label] of [["finalLink", "final video"], ["projectLink", "project file"], ["refLink", "reference"]])
     if (doc[k] && !validUrl(doc[k])) return `The ${label} link needs to be a full link starting with https://`;
   if (bFiles.concat(dFiles).some((f) => !f.id)) return "Wait for the files to finish uploading.";

@@ -49,6 +49,7 @@
   const fs = firebase.firestore();
   fs.settings({ ignoreUndefinedProperties: true, merge: true });
   const storage = firebase.storage();
+  storage.setMaxUploadRetryTime(30 * 60 * 1000);   // big drafts on weak wifi: keep retrying for 30 minutes, not 10
   const bucket = cfg.storageBucket;
 
   let ready, resolveReady;
