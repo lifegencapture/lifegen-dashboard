@@ -66,11 +66,14 @@
   };
   const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
   const assets = {
-    async upload(file, onProgress) {
+    async upload(file, onProgress, name0) {
       const name = rand();
       const ref = storage.ref("assets/" + name);
       // Resumable upload: big files go up in pieces and survive brief connection drops.
-      const task = ref.put(file, { contentType: file.type || "application/octet-stream", customMetadata: { originalName: file.name || "" } });
+      // Fonts, zips and project files download under their real name even if someone opens the raw link.
+      const view = /^(image|video|audio)\/|pdf/.test(file.type || ""), fname = name0 || file.name || "";
+      const disp = view || !fname ? {} : { contentDisposition: `attachment; filename="${fname.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(fname)}` };
+      const task = ref.put(file, { contentType: file.type || "application/octet-stream", ...disp, customMetadata: { originalName: fname } });
       if (onProgress) task.on("state_changed", (s) => onProgress(Math.floor((s.bytesTransferred / Math.max(1, s.totalBytes)) * 100)));
       await task;
       const url = await ref.getDownloadURL();

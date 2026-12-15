@@ -1506,7 +1506,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="bridge.js?v=4"></script>
+<script src="bridge.js?v=5"></script>
 <script>
 /* ================= constants ================= */
 const UPLOAD_MAX = 3 * 1024 * 1024 * 1024;   // Firebase Storage (storage.rules has the same cap): files up to 3 GB upload straight away, no shrinking
@@ -3908,7 +3908,7 @@ async function uploadInto(input, arr, rerender) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
     const FONT = { ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
     const blob = FONT[ext] ? new Blob([file], { type: FONT[ext] }) : file;
-    try { const r = await assets.upload(blob); Object.assign(tmp, { id: r.id, name: file.name, contentType: r.contentType, size: r.sizeBytes }); }
+    try { const r = await assets.upload(blob, null, file.name); Object.assign(tmp, { id: r.id, name: file.name, contentType: r.contentType, size: r.sizeBytes }); }
     catch (ex) {
       ok = false;
       arr.splice(arr.indexOf(tmp), 1);
