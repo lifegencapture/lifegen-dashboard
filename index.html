@@ -1111,7 +1111,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <div class="okbar" id="cut-meta" hidden></div>
           <button class="btn wide" type="button" id="cut-upload">Upload v1</button>
           <input id="cut-file" type="file" accept="video/*" hidden>
-          <p class="hint center" id="cut-hint">Upload your cut (MP4 under 1 GB). The full-quality file goes to Google Drive after approval.</p>
+          <p class="hint center" id="cut-hint">Upload your cut (MP4 under 3 GB). The full-quality file goes to Google Drive after approval.</p>
         </div>
       </section>
 
@@ -1215,7 +1215,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <input id="f-ref" type="url" inputmode="url" placeholder="https://"></div>
         <label class="tick" id="concept-wrap" hidden><input type="checkbox" id="f-concept"><span>Editor sends a concept first <small class="muted">(their idea, reference links and screenshots, approved by a media head before they start editing)</small> <small class="muted" id="concept-always" hidden>· always on for lyric videos</small></span></label>
         <div class="field" id="bfiles-field" hidden>
-          <span class="lbl">Brief files <small>(up to 1 GB each)</small></span>
+          <span class="lbl">Brief files <small>(up to 3 GB each)</small></span>
           <div class="files" id="f-bfiles"></div>
           <div id="bup-wrap"><label class="btn sm quiet" for="f-bupload" style="cursor:pointer">Attach files</label>
           <input id="f-bupload" type="file" multiple hidden></div>
@@ -1509,7 +1509,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 <script src="bridge.js?v=4"></script>
 <script>
 /* ================= constants ================= */
-const UPLOAD_MAX = 1024 * 1024 * 1024;   // Firebase Storage: drafts up to 1 GB upload straight away, no shrinking
+const UPLOAD_MAX = 3 * 1024 * 1024 * 1024;   // Firebase Storage (storage.rules has the same cap): files up to 3 GB upload straight away, no shrinking
 const CATS = [
   { id: "lyric", label: "Lyric video", view: "lyrics" },
   { id: "recap", label: "Event video", view: "recaps", plural: "Event videos" },
@@ -3028,7 +3028,7 @@ $("brand-upload").addEventListener("change", async (e) => {
   const list = [...e.target.files]; e.target.value = ""; $("brand-err").textContent = "";
   const files = Array.isArray(brand.files) ? [...brand.files] : [];
   for (const file of list) {
-    if (file.size > UPLOAD_MAX) { $("brand-err").textContent = `${file.name} is over 1 GB. Put it in the Drive folder instead.`; continue; }
+    if (file.size > UPLOAD_MAX) { $("brand-err").textContent = `${file.name} is over 3 GB. Put it in the Drive folder instead.`; continue; }
     try { const r = await assets.upload(file); files.push({ id: r.id, name: file.name, contentType: r.contentType, size: r.sizeBytes }); }
     catch { $("brand-err").textContent = `Couldn't upload ${file.name}. Images, PDFs, fonts and text files work.`; }
   }
@@ -3520,7 +3520,7 @@ $("pp-file").addEventListener("change", async (e) => {
   const next = [...slidesOf()];
   for (const f of files) {
     if (!/^image\//.test(f.type)) { $("pp-err").textContent = `${f.name} isn't an image. Use a PNG or JPG screenshot.`; continue; }
-    if (f.size > UPLOAD_MAX) { $("pp-err").textContent = `${f.name} is over 1 GB.`; continue; }
+    if (f.size > UPLOAD_MAX) { $("pp-err").textContent = `${f.name} is over 3 GB.`; continue; }
     try { const r = await assets.upload(f); next.push({ id: r.id, name: f.name, contentType: r.contentType || f.type, label: guessSection(f.name) }); }
     catch { $("pp-err").textContent = `Couldn't upload ${f.name}. Try again.`; }
   }
@@ -3679,7 +3679,7 @@ function ccFooter(show) {
 async function ccUpload(input) {
   const list = [...input.files]; input.value = ""; const w = ccWork();
   for (const f of list) {
-    if (f.size > UPLOAD_MAX) { toast(`${f.name} is over 1 GB.`); continue; }
+    if (f.size > UPLOAD_MAX) { toast(`${f.name} is over 3 GB.`); continue; }
     const tmp = { id: "", name: `${f.name} (uploading…)` }; w.files.push(tmp); renderConcept(true);
     try { const r = await assets.upload(f); Object.assign(tmp, { id: r.id, name: f.name, contentType: r.contentType || f.type, size: r.sizeBytes || f.size }); }
     catch { w.files.splice(w.files.indexOf(tmp), 1); toast(`Couldn't upload ${f.name}. Try again.`); }
@@ -3779,7 +3779,7 @@ function renderCutUpload() {
   } else {
     // The export rule always shows, before every upload.
     $("cut-hint").replaceChildren(...[
-      el("span", { class: "rule" }, [el("b", { text: "Best format: " }), "H.264 MP4 at 1080p, up to 1 GB. It uploads exactly as you exported it."]),
+      el("span", { class: "rule" }, [el("b", { text: "Best format: " }), "H.264 MP4 at 1080p, up to 3 GB. It uploads exactly as you exported it."]),
       s === "In review" ? el("span", { text: " Sent for review. Wrong file? You can still replace it." }) : null,
       c ? el("span", { text: ` v${c.v + 1} replaces v${c.v}.` }) : null,
     ].filter(Boolean));
@@ -3794,7 +3794,7 @@ const cutProblem = (id, text) => { cutErr = { id, text }; renderCutUpload(); };
 async function sendCut(file) {
   if (cutUp) { toast("Another draft is still uploading. Wait for it to finish."); return; }
   const id = cutFor(); cutErr = null;
-  if (file.size > UPLOAD_MAX) { cutProblem(id, `${file.name} is ${fmtMB(file.size)}, over the 1 GB limit. Export it again as an H.264 MP4 at 1080p and upload that.`); return; }
+  if (file.size > UPLOAD_MAX) { cutProblem(id, `${file.name} is ${fmtMB(file.size)}, over the 3 GB limit. Export it again as an H.264 MP4 at 1080p and upload that.`); return; }
   let meta = {}, bad = false;
   try { meta = await probeDuration(file); bad = !meta.w; } catch (e) { bad = e.message === "unreadable"; }
   if (id !== cutFor()) return;
@@ -3902,7 +3902,7 @@ async function uploadInto(input, arr, rerender) {
   for (const file of list) {
     if (file.size > UPLOAD_MAX) {
       ok = false;
-      $("f-upload-err").textContent = `${file.name} is over 1 GB. Upload it to the Drive folder and paste the link instead.`; continue;
+      $("f-upload-err").textContent = `${file.name} is over 3 GB. Upload it to the Drive folder and paste the link instead.`; continue;
     }
     const tmp = { id: "", name: `${file.name} (uploading…)` }; arr.push(tmp); rerender();
     const ext = (file.name.split(".").pop() || "").toLowerCase();
@@ -3915,7 +3915,7 @@ async function uploadInto(input, arr, rerender) {
       const code = ex && (ex.code || ex.name), msg = ex && ex.message ? ` (${ex.message})` : "";
       $("f-upload-err").textContent = code === "not_granted" || code === "not_writer"
         ? `Couldn't upload ${file.name}: your access level doesn't allow file uploads. Ask Maxine to give you Editor access.`
-        : `Couldn't upload ${file.name}. Try an MP4, image or PDF under 1 GB.${code ? " Error: " + code : ""}${msg}`;
+        : `Couldn't upload ${file.name}. Try an MP4, image or PDF under 3 GB.${code ? " Error: " + code : ""}${msg}`;
     }
     rerender();
   }
