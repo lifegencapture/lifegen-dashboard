@@ -519,6 +519,8 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; max-width: 100%; }
 .stage video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.playmsg { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; width: max-content; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 14px; border-radius: 12px; background: rgba(0,0,0,.78); color: #fff; font-size: .85rem; text-align: center; }
+.playmsg[hidden] { display: none; }
 .stage.marking canvas { pointer-events: auto; cursor: crosshair; }
 .bigplay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
 .bigplay svg { width: 26px; height: 26px; margin-left: 3px; }
@@ -1051,6 +1053,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <div class="stage" id="stage">
             <video id="player" playsinline preload="metadata"></video>
             <canvas id="overlay"></canvas>
+            <div class="playmsg" id="playmsg" role="status" hidden></div>
             <button class="bigplay" type="button" id="bigplay" aria-label="Play">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
             </button>
@@ -3133,9 +3136,43 @@ function fmtTC(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 360
 function parseTC(str) { const p = String(str || "").trim().split(":"); if (!p.length || p.length > 3 || p.some((n) => !/^\d+(\.\d+)?$/.test(n))) return null; return p.map(Number).reduce((a, n) => a * 60 + n, 0); }
 const feedbackOf = () => (editing && Array.isArray(editing.feedback) ? editing.feedback : []);
 
+// The player uses the light 720p copy the server makes from each draft (functions/playback.js), unless someone picks
+// "Original quality". Comments and timecodes are the same on both.
+let origFor = "", playTries = 0, playTimer = 0;
+const playSrc = (c) => blobUrl(c.play && c.play.id && origFor !== c.id ? c.play.id : c.id);
+function setOriginal(on) {
+  const c = currentCut(); if (!c) return;
+  const t = player.currentTime || 0, going = !player.paused; origFor = on ? c.id : "";
+  renderPlayer(); resumeAt(t, going); $("qmenu").hidden = true;
+}
+function resumeAt(t, going) { player.addEventListener("loadedmetadata", () => { if (t) player.currentTime = t; if (going) player.play().catch(() => {}); }, { once: true }); }
+function playMsg(text, kids = []) { clearTimeout(playTimer); const b = $("playmsg"); b.hidden = !text; b.replaceChildren(...(text ? [el("span", { text }), ...kids] : [])); }
+// Slow connection: say it's loading instead of just freezing.
+function playWait() {
+  clearTimeout(playTimer);
+  playTimer = setTimeout(() => {
+    if (player.readyState >= 3 || player.error || (player.paused && !player.seeking)) return;
+    const c = currentCut(), heavy = c && !(c.play && origFor !== c.id) && c.size > 60 * 1048576;
+    playMsg(heavy ? (c.play ? "Loading the original… it's a big file." : "Loading… this draft is a big file. A lighter copy is on its way.") : "Loading…",
+      heavy && c.play ? [el("button", { class: "btn sm", type: "button", text: "Switch to smooth", onclick: () => setOriginal(false) })] : []);
+  }, 700);
+}
+["waiting", "stalled", "seeking"].forEach((ev) => player.addEventListener(ev, playWait));
+["playing", "canplay", "seeked", "pause"].forEach((ev) => player.addEventListener(ev, () => { if (player.readyState >= 3) { playTries = 0; playMsg(""); } }));
+// Connection dropped or the file couldn't be read: pick up from the same spot, twice, then say what's wrong.
+let playFrom = 0; player.addEventListener("timeupdate", () => { if (player.currentTime) playFrom = player.currentTime; });
+player.addEventListener("loadstart", () => { if (!playTries) playFrom = 0; });
+player.addEventListener("error", () => {
+  const src = player.getAttribute("src"), c = currentCut(); if (!src || !c) return;
+  const again = () => { if (player.getAttribute("src") !== src) return; player.load(); resumeAt(playFrom, playFrom > 0); };
+  if (playTries < 2) { playTries++; playMsg("Reconnecting…"); playTimer = setTimeout(again, 1500 * playTries); return; }
+  playMsg(navigator.onLine ? "The video couldn't play. Try again, and if it still won't, open the dashboard in Google Chrome." : "You're offline. Check your internet.",
+    [el("button", { class: "btn sm", type: "button", text: "Try again", onclick: () => { playMsg("Loading…"); again(); } })]);
+});
 function renderPlayer() {
-  const c = currentCut(), src = c ? blobUrl(c.id) : "";
-  if (src && player.getAttribute("src") !== src) { player.setAttribute("src", src); player.load(); }
+  const c = currentCut(), src = c ? playSrc(c) : "";
+  if (src && player.getAttribute("src") !== src) { playTries = 0; playMsg(""); player.setAttribute("src", src); player.load(); }
+  if (!src) playMsg("");
   if (!src && player.getAttribute("src")) { player.removeAttribute("src"); player.load(); }
   stage.hidden = !c; $("nocut").hidden = !!c; $("pctrl").hidden = !c;
   $("cut-ver").textContent = c ? `V${c.v} · Latest` : "No draft yet";
@@ -3237,7 +3274,13 @@ function renderQ() {
   $("pc-q").textContent = h ? h + "P" : "Quality";
   const final = editing && validUrl(editing.finalLink) ? editing.finalLink : "";
   $("qmenu").replaceChildren(
-    el("span", { class: "muted", text: `Playing the review copy${h ? " (" + h + "p)" : ""}. The dashboard stores one review size.` }),
+    ...(() => {
+      const c = currentCut(); if (!c) return [];
+      if (!c.play) return [el("span", { class: "muted", text: `Playing the original draft${h ? " (" + h + "p)" : ""}.` })];
+      const orig = origFor === c.id;
+      return [el("button", { class: "pc", type: "button", "aria-pressed": String(!orig), text: `${orig ? "" : "✓ "}Smooth (720p)`, onclick: () => setOriginal(false) }),
+        el("button", { class: "pc", type: "button", "aria-pressed": String(orig), text: `${orig ? "✓ " : ""}Original quality${c.size ? " (" + fmtMB(c.size) + ")" : ""}`, onclick: () => setOriginal(true) })];
+    })(),
     final ? el("a", { class: "vlink", href: final, target: "_blank", rel: "noopener noreferrer", text: "Watch full quality on Google Drive ↗" }) : el("span", { class: "muted", text: "Full quality: add the Drive link under Final output." }),
   );
 }
@@ -3834,7 +3877,7 @@ async function uploadCut(file, meta = {}) {
     if (editing && editing.id === target.id) editing = { ...editing, ...patch };
   } else if (here()) pendingCut = cut;
   cutUp = null;
-  if (prev && prev.id && prev.id !== cut.id && assets.delete) { try { await assets.delete(prev.id); } catch { /* keep going: the old copy just stays stored */ } }
+  if (prev && prev.id && prev.id !== cut.id && assets.delete) { for (const old of [prev.id, prev.play && prev.play.id]) if (old) { try { await assets.delete(old); } catch { /* keep going: the old copy just stays stored */ } } }
   if (here()) { cmFilter = "current"; shownNote = null; renderDFiles(); renderPlayer(); renderFeedback(); renderNameBox(); renderHeader(); }
   const sent = saved && st(saved) === "In review";
   if (sent) pushNotify("draft", saved, adminNames(), `${myName() || "An editor"} uploaded v${v} of ${videoTitle(saved)} for review`);

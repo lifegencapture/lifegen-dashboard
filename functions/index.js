@@ -159,7 +159,8 @@ async function removeApprovedDrafts(db) {
       continue;
     }
 
-    const name = String(cut.id).split("~")[0];
+    const name = String(cut.id).split("~")[0], light = String((cut.play && cut.play.id) || "").split("~")[0];
+    if (light) { try { await bucket.file("assets/" + light).delete({ ignoreNotFound: true }); } catch (e) { console.warn("watching copy delete failed", d.id, e.message); } }
     try { await bucket.file("assets/" + name).delete({ ignoreNotFound: true }); } catch (e) { console.warn("draft delete failed", d.id, e.message); continue; }
     await d.ref.update({
       cut: admin.firestore.FieldValue.delete(),
@@ -231,6 +232,8 @@ async function serveReminders(db, force) {
   }
   await logRef.set({ sent: log, updatedAt: new Date().toISOString() });
 }
+
+exports.draftPlayback = require("./playback.js").draftPlayback;
 
 exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
   const db = admin.firestore();
