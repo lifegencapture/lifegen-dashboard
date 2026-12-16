@@ -19,7 +19,7 @@ function run(args, limitMs) {
 
 // This ffmpeg build crashes when it looks up a web address, so it reads the draft from here instead:
 // a tiny server inside the function that passes on the parts it asks for from storage.
-function serveFile(size, type, open) {
+function serveFile(size, type, open, quietMs = 10000) {
   const srv = http.createServer((req, res) => {
     const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ""), start = m ? +m[1] : 0, end = m && m[2] ? Math.min(+m[2], size - 1) : size - 1;
     if (start >= size) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); return res.end(); }
@@ -27,7 +27,13 @@ function serveFile(size, type, open) {
     if (req.method === "HEAD") return res.end();
     const st = open(start, end);
     st.on("error", (e) => { console.warn("read error", e.message); res.destroy(); });
-    res.on("close", () => st.destroy()); st.pipe(res);
+    // Storage sometimes goes quiet mid-file. Drop the connection and ffmpeg asks again from where it was.
+    let last = Date.now(); st.on("data", () => { last = Date.now(); });
+    const guard = setInterval(() => {
+      if (res.writableNeedDrain) { last = Date.now(); return; }   // ffmpeg is busy, not storage
+      if (Date.now() - last > quietMs) { console.warn("storage went quiet, reconnecting"); res.destroy(); }
+    }, 1000);
+    res.on("close", () => { clearInterval(guard); st.destroy(); }); st.pipe(res);
   });
   return new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${srv.address().port}/draft`, close: () => { srv.closeAllConnections(); srv.close(); } })));
 }
