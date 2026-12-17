@@ -589,6 +589,10 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .rchip.req { background: transparent; color: var(--late); box-shadow: inset 0 0 0 1.5px var(--late); }
 .space { display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; }
 .space .row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
+.ddrow { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ddrow input { width: 18px; height: 18px; flex: none; margin: 0; }
+.ddrow > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.ddrow > .ddsize { flex: none; font-variant-numeric: tabular-nums; }
 .space .meter { display: grid; gap: 6px; min-width: 0; }
 .space .bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 18%, transparent); overflow: hidden; }
 .space .bar span { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
@@ -1485,6 +1489,17 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
     </div>
     <div class="dlg-foot"><span class="err" id="ev-err"></span><div class="inline"><button class="btn quiet late" type="button" id="ev-del">Delete</button><button class="btn quiet" type="button" id="ev-cancel">Cancel</button><button class="btn" type="submit">Save</button></div></div>
   </form>
+</dialog>
+<dialog id="dddlg" class="narrow" aria-labelledby="dd-title">
+  <div class="dlg">
+    <div class="dlg-head"><div><div class="label">Upload space</div><h2 id="dd-title">Clear drafts</h2></div><button class="xbtn" type="button" id="dd-x" aria-label="Close">×</button></div>
+    <div class="dlg-body">
+      <p class="small muted" style="margin:0">Only the uploaded draft videos go. The briefs, comments, final links and Drive files stay, and editors can upload again.</p>
+      <label class="ddrow" id="dd-allrow"><input type="checkbox" id="dd-all"><span class="strong">Select all</span></label>
+      <div id="dd-list"></div>
+    </div>
+    <div class="dlg-foot"><span class="err" id="dd-err"></span><div class="inline"><button class="btn quiet" type="button" id="dd-cancel">Cancel</button><button class="btn" type="button" id="dd-go" disabled>Delete</button></div></div>
+  </div>
 </dialog>
 <dialog id="stdlg" aria-labelledby="st-title">
   <form class="dlg" id="stform" novalidate>
@@ -3180,6 +3195,8 @@ function renderPlayer() {
   const rv = asAdmin() && !!editing;
   $("cut-label").textContent = rv ? (who && who !== "Unassigned" ? `${who} · ${c ? "latest draft" : "draft"}` : "Draft") : "Your cut";
   $("nocut").textContent = rv ? (who && who !== "Unassigned" ? `Waiting for ${who}'s first draft.` : "No editor assigned yet, so no draft to review.") : "No draft uploaded yet. Upload your first draft below.";
+  const gone = !c && editing && editing.draftRemoved;
+  if (gone && st(editing) !== "Approved") $("nocut").textContent = `v${gone.v || 1} was deleted to free up space. ${rv ? "It'll show here once the next draft is uploaded." : "Upload your next draft below."}`;
   $("cm-label").textContent = rv ? "Add feedback at this moment" : "Leave a comment";
   $("cm-add-btn").textContent = rv ? "Add" : "Post";
   if (rv && c) {
@@ -3794,8 +3811,62 @@ function renderSpace(show) {
       u.played != null ? meter("Playback this month", u.played, u.playFree || 100e9, "Videos and files opened in the dashboard. Starts again on the 1st.") : null,
     ]),
     el("p", { class: "small muted", style: "margin:0", text: `${over ? "Over the free allowance: nothing stops working, Google just charges about US$0.03 per extra GB a month. " : "Nothing stops working when it's full: past the free amount, Google charges a few cents per extra GB. "}Updated ${fmtDate(u.at)} ${new Date(u.at).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" })}.` }),
+    ddAll().length ? el("div", {}, el("button", { class: "btn sm quiet", type: "button", id: "dd-open", text: `Clear drafts (${ddFmt(ddAll().reduce((n, v) => n + ddSize(v), 0))})`, onclick: openDrafts })) : "",
   );
 }
+
+/* Clear drafts (media heads): delete uploaded draft videos to free up space. Everything else on the video stays. */
+let ddPick = new Set(), ddBusy = false;
+const ddSize = (v) => (v.cut.size || 0) + ((v.cut.play && v.cut.play.size) || 0);
+const ddAll = () => allVideos.filter((v) => !v.demo && v.cut && v.cut.id).sort((a, b) => ddSize(b) - ddSize(a));
+const ddFmt = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB");
+function openDrafts() { if (!asAdmin()) return; ddPick = new Set(); $("dd-err").textContent = ""; drawDrafts(); $("dddlg").showModal(); }
+function drawDrafts() {
+  const list = ddAll(), picked = list.filter((v) => ddPick.has(v.id));
+  $("dd-allrow").hidden = !list.length;
+  $("dd-all").checked = !!list.length && picked.length === list.length; $("dd-all").indeterminate = !!picked.length && picked.length < list.length;
+  $("dd-all").disabled = ddBusy;
+  $("dd-list").replaceChildren(...(list.length ? list.map((v) => el("label", { class: "ddrow" }, [
+    el("input", { type: "checkbox", checked: ddPick.has(v.id), disabled: ddBusy, onchange: (e) => { if (e.target.checked) ddPick.add(v.id); else ddPick.delete(v.id); drawDrafts(); } }),
+    el("span", {}, [el("span", { class: "strong", text: videoTitle(v) }), el("br"),
+      el("span", { class: "small muted", text: [`v${v.cut.v || v.cutVersion || 1}`, editorsText(v), st(v) === "In review" ? "still waiting for review" : SLABEL[st(v)] || st(v)].join(" · ") })]),
+    el("span", { class: "small ddsize", text: ddFmt(ddSize(v)) }),
+  ])) : [el("p", { class: "muted", text: "No drafts stored right now." })]));
+  $("dd-go").disabled = ddBusy || !picked.length;
+  $("dd-go").textContent = ddBusy ? "Deleting…" : picked.length ? `Delete ${plural(picked.length, "draft")} (${ddFmt(picked.reduce((n, v) => n + ddSize(v), 0))})` : "Delete";
+}
+$("dd-all").onchange = (e) => { ddPick = new Set(e.target.checked ? ddAll().map((v) => v.id) : []); drawDrafts(); };
+$("dd-x").onclick = $("dd-cancel").onclick = () => $("dddlg").close();
+$("dd-go").onclick = async () => {
+  const list = ddAll().filter((v) => ddPick.has(v.id)); if (!list.length || ddBusy || !asAdmin()) return;
+  const waiting = list.filter((v) => st(v) === "In review").length;
+  if (!confirm(`Delete ${plural(list.length, "draft video")}?${waiting ? ` ${waiting} still waiting for review.` : ""}\n\nThis can't be undone here. To watch one again, the editor has to upload it again.`)) return;
+  ddBusy = true; $("dd-err").textContent = ""; drawDrafts();
+  let freed = 0, done = 0, failed = 0;
+  for (const v of list) {
+    try {
+      const ref = db.doc("videos/" + v.id), snap = await ref.get(), now = snap.exists ? snap.data() : null;
+      if (!now || !now.cut || now.cut.id !== v.cut.id) { ddPick.delete(v.id); continue; }   // a newer draft just came in: leave it
+      const at = new Date().toISOString(), n = now.cut.v || now.cutVersion || 1;
+      const patch = { cut: FV().delete(), cutVersion: n, draftRemoved: { v: n, name: now.cut.name || "", size: now.cut.size || 0, at, by: myName() || "" }, updatedAt: at };
+      if (st(now) === "In review") patch.status = "In progress";   // nothing left to review
+      await ref.update(patch);
+      ddPick.delete(v.id); done++;
+      for (const id of [now.cut.id, now.cut.play && now.cut.play.id]) {
+        if (!id || allVideos.some((x) => x.id !== v.id && x.cut && x.cut.id === id)) continue;
+        try { await assets.delete(id); } catch { /* the weekly clean-up removes leftovers */ }
+      }
+      freed += ddSize({ cut: now.cut });
+    } catch { failed++; }
+  }
+  ddBusy = false;
+  if (storageUse && freed) { storageUse = { ...storageUse, bytes: Math.max(0, (storageUse.bytes || 0) - freed) }; if (currentView === "home") render(); }
+  drawDrafts();
+  if (failed) { $("dd-err").textContent = `${plural(failed, "draft")} couldn't be deleted. Try again.`; return; }
+  $("dddlg").close(); toast(done ? `${plural(done, "draft")} deleted, ${ddFmt(freed)} freed` : "Nothing deleted: newer drafts just came in");
+};
+// Version numbers carry on after a draft is deleted, so old comments stay with their own version.
+const nextV = (c, d) => (c ? c.v : (d && d.cutVersion) || 0) + 1;
 
 /* versions: upload v1, v2, v3… each new version replaces the last */
 function canUploadCut() { return !!assets && canWrite && (mode === "log" || (editing && (isMine(editing) || editing.createdBy === uid))); }
@@ -3807,7 +3878,7 @@ function renderCutUpload() {
   // Editors can replace a draft while it's waiting for review (e.g. the wrong file went up). Only approval closes it.
   const locked = cpend || (!admin && s === "Approved");
   $("cutup").hidden = !canUploadCut();
-  $("cut-upload").textContent = `Upload v${c ? c.v + 1 : 1}`;
+  $("cut-upload").textContent = `Upload v${nextV(c, editing)}`;
   $("cut-upload").disabled = locked || !!cutUp;
   $("cut-meta").hidden = true;   // kept out of the way: the player already shows the current version
   if (c) $("cut-meta").textContent = `v${c.v} · ${c.name || "review copy"}${c.size ? " · " + fmtMB(c.size) : ""}${c.uploadedAt ? " · uploaded " + fmtDate(c.uploadedAt) : ""}${c.by ? " by " + c.by : ""}`;
@@ -3847,7 +3918,7 @@ async function sendCut(file) {
 window.addEventListener("beforeunload", (e) => { if (cutUp) { e.preventDefault(); e.returnValue = ""; } });
 async function uploadCut(file, meta = {}) {
   // Remember which video this is for: the pop-up can be closed, or another video opened, while it uploads.
-  const target = editing, id = cutFor(), prev = currentCut(), v = prev ? prev.v + 1 : 1;
+  const target = editing, id = cutFor(), prev = currentCut(), v = nextV(prev, target);
   const here = () => cutFor() === id && $("dlg").open;
   cutUp = { id, v, pct: 0, big: file.size > 100 * 1048576 }; renderCutUpload();
   let r;
