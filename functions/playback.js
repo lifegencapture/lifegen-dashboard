@@ -44,10 +44,20 @@ exports.draftPlayback = onDocumentWritten(
   { document: "videos/{id}", region: "us-west1", cpu: 4, memory: "4GiB", timeoutSeconds: 540, concurrency: 1, maxInstances: 3, retry: false },
   async (event) => {
     const before = (event.data.before.exists && event.data.before.data().cut) || {}, cut = (event.data.after.exists && event.data.after.data().cut) || {};
+    const was = (event.data.before.exists && event.data.before.data()) || {};
+    // Version numbers carry on after a draft is deleted (a tab left open on the old dashboard may still say v1).
+    if (cut.id && cut.id !== before.id) {
+      const top = Math.max(0, ...[was.cut && was.cut.v, was.cutVersion, was.draftRemoved && was.draftRemoved.v, ...(was.feedback || []).map((f) => f && f.v)].map(Number).filter((n) => n > 0));
+      if ((Number(cut.v) || 0) <= top) {
+        await event.data.after.ref.update({ "cut.v": top + 1, cutVersion: top + 1 });
+        console.log("renumbered draft", event.params.id, cut.v, "to", top + 1);
+        return;   // the update runs this again for the watching copy
+      }
+    }
     const [name, token] = String(cut.id || "").split("~");
     if (!name || !token || cut.play) return;
     // Only for a new draft, or when asked again (cut.redo changed). Comments and other edits don't count.
-    if (before.id === cut.id && before.redo === cut.redo) return;
+    if (before.id === cut.id && before.redo === cut.redo && before.v === cut.v) return;
     const bucket = admin.storage().bucket();
     const file = bucket.file("assets/" + name), [meta] = await file.getMetadata(), size = Number(meta.size) || 0;
     const web = await serveFile(size, meta.contentType || "video/mp4", (start, end) => file.createReadStream({ start, end, validation: false })), url = web.url;

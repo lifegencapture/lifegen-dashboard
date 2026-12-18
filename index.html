@@ -642,6 +642,8 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .namebox { border: 1px dashed var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 6px; }
 .namebox .nm { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .namebox code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.82rem; user-select: all; overflow-wrap: anywhere; min-width: 0; }
+.newver { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2147483000; display: flex; gap: 12px; align-items: center; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: .9rem; width: max-content; max-width: calc(100% - 24px); }
+.newver .btn { background: var(--bg); color: var(--ink); border-color: var(--bg); }
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 60;
   bottom: calc(22px + env(safe-area-inset-bottom, 0px));
@@ -3866,7 +3868,9 @@ $("dd-go").onclick = async () => {
   $("dddlg").close(); toast(done ? `${plural(done, "draft")} deleted, ${ddFmt(freed)} freed` : "Nothing deleted: newer drafts just came in");
 };
 // Version numbers carry on after a draft is deleted, so old comments stay with their own version.
-const nextV = (c, d) => (c ? c.v : (d && d.cutVersion) || 0) + 1;
+// The highest number the video has ever had: its draft, a deleted draft, or any comment.
+const lastV = (d) => Math.max(0, ...[d && d.cut && d.cut.v, d && d.cutVersion, d && d.draftRemoved && d.draftRemoved.v, ...((d && d.feedback) || []).map((f) => f && f.v)].map(Number).filter((n) => n > 0));
+const nextV = (c, d) => Math.max(c ? c.v : 0, lastV(d)) + 1;
 
 /* versions: upload v1, v2, v3… each new version replaces the last */
 function canUploadCut() { return !!assets && canWrite && (mode === "log" || (editing && (isMine(editing) || editing.createdBy === uid))); }
@@ -3934,8 +3938,10 @@ async function uploadCut(file, meta = {}) {
   const cut = { id: r.id, name: file.name, contentType: r.contentType || file.type || "", size: r.sizeBytes || file.size, w: meta.w || 0, h: meta.h || 0, v, uploadedAt: new Date().toISOString(), by: myName() || "" };
   let saved = null;
   if (target) {
-    const now = allVideos.concat(videos).find((x) => x.id === target.id) || target;
-    const patch = { cut, cutVersion: v, updatedAt: cut.uploadedAt };
+    let now = allVideos.concat(videos).find((x) => x.id === target.id) || target;
+    try { const fresh = await db.doc("videos/" + target.id).get(); if (fresh.exists) now = { ...fresh.data(), id: target.id }; } catch { /* use what we have */ }
+    if (lastV(now) >= cut.v) cut.v = lastV(now) + 1;   // a draft was deleted or added while this one uploaded
+    const patch = { cut, cutVersion: cut.v, updatedAt: cut.uploadedAt };
     // A new draft counts as a submission: it goes to the media heads for review.
     if (st(now) !== "Approved") { patch.status = "In review"; patch.submittedAt = cut.uploadedAt; }
     if (prev && prev.legacy) {
@@ -3943,7 +3949,7 @@ async function uploadCut(file, meta = {}) {
       patch.deliveryFiles = keep.map(({ id, name, contentType, size }) => ({ id, name, contentType: contentType || "", size: size || 0 }));
     }
     try { await db.doc("videos/" + target.id).update(patch); }
-    catch { cutUp = null; cutProblem(id, `v${v} uploaded but couldn't be saved. Try again.`); return false; }
+    catch { cutUp = null; cutProblem(id, `v${cut.v} uploaded but couldn't be saved. Try again.`); return false; }
     saved = { ...now, ...patch };
     if (editing && editing.id === target.id) editing = { ...editing, ...patch };
   } else if (here()) pendingCut = cut;
@@ -3951,8 +3957,8 @@ async function uploadCut(file, meta = {}) {
   if (prev && prev.id && prev.id !== cut.id && assets.delete) { for (const old of [prev.id, prev.play && prev.play.id]) if (old) { try { await assets.delete(old); } catch { /* keep going: the old copy just stays stored */ } } }
   if (here()) { cmFilter = "current"; shownNote = null; renderDFiles(); renderPlayer(); renderFeedback(); renderNameBox(); renderHeader(); }
   const sent = saved && st(saved) === "In review";
-  if (sent) pushNotify("draft", saved, adminNames(), `${myName() || "An editor"} uploaded v${v} of ${videoTitle(saved)} for review`);
-  toast(sent ? `v${v} uploaded and sent for review` : `v${v} uploaded`);
+  if (sent) pushNotify("draft", saved, adminNames(), `${myName() || "An editor"} uploaded v${cut.v} of ${videoTitle(saved)} for review`);
+  toast(sent ? `v${cut.v} uploaded and sent for review` : `v${cut.v} uploaded`);
   return true;
 }
 $("dlg").addEventListener("close", () => {
@@ -6819,6 +6825,21 @@ const isStandalone = () => matchMedia("(display-mode: standalone)").matches || n
 })();
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let swReg = null, pushOn = false;
+// A tab left open for days keeps running the old dashboard. Check now and then for a newer one and offer a refresh.
+{ let base = "", shown = false;
+  const page = () => fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const check = async () => {
+    if (shown || document.hidden || !navigator.onLine) return;
+    const now = await page(); if (!now) return;
+    if (!base) { base = now; return; }
+    if (now === base) return;
+    shown = true;
+    document.body.append(el("div", { class: "newver", role: "status" }, [el("span", { text: "The dashboard has been updated." }),
+      el("button", { class: "btn sm", type: "button", text: "Refresh", onclick: () => { if (cutUp && !confirm("A draft is still uploading. Refresh anyway? The upload will stop.")) return; location.reload(); } })]));
+  };
+  check(); setInterval(check, 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => { swReg = r; refreshPush(); }).catch(() => {});
 function b64ToBytes(b) { const p = "=".repeat((4 - (b.length % 4)) % 4), s = atob((b + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, (c) => c.charCodeAt(0)); }
 async function savePushSub(sub) {
