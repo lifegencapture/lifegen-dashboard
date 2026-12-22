@@ -9,7 +9,7 @@
  *   firebase functions:secrets:set TELEGRAM_TOKEN
  *   firebase functions:secrets:set TELEGRAM_CHAT_ID
  */
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret, defineString } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 
@@ -146,28 +146,32 @@ const finalDone = (v) => v.category === "lyric"
   ? !!v.nasBackup && (v.ratios || []).some((r) => r.status !== "requested" && validUrl(r.link))
   : validUrl(v.finalLink);
 const GRACE = 2 * 24 * 3600 * 1000;
+// One video: take the draft off it (only if it's still approved right now), then delete the draft and its watching copy.
+async function removeDraft(db, ref) {
+  const cut = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref), v = s.exists ? s.data() : null;
+    if (!v || v.demo || !["Approved", "Done"].includes(v.status) || !v.cut || !v.cut.id) return null;
+    tx.update(ref, { cut: admin.firestore.FieldValue.delete(), draftRemoved: { v: v.cut.v || v.cutVersion || 1, name: v.cut.name || "", size: v.cut.size || 0, at: new Date().toISOString() } });
+    return v.cut;
+  });
+  if (!cut) return;
+  // Old drafts from the claude.ai version (no "~" in the id) were never in this storage.
+  for (const id of [cut.id, cut.play && cut.play.id]) {
+    if (!String(id || "").includes("~")) continue;
+    try { await admin.storage().bucket().file("assets/" + String(id).split("~")[0]).delete({ ignoreNotFound: true }); }
+    catch (e) { console.warn("draft file delete failed", ref.id, e.message); }   // the weekly leftovers check gets it
+  }
+  console.log("removed approved draft", ref.id, cut.size || 0);
+}
+// Maxine's rule: approved means the draft goes, straight away. The hourly check below is the backup.
+exports.approvedDraft = onDocumentWritten({ document: "videos/{id}", region: "asia-southeast1", retry: false }, async (event) => {
+  const v = event.data.after.exists ? event.data.after.data() : null;
+  if (v && ["Approved", "Done"].includes(v.status) && v.cut && v.cut.id && !v.demo) await removeDraft(admin.firestore(), event.data.after.ref);
+});
 async function removeApprovedDrafts(db) {
   const bucket = admin.storage().bucket();
   const snap = await db.collection("videos").where("status", "in", ["Approved", "Done"]).get();
-  for (const d of snap.docs) {
-    const v = d.data(), cut = v.cut;
-    if (!cut || !cut.id || v.demo) continue;
-    // Maxine's rule: once a video is approved, its drafts go (no waiting for the final files).
-    // Old drafts from the claude.ai version (no "~" in the id) were never in this storage: just clear the link.
-    if (!String(cut.id).includes("~")) {
-      await d.ref.update({ cut: admin.firestore.FieldValue.delete(), draftRemoved: { v: cut.v || v.cutVersion || 1, name: cut.name || "", size: cut.size || 0, at: new Date().toISOString() } });
-      continue;
-    }
-
-    const name = String(cut.id).split("~")[0], light = String((cut.play && cut.play.id) || "").split("~")[0];
-    if (light) { try { await bucket.file("assets/" + light).delete({ ignoreNotFound: true }); } catch (e) { console.warn("watching copy delete failed", d.id, e.message); } }
-    try { await bucket.file("assets/" + name).delete({ ignoreNotFound: true }); } catch (e) { console.warn("draft delete failed", d.id, e.message); continue; }
-    await d.ref.update({
-      cut: admin.firestore.FieldValue.delete(),
-      draftRemoved: { v: cut.v || v.cutVersion || 1, name: cut.name || "", size: cut.size || 0, at: new Date().toISOString() },
-    });
-    console.log("removed approved draft", d.id, cut.size || 0);
-  }
+  for (const d of snap.docs) { try { await removeDraft(db, d.ref); } catch (e) { console.warn("draft removal failed", d.id, e.message); } }
   // Leftover video files nothing points to any more (a replaced or deleted draft whose clean-up
   // didn't go through). Only videos, and only after a week, so uploads still being saved are safe.
   const used = [];
