@@ -563,11 +563,15 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .later { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; border-top: 1px dashed var(--line); padding-top: 14px; }
 /* Only what this stage needs */
 #vform.early #ln-wrap, #vform.early #pp-wrap, #vform.early #rt-add, #vform.early #rt-folder, #vform.early:not(.hasvers) #rt-wrap { display: none; }
-#vform.early.edview #look-top, #vform .err:empty { display: none; }
-#vform.edview .dlg-body > #cut-wrap { order: -2; }
+#vform .err:empty { display: none; }
+#vform.edview .dlg-body > #cut-wrap, #vform.withdraft .dlg-body > #cut-wrap { order: -2; }
+#vform.approved .dlg-body > #cc-wrap { order: 1; }
+#vform.approved .dlg-body > #later, #vform.approved .dlg-body > #f-meta { order: 2; }
 #vform.edview .dlg-body > #ck-wrap { order: -4; }
 #vform.edview.nodraft .dlg-body > #brief-view { order: -3; }
-#vform.edview.ccfirst.nonotes #cut-wrap { display: none; }
+#vform.ccfirst.nonotes #cut-wrap, #vform.ccfirst #cutup, #vform.ccfirst #nocut, #vform.ccfirst #cut-ver { display: none; }
+#vform.past #cc-wrap, #vform.past #brief-view, #vform.past #cut-wrap { display: none; }
+#vform .dlg-body > #fin-top, #vform .dlg-body > #look-top, #vform .dlg-body > #rt-wrap.top { order: -6; }
 #vform.nodraft #cm-pin, #vform.nodraft #cm-draw, #vform.nodraft #cm-tc, #vform.nodraft #cm-filter, #vform.nonotes #cm-filter { display: none; }
 #vform.nodraft #cm-add, #vform.nodraft #cm-wrap { order: 2; }
 #vform.nodraft.nonotes #cm-wrap { display: none; }
@@ -1059,6 +1063,10 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
         <div id="look-colours"></div>
         <div class="small" id="look-font" hidden></div>
       </section>
+      <section id="fin-top" class="cut" hidden>
+        <div class="label">Final video</div>
+        <div id="fin-body" style="display:grid; gap:12px"></div>
+      </section>
       <section id="ck-wrap" class="ckbox" hidden>
         <div class="filters" style="justify-content:space-between"><div class="label" id="ck-title">Files needed</div><span class="small strong" id="ck-count"></span></div>
         <ul class="cklist" id="ck-list"></ul>
@@ -1122,13 +1130,12 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <span class="err" id="cm-err"></span>
         </div>
         <section id="review-wrap" class="reviewbox" hidden>
-            <div class="label" style="color:var(--review)" id="rev-title">Done reviewing?</div>
+            <div class="label" style="color:var(--review)" id="rev-title">Your decision</div>
             <textarea id="f-feedback" hidden aria-hidden="true"></textarea>
-            <label class="inline" style="gap:10px; flex-wrap:wrap"><span class="small strong">New due date for the next version</span><input id="f-newdue" type="date" style="width:auto; padding:6px 8px"><button class="btn line sm" type="button" id="btn-setdue">Set due date</button><span class="muted small" id="f-newdue-cur"></span></label>
+            <label class="inline" style="gap:10px; flex-wrap:wrap"><span class="small strong">New due date</span><input id="f-newdue" type="date" style="width:auto; padding:6px 8px"><button class="btn line sm" type="button" id="btn-setdue">Set due date</button><span class="muted small" id="f-newdue-cur"></span></label>
             <div class="inline" style="flex-wrap:wrap">
               <button class="btn ok sm" type="button" id="btn-approve">Approve</button>
             </div>
-            <p class="hint" id="rev-hint">Each comment goes straight to the editor, who can upload the next version whenever they're ready. Set a new due date if you need it by a certain day.</p>
           </section>
         <div id="cm-wrap">
           <div class="filters" style="justify-content:space-between">
@@ -1172,9 +1179,8 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 
       <section id="rt-wrap" class="cut" hidden>
         <div class="filters" style="justify-content:space-between">
-          <div class="label">Final videos</div><span class="inline"><span class="muted small" id="rt-count"></span><button class="btn sm quiet" type="button" id="rt-edit" hidden>Edit list</button></span>
+          <div class="label">Final videos</div><span class="inline"><span class="muted small" id="rt-count"></span><button class="btn sm quiet" type="button" id="rt-more" hidden>Add or edit</button></span>
         </div>
-        <p class="hint" id="rt-hint" style="margin:0"></p>
         <p class="hint" id="rt-folder" style="margin:0"></p>
         <div class="rtlist" id="rt-list"></div>
         <div class="rtadd" id="rt-add">
@@ -1190,6 +1196,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
             <input id="rt-link" type="url" inputmode="url" placeholder="…or paste a Drive link if it's already there" aria-label="Drive link" style="flex:1 1 240px">
             <button class="btn sm line" type="button" id="rt-save">Add link</button>
             <button class="btn sm line" type="button" id="rt-request" hidden>Request this video</button>
+            <button class="btn sm quiet" type="button" id="rt-edit" hidden>Screens list</button>
           </div>
           <span class="err" id="rt-err"></span>
         </div>
@@ -1289,7 +1296,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
         <dl class="summary" id="delivery-summary"></dl>
       </section>
       </details>
-      <div class="later" id="later" hidden><span class="small muted" id="later-text"></span><button class="linkbtn small" type="button" id="later-btn">Show now</button></div>
+      <div class="later" id="later" hidden><button class="linkbtn small" type="button" id="later-btn">Show everything</button><button class="linkbtn small" type="button" id="later-ok" hidden>Approve without a draft</button></div>
       <div class="err" id="f-upload-err"></div>
       <p class="hint" id="f-meta"></p>
     </div>
@@ -1712,7 +1719,7 @@ const lyricDone = () => !!editing && (st(editing) === "Approved" || hasDraft(edi
 const needsConcept = (v) => !!v && !!v.conceptNeeded && CONCEPT_CATS.includes(v.category);
 const cStatus = (v) => (v && v.concept && C_STATUSES.includes(v.concept.status) ? v.concept.status : "Not sent");
 // Still waiting on the concept (once a draft is in, the concept step is over).
-const conceptPending = (v) => needsConcept(v) && cStatus(v) !== "Approved" && !hasDraft(v);
+const conceptPending = (v) => needsConcept(v) && cStatus(v) !== "Approved" && !hasDraft(v) && st(v) !== "Approved";
 const st = (v) => {
   const s = v.status === "Done" ? "Approved" : STATUSES.includes(v.status) ? v.status : "Not started";
   // "In progress" only means no draft yet. After the first draft it moves between Awaiting review and Changes needed.
@@ -2477,30 +2484,30 @@ function renderChecklist() {
   if (!d || isViewer() || st(d) !== "Approved" || (d.source === "sheet-import" && !d.filesRequested)) { $("ck-wrap").hidden = true; return; }
   const items = checklist(d), done = items.filter(([, ok]) => ok).length, all = done === items.length;
   const can = canWrite && (asAdmin() || isMine(d));
-  $("ck-wrap").hidden = false;
-  $("ck-title").textContent = all ? "All handed in 🎉" : can ? "Hand in your final files" : "Final files";
-  $("ck-count").textContent = `${done} of ${items.length}`;
-  $("ck-list").replaceChildren(...items.map(([n, ok, k]) => el("li", { class: ok ? "ok" : "no" }, [
+  $("ck-wrap").hidden = all && !(DRIVE.busy && DRIVE.busy.id === d.id);
+  $("ck-title").textContent = can ? "Still to hand in" : "Still waiting for";
+  $("ck-count").textContent = `${done} of ${items.length} done`;
+  $("ck-list").replaceChildren(...items.filter(([, ok]) => !ok).map(([n, ok, k]) => el("li", { class: ok ? "ok" : "no" }, [
     el("span", { class: "ck", text: ok ? "✓" : "" }),
     el("span", { class: "ckname", text: n }),
     can && !ok ? ckAction(d, k) : null,
   ])));
   const busy = DRIVE.busy && DRIVE.busy.id === d.id;
   const err = !busy && DRIVE.lastError && DRIVE.lastError.id === d.id ? DRIVE.lastError.msg : "";
-  $("ck-hint").textContent = busy ? DRIVE.busy.msg : err || (all ? "Thank you! Everything's in." : can ? "" : `Waiting for ${editorsText(d)}.`);
+  $("ck-hint").textContent = busy ? DRIVE.busy.msg : err || (can ? "" : editorsText(d));
   $("ck-hint").style.color = err ? "var(--late)" : "";
   $("ck-hint").hidden = !$("ck-hint").textContent;
 }
 // The button (or small form) next to each missing item.
 function ckAction(d, k) {
   const wrap = (kids) => el("span", { class: "ckact" }, kids);
-  const quick = async (patch, msg) => { try { await db.doc("videos/" + d.id).update({ ...patch, updatedAt: new Date().toISOString() }); Object.assign(d, patch); toast(msg); renderChecklist(); } catch { toast("Couldn't save. Try again."); } };
+  const quick = async (patch, msg) => { try { await db.doc("videos/" + d.id).update({ ...patch, updatedAt: new Date().toISOString() }); Object.assign(d, patch); toast(msg); renderChecklist(); renderHeader(); renderLook(); } catch { toast("Couldn't save. Try again."); } };
   if (k === "final") {
     if (DRIVE.busy && DRIVE.busy.id === d.id) return wrap([el("span", { class: "small strong", text: DRIVE.busy.pct + "%" })]);
     return wrap([
       el("button", { class: "btn sm", type: "button", text: chooseText(d), onclick: () => startDriveUpload(d) }),
       el("button", { class: "btn quiet sm", type: "button", text: "Paste link", title: "Already in Drive? Paste the link instead", onclick: () => {
-        if (d.category === "lyric") { $("rt-wrap").scrollIntoView({ behavior: "smooth", block: "center" }); $("rt-link").focus(); }
+        if (rtCat(d) && d.category === "lyric") { rtOpen = true; renderRatios(); $("rt-wrap").scrollIntoView({ behavior: "smooth", block: "center" }); $("rt-link").focus(); }
         else { $("ln-wrap").open = true; $("f-final").scrollIntoView({ behavior: "smooth", block: "center" }); $("f-final").focus(); }
       } }),
     ]);
@@ -2731,11 +2738,33 @@ fillScreenSelects();
 $("rt-ratio").addEventListener("change", () => { $("rt-res").value = resFor($("rt-ratio").value); });
 $("rt-res").value = resFor($("rt-ratio").value);
 let rtEdit = -1;   // index of the version an admin is editing
+// The finished video, first thing on the page for everyone. Songs, openings and overtures use the Final videos list instead.
+const rtCat = (d) => d.category === "lyric" || NIGHT_CATS.includes(d.category) || (d.category === "presentation" && (d.ratios || []).length > 0);
+function renderFinal() {
+  const d = editing, show = mode === "edit" && !!d && validUrl(d.finalLink) && !rtCat(d) && (isViewer() || st(d) === "Approved");
+  $("fin-top").hidden = !show; if (!show) return;
+  $("fin-body").replaceChildren(...[
+    el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+      el("a", { class: "btn", href: d.finalLink, target: "_blank", rel: "noopener noreferrer", text: "Open final video ↗" }),
+      el("button", { class: "btn line", type: "button", text: "Copy video link", onclick: async (e) => {
+        const b = e.currentTarget;
+        try { await navigator.clipboard.writeText(d.finalLink); b.textContent = "Copied ✓"; } catch { prompt("Copy this link:", d.finalLink); }
+        setTimeout(() => (b.textContent = "Copy video link"), 2000);
+      } }),
+      validUrl(d.projectLink) && !isViewer() ? el("a", { class: "vlink", href: d.projectLink, target: "_blank", rel: "noopener noreferrer", text: "Project files ↗" }) : null,
+    ]),
+    norm(d.remarks) ? el("p", { class: "small muted", style: "margin:0; white-space:pre-wrap" }, linked(d.remarks)) : null,
+  ].filter(Boolean));
+}
+let rtOpen = false;   // the add / edit tools under Final videos stay folded until asked for
+$("rt-more").onclick = () => { rtOpen = !rtOpen; if (!rtOpen) rtEdit = -1; renderRatios(); };
 function renderRatios() {
+  renderFinal();
   const d = editing;
-  const show = !!d && (d.category === "lyric" || NIGHT_CATS.includes(d.category) || (d.category === "presentation" && (d.ratios || []).length > 0));   // lyric, opening and overture videos can have screen versions; presentations show their extra parts
+  const show = !!d && rtCat(d);   // lyric, opening and overture videos can have screen versions; presentations show their extra parts
   $("rt-wrap").hidden = !show; if (!show) return;
-  $("rt-edit").hidden = !(asAdmin() && canWrite);
+  $("rt-wrap").classList.toggle("top", !isViewer() && st(d) === "Approved" && hasAnyFinal(d));
+  
   const all = Array.isArray(d.ratios) ? d.ratios : [], admin = asAdmin(), mine = isMine(d), vw = isViewer();
   // View-only people see the versions that exist, not the ones still requested from the editor.
   const list = vw ? all.filter((r) => r.status !== "requested") : all;
@@ -2747,13 +2776,14 @@ function renderRatios() {
   if (DRIVE.busy && DRIVE.busy.id === d.id) $("rt-err").textContent = `${DRIVE.busy.pct}% · ${DRIVE.busy.msg}`;
   const lyric = d.category === "lyric";
   $("rt-event").hidden = $("rt-year").hidden = !lyric;   // openings and overtures belong to one event and year already
-  $("rt-hint").textContent = lyric ? "Every copy of this song: main screen, side screen, skirt screen and any other versions." : "The main video plus its side screen, skirt screen and any other versions.";
   { const exact = videoFolderUrl(d), fl = exact || folderLink(d.category);
     $("rt-folder").replaceChildren(
-      canAdd ? "All versions go in one Drive folder, named for you when you upload: " : "Drive folder: ",
+      "Drive folder: ",
       el("b", { text: driveFolder(d) }),
       fl ? el("a", { class: "vlink", href: fl, target: "_blank", rel: "noopener noreferrer", text: exact ? " Open this folder ↗" : ` Open the ${DRIVE_FOLDERS[d.category] || "Drive"} folder ↗`, style: "margin-left:6px" }) : ""); }
-  $("rt-add").hidden = !canAdd; $("rt-request").hidden = !admin;
+  const tools = canAdd && rtOpen;
+  $("rt-more").hidden = !canAdd; $("rt-more").textContent = rtOpen ? "Done" : "Add or edit";
+  $("rt-folder").hidden = !(tools || (vw && list.length)); $("rt-add").hidden = !tools; $("rt-request").hidden = $("rt-edit").hidden = !admin;
   $("rt-list").replaceChildren(...[
     validUrl(d.finalLink) ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip", text: "Main screen" }), el("a", { class: "vlink", href: d.finalLink, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" })])
       : !lyric ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip req", text: "Main screen" }),
@@ -2779,8 +2809,8 @@ function renderRatios() {
         el("span", { class: "grow" }),
         el("span", { class: "rchip" + (req ? " req" : ""), text: pillText }),
         req ? (linkIn || el("span", { class: "pill p-changes", text: "Requested" })) : validUrl(r.link) ? el("a", { class: "vlink", href: r.link, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" }) : null,
-        canAdd ? el("button", { class: "btn quiet sm", type: "button", text: "Edit", onclick: () => { rtEdit = i; renderRatios(); } }) : null,
-        canAdd && admin ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { if (confirm(`Remove this final video of ${videoTitle(d)}?`)) saveRatios(list.filter((_, j) => j !== i)); } }) : null,
+        tools ? el("button", { class: "btn quiet sm", type: "button", text: "Edit", onclick: () => { rtEdit = i; renderRatios(); } }) : null,
+        tools && admin ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { if (confirm(`Remove this final video of ${videoTitle(d)}?`)) saveRatios(list.filter((_, j) => j !== i)); } }) : null,
       ]);
     }),
     !list.length && !validUrl(d.finalLink) && lyric ? el("p", { class: "hint", text: vw ? ASK_MAXINE("final video") : "No final videos yet." }) : null,
@@ -3225,9 +3255,8 @@ function renderPlayer() {
   $("cm-add-btn").textContent = rv ? "Add" : "Post";
   if (rv && c) {
     const open = feedbackOf().filter((f) => f.kind === "note" && !f.resolved && (f.v || 1) === c.v).length;
-    const bits = [["Version", "v" + c.v], ["Submitted", fmtDate(editing.submittedAt || c.uploadedAt) || "—"], ["By", c.by || who], ["Open comments", String(open)]];
-    if (editing.dueDate) bits.push(["Due", fmtDate(editing.dueDate)]);
-    $("cut-sum").replaceChildren(...bits.map(([k, v]) => el("span", {}, [k + " ", el("b", { text: v })])));
+    const sent = fmtDate(editing.submittedAt || c.uploadedAt);
+    $("cut-sum").replaceChildren(...[sent ? `Sent ${sent}` : "", open ? plural(open, "open comment") : ""].filter(Boolean).map((t) => el("span", { text: t })));
     $("cut-sum").hidden = false;
   } else $("cut-sum").hidden = true;
   $("cm-tc").hidden = !!c;
@@ -3456,16 +3485,15 @@ function renderFeedback() {
     canResolve
       ? el("label", { class: "fix" }, [(() => { const cb = el("input", { type: "checkbox" }); cb.checked = !!n.resolved; cb.onchange = () => toggleResolved(n._i, cb.checked); return cb; })(), "Fixed"])
       : n.resolved ? el("span", { class: "pill p-ok", text: "Fixed" }) : null,
-  ])) : [el("p", { class: "hint", text: c && cmFilter !== "all" ? `No comments on v${cv} yet. Pause anywhere and type.` : "No comments yet." })]));
+  ])) : [el("p", { class: "hint", text: c && cmFilter !== "all" ? `No comments on v${cv} yet.` : "No comments yet." })]));
   $("fb-wrap").hidden = true;   // history removed to keep the pop-up clean
   $("fb-list").replaceChildren(...hist.map((f) => el("div", { class: `fb ${f.kind || ""}` }, [
     el("div", { class: "who", text: `${f.kind === "approved" ? "Approved" : "Changes requested"}${f.v ? " on v" + f.v : ""} · ${f.by || "Media head"} · ${fmtDate(f.at)}` }),
     f.text ? el("div", { class: "txt" }, linked(f.text)) : null,
   ])));
   $("review-wrap").hidden = !(admin && editing && s !== "Approved" && canWrite && !(!c && conceptPending(editing) && cStatus(editing) === "In review"));
-  $("rev-title").textContent = c ? "Done reviewing?" : "No draft on the dashboard";
+  $("rev-title").textContent = "Your decision";
   $("btn-approve").textContent = c ? "Approve" : "Approve without a draft";
-  $("rev-hint").textContent = c ? "Each comment goes straight to the editor, who can upload the next version whenever they're ready. Set a new due date if you need it by a certain day." : "Already watched it somewhere else, like Telegram or Drive? You can approve it here without a draft.";
   if (!$("review-wrap").hidden) { $("f-newdue").value = ""; $("f-newdue").min = todayISO(); $("f-newdue-cur").textContent = editing.dueDate ? `Currently ${fmtDate(editing.dueDate)}` : "No due date yet"; }
   const openNow = allNotes.filter((f) => !f.resolved && (f.v || 1) === cv).length;
   renderMarks(); renderCutUpload();
@@ -3578,7 +3606,7 @@ function renderSlides() {
   $("pp-wrap").hidden = !show; if (!show) return;
   const sl = slidesOf(), can = !!assets && canWrite && (canUploadCut() || asAdmin());
   $("pp-count").textContent = sl.length ? `${sl.length} screenshot${sl.length === 1 ? "" : "s"}` : "";
-  $("pp-hint").textContent = isViewer() ? "How the lyrics sit on the video, so you can match the look in ProPresenter. Click a screenshot to open it full size." : "Add a screenshot of how the lyrics sit on the video for each section, so our projectionist can match the look in ProPresenter. Label each one (verse, chorus, bridge…).";
+  $("pp-hint").textContent = isViewer() ? "Match this look in ProPresenter." : "One screenshot per section (verse, chorus, bridge), so projection can match the look.";
   $("pp-add").hidden = !can; $("dup-wrap").hidden = !can;
   $("pp-grid").replaceChildren(...(sl.length ? sl.map((x, i) => el("div", { class: "ppcard" }, [
     el("a", { href: blobUrl(x.id), target: "_blank", rel: "noopener noreferrer", title: "Open full size" }, el("img", { src: blobUrl(x.id), alt: `${x.label || "Lyric"} screenshot`, loading: "lazy" })),
@@ -3587,7 +3615,7 @@ function renderSlides() {
           : el("span", { class: "strong small", text: x.label || "Section" }),
       can ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => saveSlides(sl.filter((_, j) => j !== i), x.id) }) : null,
     ]),
-  ])) : [el("p", { class: "hint", text: can ? "No screenshots yet. Add one per section: verse, chorus, bridge…" : isViewer() ? ASK_MAXINE("ProPresenter screenshots") : "No screenshots yet." })]));
+  ])) : [el("p", { class: "hint", text: isViewer() ? ASK_MAXINE("ProPresenter screenshots") : "No screenshots yet." })]));
 }
 async function saveSlides(next, removedId) {
   $("pp-err").textContent = "";
@@ -3618,21 +3646,25 @@ $("pp-file").addEventListener("change", async (e) => {
 /* header: status pill, due pill, contributor status picker and a short note */
 /* The video page only shows what's needed at its stage: brief and draft while editing, hand-in after approval.
    "Show it now" opens the hand-in part early, for the odd time it's needed. */
-let lateOpen = false, ccOpen = false;
+let lateOpen = false, ccOpen = false, pastOpen = false, dirtyForm = false;
 function renderStage() {
   const d = editing, on = mode === "edit" && !!d && !!d.id && !isViewer(), form = $("vform"), s = d ? st(d) : "";
   const before = on && s !== "Approved", early = before && !lateOpen, mine = on && !asAdmin();
   form.classList.toggle("early", early);
   form.classList.toggle("hasvers", !!(d && (d.ratios || []).some((x) => x.status === "requested")));   // extra screens the editor needs to know about
+  form.classList.toggle("withdraft", on && !!currentCut());
+  form.classList.toggle("approved", on && s === "Approved");
   form.classList.toggle("nodraft", on && !currentCut());
   form.classList.toggle("nonotes", on && !feedbackOf().some((f) => f.kind === "note"));
   form.classList.toggle("edview", mine);
-  form.classList.toggle("ccfirst", mine && conceptPending(d));   // nothing to upload until the concept is approved
-  $("later").hidden = !before;
-  $("later-text").textContent = early ? "Final video, backup and other hand-in details come after the video is approved." : "Showing the hand-in details early.";
-  $("later-btn").textContent = early ? "Show now" : "Hide";
-  // Before approval an editor has nothing to save here: uploads and comments save by themselves.
-  if (mine && $("f-save").dataset.base != null && canEditDelivery) { $("f-save").dataset.baseHidden = early ? "1" : "0"; ccFooter(!$("cc-wrap").hidden); }
+  form.classList.toggle("ccfirst", on && conceptPending(d) && !lateOpen);   // nothing to upload until the concept is approved
+  const past = on && s === "Approved";
+  form.classList.toggle("past", past && !pastOpen);   // approved: brief, concept and drafts are done with
+  $("later").hidden = !(before || (past && mine));
+  $("later-btn").textContent = past ? (pastOpen ? "Hide the brief" : "Show the brief") : early ? "Show everything" : "Show less";
+  $("later-ok").hidden = !(before && !mine && canWrite && conceptPending(d) && early && !feedbackOf().some((f) => f.kind === "note") && cStatus(d) !== "In review");
+  // Uploads, comments and the checklist save by themselves. Save only shows once a form is opened.
+  if (on && canWrite && (canEditDelivery || canEditBrief) && $("f-save").dataset.base != null) { $("f-save").dataset.baseHidden = dirtyForm ? "0" : "1"; ccFooter(!$("cc-wrap").hidden); }
   // Steps
   const show = on && d.source !== "sheet-import" && !(s === "Approved" && finalDone(d));
   $("dlg-steps").hidden = !show; if (!show) return;
@@ -3646,10 +3678,10 @@ function drawHeader() {
   if (!d) { $("dlg-pills").replaceChildren(); $("cstat-wrap").hidden = true; $("dlg-note").hidden = true; return; }
   const s = st(d), admin = asAdmin(), mine = isMine(d) || (!!d.createdBy && d.createdBy === uid);
   $("dlg-pills").replaceChildren(...[statusPill(d), duePill(d)].filter(Boolean),
-    ...(mode === "edit" && d.id ? [el("button", { class: "pc", type: "button", text: "Copy link", title: "Copy a link that opens this video", onclick: async (e) => {
+    ...(mode === "edit" && d.id ? [el("button", { class: "pc", type: "button", text: "Share page", title: "Copy a link that opens this page", onclick: async (e) => {
       const b = e.currentTarget, url = videoLink(d);
       try { await navigator.clipboard.writeText(url); b.textContent = "Link copied ✓"; } catch { prompt("Copy this link:", url); }
-      setTimeout(() => (b.textContent = "Copy link"), 2000);
+      setTimeout(() => (b.textContent = "Share page"), 2000);
     } })] : []));
   const showPick = canWrite && !admin && mine && (s === "Not started" || s === "In progress") && !conceptPending(d);
   $("cstat-wrap").hidden = !showPick;
@@ -3662,17 +3694,13 @@ function drawHeader() {
     return;
   }
   const cp = conceptPending(d) ? cStatus(d) : "";
-  const note = cp && !admin && mine ? (cp === "In review" ? "Your concept is with the media heads. Their reply will show below." : cp === "Changes needed" ? "The media heads asked for changes to your concept. Check their comment below." : "Send your concept first (below). Once it's approved, you can start editing.")
-    : cp === "In review" && admin ? "A concept is waiting for your review below."
-    : s === "Needs changes" ? "Changes needed: check the comments below, then upload your next version."
-    : s === "In review" ? (admin ? "A new draft is waiting for your review below." : "Your draft is with the media heads. Their comments will show below.")
-    : s === "Not started" && !admin && mine ? "Read the brief, then upload your draft when it's ready. That sends it for review."
-    : s === "Approved" && !finalDone(d) && d.source !== "sheet-import" ? (admin ? `Approved. Waiting for ${editorsText(d)} to hand in the final files.` : "Approved! 🎉 Hand in your final files below. It takes a minute.")
-    : s === "Approved" && finalDone(d) ? (checklist(d).every(([, ok]) => ok) ? "Approved and handed in. Thank you!" : "Final video is in. Finish the last items below.")
+  const note = cp && !admin && mine ? (cp === "In review" ? "Waiting for the media heads to reply." : cp === "Changes needed" ? "Update your concept, then send it again." : "Send your concept to start.")
+    : s === "Needs changes" ? (admin ? "Waiting for the next version." : "Check the comments, then upload your next version.")
+    : s === "In review" && !admin ? "Waiting for the media heads to reply."
     : "";
   const fl = "";
   $("dlg-note").replaceChildren(note, fl ? el("a", { class: "vlink", href: fl, target: "_blank", rel: "noopener noreferrer", text: ` Open the ${DRIVE_FOLDERS[d.category] || "Drive"} folder ↗`, style: "margin-left:6px; color:inherit" }) : ""); $("dlg-note").hidden = !note;
-  $("dlg-note").className = "dlg-note" + (s === "Needs changes" ? " warn" : s === "Approved" && !finalDone(d) && d.source !== "sheet-import" ? " todo" : "");
+  $("dlg-note").className = "dlg-note" + (s === "Needs changes" && !admin ? " warn" : "");
 }
 $("c-start").onclick = () => { $("c-status").value = "In progress"; $("c-status").dispatchEvent(new Event("change")); };
 $("c-status").addEventListener("change", async (e) => {
@@ -3692,7 +3720,7 @@ function lnSummary() {
 /* ================= concept (lyric videos, media presentations) ================= */
 let ccW = null, ccNote = "", ccBusy = false;
 const ccMine = () => !!editing && (isMine(editing) || (!!editing.createdBy && editing.createdBy === uid));
-const ccCanEdit = () => canWrite && !!editing && ccMine() && ["Not sent", "Changes needed"].includes(cStatus(editing)) && !hasDraft(editing);
+const ccCanEdit = () => canWrite && !!editing && ccMine() && ["Not sent", "Changes needed"].includes(cStatus(editing)) && !hasDraft(editing) && st(editing) !== "Approved";
 const ccCanTalk = () => canWrite && !!editing && (asAdmin() || ccMine());
 function ccWork() {
   if (!ccW) { const c = (editing && editing.concept) || {}; ccW = { text: c.text || "", refs: (c.refs || []).length ? [...c.refs] : [""], files: (c.files || []).map((f) => ({ ...f })) }; }
@@ -3708,18 +3736,18 @@ function ccThumbs(files, removable) {
 }
 function renderConcept(force = false) {
   const d = editing, wrap = $("cc-wrap");
-  const show = mode === "edit" && !!d && needsConcept(d) && !isViewer();
+  const over = !!d && st(d) === "Approved";   // approved: only worth showing if a concept was actually sent
+  const show = mode === "edit" && !!d && needsConcept(d) && !isViewer() && !(over && cStatus(d) === "Not sent");
   wrap.hidden = !show; ccFooter(show); if (!show) return;
   // Don't redraw under someone who is typing.
   if (!force && wrap.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) return;
   const c = d.concept || {}, s = cStatus(d), admin = asAdmin(), mine = ccMine(), edit = ccCanEdit();
   const drafted = hasDraft(d);
   $("cc-pill").replaceChildren(el("span", { class: `pill ${s === "Approved" ? "p-ok" : s === "In review" ? "p-review" : s === "Changes needed" ? "p-changes" : "p-idle"}`, text: s === "Not sent" ? "Not sent yet" : s === "In review" ? "Waiting for review" : s }));
-  $("cc-hint").textContent = drafted && s !== "Approved" ? "A draft is already in, so the concept step is done."
-    : s === "Approved" ? `Approved${c.approvedBy ? " by " + c.approvedBy : ""}${c.approvedAt ? " on " + fmtDate(c.approvedAt) : ""}. ${mine && !admin ? "Go ahead and start editing." : ""}`
-    : s === "In review" ? (admin ? "Have a look, then approve it or send it back with a comment." : "Sent. The media heads will reply here.")
-    : mine ? (s === "Changes needed" ? "The media heads asked for changes. Update your concept below and send it again." : "Before you start editing, tell the media heads your idea. Add reference links and screenshots so they can picture it.")
-    : `Waiting for ${editorsText(d) || "the editor"} to send their concept.`;
+  $("cc-hint").textContent = drafted || s === "Approved" || s === "In review" ? ""
+    : mine ? (s === "Changes needed" ? "" : "Your idea, with links and screenshots so the media heads can picture it.")
+    : `Waiting for ${editorsText(d) || "the editor"}.`;
+  $("cc-hint").hidden = !$("cc-hint").textContent;
   const kids = [];
   if (edit) {
     const w = ccWork();
@@ -3741,7 +3769,6 @@ function renderConcept(force = false) {
     ]));
     kids.push(el("div", { class: "inline", style: "flex-wrap:wrap" }, [
       el("button", { class: "btn line sm", type: "button", text: "Save draft", title: "Keep working on it later without sending", disabled: ccBusy, onclick: () => ccSave(false) }),
-      el("span", { class: "muted small", text: "When it's ready, tap Send concept at the bottom." }),
       el("span", { class: "err", id: "cc-err" }),
     ]));
   } else if (c.text || (c.refs || []).length || (c.files || []).length) {
@@ -3758,7 +3785,7 @@ function renderConcept(force = false) {
     el("div", { class: "who" }, [el("b", { text: n.by || "Someone" }), el("span", { text: { submitted: `sent concept v${n.v || 1}`, approved: "approved the concept", changes: "asked for changes" }[n.kind] || "commented" }), el("span", { text: fmtDate(n.at) })]),
     n.text && n.kind !== "submitted" ? el("p", {}, linked(n.text)) : null,
   ]))));
-  if (ccCanTalk() && !drafted && (s !== "Not sent" || notes.length || (admin && !edit))) {
+  if (ccCanTalk() && !drafted && !over && (s !== "Not sent" || notes.length || (admin && !edit))) {
     const ta = el("textarea", { id: "cc-note", maxlength: "1000", style: "min-height:56px", placeholder: admin && s === "In review" ? "Feedback on the concept (needed to send it back)" : "Write a comment…", oninput: (e) => { ccNote = e.target.value; } });
     ta.value = ccNote;
     const canDecide = admin && s === "In review";
@@ -3954,9 +3981,7 @@ function renderCutUpload() {
   } else {
     // The export rule always shows, before every upload.
     $("cut-hint").replaceChildren(...[
-      el("span", { class: "rule" }, [el("b", { text: "Best format: " }), "H.264 MP4 at 1080p, up to 3 GB."]),
-      s === "In review" ? el("span", { text: " Sent for review. Wrong file? You can still replace it." }) : null,
-      c ? el("span", { text: ` v${c.v + 1} replaces v${c.v}.` }) : null,
+      el("span", { class: "rule" }, ["H.264 MP4, 1080p, up to 3 GB"]),
     ].filter(Boolean));
   }
 }
@@ -4109,6 +4134,15 @@ function summaryRows(dl, pairs) {
   dl.replaceChildren(...pairs.filter(([, v]) => v != null && v !== "").flatMap(([k, v]) => [el("dt", { text: k }), el("dd", {}, v instanceof Node ? v : String(v))]));
 }
 
+function renderLook() {
+  const d = editing, vw = isViewer(), ff = d && (d.deliveryFiles || []).find(isFontFile);
+  const show = mode === "edit" && !!d && d.category === "lyric" && (vw || (st(d) === "Approved" && !!(norm(d.colours) || norm(d.font) || ff)));
+  $("look-top").hidden = !show; if (!show) return;
+  $("look-colours").replaceChildren(norm(d.colours) ? swatches(d.colours) : el("span", { class: "muted small", text: vw ? ASK_MAXINE("colours") : "Not added yet." }));
+  $("look-font").hidden = !needsLook(d) || (!norm(d.font) && !vw && !ff);
+  $("look-font").replaceChildren(...(norm(d.font) ? ["Font: ", el("b", { text: d.font })] : vw ? [el("span", { class: "muted", text: ASK_MAXINE("font") })] : []),
+    ff ? fileLink(ff, { class: "vlink", text: "Download the font file ↓", style: "margin-left:8px" }) : "");
+}
 function openDialog(m, v = null) {
   rtEdit = -1;
   mode = m; editing = m === "edit" ? v : null; deleteArmed = false;
@@ -4146,7 +4180,7 @@ function openDialog(m, v = null) {
   $("f-final").value = d.finalLink || "";
   $("f-project").value = d.projectLink || "";
   $("f-concept").checked = m === "edit" ? !!d.conceptNeeded || (d.category === "lyric" && !lyricDone()) : true;
-  ccW = null; ccNote = ""; lateOpen = false; ccOpen = false;
+  ccW = null; ccNote = ""; lateOpen = false; ccOpen = false; rtOpen = false; pastOpen = false; dirtyForm = false;
   cutErr = null;
   pendingCut = null; pendingSlides = []; cmFilter = "current"; draft = { pin: null, draw: [] }; markMode = ""; shownNote = null;
   stage.classList.remove("marking"); $("qmenu").hidden = true; $("cm-pin").setAttribute("aria-pressed", "false"); $("cm-draw").setAttribute("aria-pressed", "false"); $("cm-clear").hidden = true;
@@ -4172,16 +4206,8 @@ function openDialog(m, v = null) {
   $("brief-view").hidden = !contributorEdit || isViewer();
   $("fs-delivery").hidden = !(canEditDelivery || m !== "edit");
   // Lyric videos: colours sit at the top for anyone just looking (lights, projection); their files are under Final videos.
-  $("delivery-view").hidden = !$("fs-delivery").hidden || d.category === "lyric";
-  { const showLook = m === "edit" && d.category === "lyric" && $("fs-delivery").hidden;
-    $("look-top").hidden = !showLook;
-    if (showLook) {
-      const vw = isViewer(), ff = (d.deliveryFiles || []).find(isFontFile);
-      $("look-colours").replaceChildren(norm(d.colours) ? swatches(d.colours) : el("span", { class: "muted small", text: vw ? ASK_MAXINE("colours") : "Not added yet." }));
-      $("look-font").hidden = !needsLook(d) || (!norm(d.font) && !vw && !ff);
-      $("look-font").replaceChildren(...(norm(d.font) ? ["Font: ", el("b", { text: d.font })] : vw ? [el("span", { class: "muted", text: ASK_MAXINE("font") })] : []),
-        ff ? fileLink(ff, { class: "vlink", text: "Download the font file ↓", style: "margin-left:8px" }) : "");
-    } }
+  $("delivery-view").hidden = true;   // the Final video card at the top covers it
+  renderLook();
   $("bup-wrap").hidden = true;   // brief files removed; the reference link covers it
   $("bfiles-field").hidden = !(d.briefFiles || []).length;
   $("dup-wrap").hidden = !assets || !canEditDelivery;
@@ -4197,10 +4223,9 @@ function openDialog(m, v = null) {
       ["Type", d.category === "other" && d.subtype ? d.subtype : d.category === "lyric" && d.songType ? lyricKind(d) : CAT[d.category]?.label],
       ["Event", d.event ? d.event + (d.event === "Power Conference" && d.night ? ` · ${d.night}` : "") : ""],
       ["Recap / teaser", d.purpose || ""],
-      ["Year", d.year || ""],
       ["Editors", editorsText(d)],
       ["Due", d.dueDate ? fmtDate(d.dueDate) : "No due date"],
-      ["Brief", d.brief || "No written brief. Ask a media head if anything is unclear."],
+      ["Brief", d.brief || "No written brief"],
       ["Reference", validUrl(d.refLink) ? el("a", { class: "vlink", href: d.refLink, target: "_blank", rel: "noopener noreferrer", text: "Open reference ↗" }) : ""],
     ]);
     fileList($("brief-files-view"), bFiles, false, () => {});
@@ -4218,13 +4243,11 @@ function openDialog(m, v = null) {
   $("cm-tc").value = ""; $("cm-text").value = ""; $("cm-err").textContent = "";
   renderFeedback();
 
-  $("drive-hint").textContent = d.category === "lyric" ? "Lyric videos are saved on the church server only, no Drive link needed."
-    : validUrl(settings.driveFolder) || folderLink(d.category) ? "Upload the final video to your category folder (Open folder, in the name box above), then paste its share link here."
-    : "Upload the final video to Google Drive, set sharing to the media team, then paste the link here.";
+  $("drive-hint").textContent = "";
   // Drive upload uses LifeGen's own Google app, which Google hasn't "verified" (that needs a paid security review).
   // The warning is expected; say so up front so editors don't think something's wrong.
   renderDriveAcct();
-  if (!DRIVE.ready && window.LIFEGEN_GOOGLE_CLIENT_ID && !/PASTE/.test(window.LIFEGEN_GOOGLE_CLIENT_ID)) $("drive-hint").textContent += " First time using Upload to Drive? Google will say it “hasn't verified this app”. That's normal for our own dashboard: tap Advanced › Go to lifegenvideo.my, then Continue and tick to allow Drive.";
+  if (!DRIVE.ready && window.LIFEGEN_GOOGLE_CLIENT_ID && !/PASTE/.test(window.LIFEGEN_GOOGLE_CLIENT_ID)) $("drive-hint").textContent = "First time using Upload to Drive? Google will say it “hasn't verified this app”. That's normal for our own dashboard: tap Advanced › Go to lifegenvideo.my, then Continue and tick to allow Drive.";
 
   // footer
   $("f-delete").hidden = !(admin && m === "edit" && canWrite);
@@ -4241,7 +4264,7 @@ function openDialog(m, v = null) {
   save.dataset.base = save.textContent; save.dataset.baseHidden = save.hidden ? "1" : "0"; save.dataset.cc = "";
   save2.dataset.baseHidden = save2.hidden ? "1" : "0";
 
-  $("f-meta").textContent = m === "edit" && d.createdAt
+  $("f-meta").textContent = m === "edit" && admin && d.createdAt
     ? `Added ${fmtDate(d.createdAt)}${d.source === "sheet-import" ? " from the old lyric tracker sheet" : ""}${d.updatedAt && d.updatedAt !== d.createdAt ? ` · last changed ${fmtDate(d.updatedAt)}` : ""}.` : "";
 
   renderEditorChips(); renderBFiles(); renderDFiles(); colourPreview(); syncCatFields();
@@ -4249,18 +4272,22 @@ function openDialog(m, v = null) {
   setVideoAddress(m === "edit" && editing && editing.id ? editing.id : null);
   renderPlayer(); renderFeedback(); renderHeader(); lnSummary(); renderChecklist(); renderRatios(); renderConcept(true);
   $("dlg-kicker").hidden = m !== "edit";   // new briefs and new videos just show the big title
-  $("ln-wrap").hidden = m === "brief";
-  $("ln-wrap").open = m !== "edit" || (!contributorEdit && st(d) === "Approved" && !finalDone(d) && d.source !== "sheet-import");   // editors get the checklist at the top instead
+  $("ln-wrap").hidden = m === "brief" || $("fs-delivery").hidden || (m === "edit" && isViewer());
+  $("ln-wrap").open = m !== "edit";   // the checklist at the top covers what's missing
   $("ln-title").textContent = "Hand-in details";
-  if (isViewer() && m === "edit") {
-    // View-only: lyric videos, openings and overtures show their files under Final videos; others show the final video here.
-    $("ln-wrap").hidden = d.category === "lyric" || NIGHT_CATS.includes(d.category);
-    $("ln-wrap").open = true; $("ln-title").textContent = "Final video"; $("ln-sum").textContent = "";
-  }
   sizeStage(); requestAnimationFrame(sizeStage);
   if (m !== "edit") $("f-title").focus();
 }
-$("later-btn").onclick = () => { lateOpen = !lateOpen; if (lateOpen) $("ln-wrap").open = true; renderStage(); };
+["bd-wrap", "ln-wrap"].forEach((id) => $(id).addEventListener("toggle", () => {
+  if (!dlg.open || mode !== "edit" || !editing) return;
+  if ($(id).open) dirtyForm = true;
+  if (id === "bd-wrap") pastOpen = $(id).open;
+  renderStage();
+}));
+$("f-dupload").addEventListener("change", () => { dirtyForm = true; renderStage(); });
+$("f-dfiles").addEventListener("click", (e) => { if (e.target.closest("button")) { dirtyForm = true; renderStage(); } });
+$("later-ok").onclick = () => $("btn-approve").click();
+$("later-btn").onclick = () => { if (editing && st(editing) === "Approved") { pastOpen = !pastOpen; renderStage(); return; } lateOpen = !lateOpen; if (lateOpen) $("ln-wrap").open = true; renderStage(); };
 $("btn-brief").onclick = () => openDialog("brief");
 $("btn-log").onclick = () => { if (asAdmin()) openDialog("log"); };
 document.querySelectorAll("[data-newbrief]").forEach((b) => (b.onclick = () => openDialog("brief", { category: b.dataset.newbrief })));
@@ -7094,7 +7121,7 @@ async function checkFinalReminders() {
   if (!socialOnly) db.collection("videos").limit(1000).onSnapshot((snap) => {
     if (!snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); if (canWrite) notice(""); setTimeout(checkFinalReminders, 3000); }
     allVideos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); applyDemo();
-    if (editing) { const fresh = videos.find((v) => v.id === editing.id); if (fresh) { editing = fresh; if (dlg.open) { renderPlayer(); renderFeedback(); renderHeader(); renderSlides(); renderChecklist(); renderRatios(); renderConcept(); renderCutUpload(); } } }
+    if (editing) { const fresh = videos.find((v) => v.id === editing.id); if (fresh) { editing = fresh; if (dlg.open) { renderPlayer(); renderFeedback(); renderHeader(); renderSlides(); renderChecklist(); renderRatios(); renderLook(); renderConcept(); renderCutUpload(); } } }
     noteCompletions();
     render();
     openPendingVideo();
