@@ -2141,6 +2141,7 @@ function nasPath(v) {
 const needsNas = (v) => !(v.category === "other" && v.platform !== "YouTube");
 const needsHdd = (v) => v.category === "recap" && BIG_EVENTS.includes(v.event);   // event videos (recaps, promos, teasers) for big events only
 // Lyric videos live on the server (NAS) only. Everything else: the final video goes to Google Drive.
+const blankVer = (r) => r.status !== "requested" && !validUrl(r.link);   // a leftover row with nothing to open
 const hasFinalVersion = (v) => (v.ratios || []).some((r) => r.status !== "requested" && validUrl(r.link));
 const finalDone = (v) => (v.category === "lyric" ? !!v.nasBackup && hasFinalVersion(v) : validUrl(v.finalLink));
 function finalStepText(v) {
@@ -2730,7 +2731,7 @@ function fillScreenSelects() {
 function ratioChips(v) {
   const chips = [];
   if (validUrl(v.finalLink)) chips.push(el("span", { class: "rchip", title: "Main export", text: "Main screen" }));
-  for (const r of v.ratios || []) chips.push(el("span", { class: "rchip" + (r.status === "requested" ? " req" : ""), title: [r.res, r.label, r.event, r.year, r.status === "requested" ? "requested" : ""].filter(Boolean).join(" · "), text: r.ratio + (r.status === "requested" ? " ?" : "") }));
+  for (const r of (v.ratios || []).filter((x) => !blankVer(x))) chips.push(el("span", { class: "rchip" + (r.status === "requested" ? " req" : ""), title: [r.res, r.label, r.event, r.year, r.status === "requested" ? "requested" : ""].filter(Boolean).join(" · "), text: r.ratio + (r.status === "requested" ? " ?" : "") }));
   return chips.length ? el("div", {}, chips) : el("span", { class: "missing", text: "—" });
 }
 fillScreenSelects();
@@ -2739,7 +2740,7 @@ $("rt-ratio").addEventListener("change", () => { $("rt-res").value = resFor($("r
 $("rt-res").value = resFor($("rt-ratio").value);
 let rtEdit = -1;   // index of the version an admin is editing
 // The finished video, first thing on the page for everyone. Songs, openings and overtures use the Final videos list instead.
-const rtCat = (d) => d.category === "lyric" || NIGHT_CATS.includes(d.category) || (d.category === "presentation" && (d.ratios || []).length > 0);
+const rtCat = (d) => d.category === "lyric" || NIGHT_CATS.includes(d.category) || (d.category === "presentation" && (d.ratios || []).some((r) => !blankVer(r)));
 function renderFinal() {
   const d = editing, show = mode === "edit" && !!d && validUrl(d.finalLink) && !rtCat(d) && (isViewer() || st(d) === "Approved");
   $("fin-top").hidden = !show; if (!show) return;
@@ -2767,9 +2768,9 @@ function renderRatios() {
   
   const all = Array.isArray(d.ratios) ? d.ratios : [], admin = asAdmin(), mine = isMine(d), vw = isViewer();
   // View-only people see the versions that exist, not the ones still requested from the editor.
-  const list = vw ? all.filter((r) => r.status !== "requested") : all;
+  const list = vw ? all.filter((r) => r.status !== "requested") : all, shown = list.filter((r) => !blankVer(r));   // rows keep their place in the saved list
   const canAdd = canWrite && (admin || mine);
-  $("rt-count").textContent = list.length ? plural(list.length, "video") : "";
+  $("rt-count").textContent = shown.length ? plural(shown.length, "video") : "";
   // Openings and overtures already have their main video in the checklist: start the form on the next screen.
   if (d.category !== "lyric" && /main screen/i.test($("rt-ratio").value) && screensList().length > 1) { $("rt-ratio").value = screensList()[1]; $("rt-res").value = resFor(screensList()[1]); }
   $("rt-upload").textContent = chooseText(d);
@@ -2783,14 +2784,15 @@ function renderRatios() {
       fl ? el("a", { class: "vlink", href: fl, target: "_blank", rel: "noopener noreferrer", text: exact ? " Open this folder ↗" : ` Open the ${DRIVE_FOLDERS[d.category] || "Drive"} folder ↗`, style: "margin-left:6px" }) : ""); }
   const tools = canAdd && rtOpen;
   $("rt-more").hidden = !canAdd; $("rt-more").textContent = rtOpen ? "Done" : "Add or edit";
-  $("rt-folder").hidden = !(tools || (vw && list.length)); $("rt-add").hidden = !tools; $("rt-request").hidden = $("rt-edit").hidden = !admin;
+  $("rt-folder").hidden = !(tools || (vw && shown.length)); $("rt-add").hidden = !tools; $("rt-request").hidden = $("rt-edit").hidden = !admin;
   $("rt-list").replaceChildren(...[
     validUrl(d.finalLink) ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip", text: "Main screen" }), el("a", { class: "vlink", href: d.finalLink, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" })])
-      : !lyric ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip req", text: "Main screen" }),
+      : !lyric && (vw || st(d) !== "Approved") ? el("div", { class: "rtrow" }, [el("span", { class: "small strong", text: videoTitle(d) + " · main video" }), el("span", { class: "grow" }), el("span", { class: "rchip req", text: "Main screen" }),
           canAdd && !(DRIVE.busy && DRIVE.busy.id === d.id) ? el("button", { class: "btn sm", type: "button", text: chooseText(d), onclick: () => startDriveUpload(d) }) : el("span", { class: "small muted", text: vw ? "Not uploaded yet. Ping Maxine if you need it." : "Not uploaded yet" })]) : null,
     ...versionOrder(list).map((i) => {
       const r = list[i];
       const req = r.status === "requested";
+      if (blankVer(r)) return null;
       if (i === rtEdit && canAdd) return ratioEditor(list, i);
       const meta = [videoTitle(d), r.year, r.label, r.event && r.event !== "Regular Service" ? r.event : ""].filter(Boolean).join(" · ");
       const pillText = r.ratio + (r.res && !String(r.ratio).includes(r.res) ? " · " + r.res : "");
@@ -2810,10 +2812,10 @@ function renderRatios() {
         el("span", { class: "rchip" + (req ? " req" : ""), text: pillText }),
         req ? (linkIn || el("span", { class: "pill p-changes", text: "Requested" })) : validUrl(r.link) ? el("a", { class: "vlink", href: r.link, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" }) : null,
         tools ? el("button", { class: "btn quiet sm", type: "button", text: "Edit", onclick: () => { rtEdit = i; renderRatios(); } }) : null,
-        tools && admin ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { if (confirm(`Remove this final video of ${videoTitle(d)}?`)) saveRatios(list.filter((_, j) => j !== i)); } }) : null,
+        tools && (admin || (!req && key(r.by) === key(myName()))) ? el("button", { class: "btn quiet sm", type: "button", text: "Remove", onclick: () => { if (confirm(`Remove “${meta}” (${r.ratio}) from the dashboard?\n\nThe file in Google Drive stays where it is.`)) saveRatios(list.filter((_, j) => j !== i)); } }) : null,
       ]);
     }),
-    !list.length && !validUrl(d.finalLink) && lyric ? el("p", { class: "hint", text: vw ? ASK_MAXINE("final video") : "No final videos yet." }) : null,
+    !shown.length && !validUrl(d.finalLink) && (lyric || (!vw && st(d) === "Approved")) ? el("p", { class: "hint", text: vw ? ASK_MAXINE("final video") : "No final videos yet." }) : null,
   ].filter(Boolean));
 }
 function versionOrder(list) {
@@ -2835,7 +2837,7 @@ function ratioEditor(list, i) {
   const link = el("input", { type: "url", value: r.link || "", placeholder: "Drive link (https://…)", "aria-label": "Drive link", style: "flex:1 1 240px" });
   const save = el("button", { class: "btn sm", type: "button", text: "Save", onclick: async () => {
     const l = link.value.trim();
-    if (l && !validUrl(l)) { $("rt-err").textContent = "Paste a full Drive link starting with https://"; return; }
+    if (l ? !validUrl(l) : r.status !== "requested") { $("rt-err").textContent = l ? "Paste a full Drive link starting with https://" : "Add the Drive link, or tap Remove to take this video off the list."; return; }
     const next = { ...r, ratio: scr.value, res: norm(res.value), label: norm(lab.value), event: ven.value, year: yr.value ? Number(yr.value) : null, link: l };
     if (l && next.status === "requested") Object.assign(next, { status: "done", doneAt: new Date().toISOString() });
     delete next.bpm;
@@ -2848,6 +2850,7 @@ function ratioEditor(list, i) {
   ]);
 }
 async function saveRatios(next) {
+  next = next.filter((r) => !blankVer(r));
   $("rt-err").textContent = "";
   try { await db.doc("videos/" + editing.id).update({ ratios: next, updatedAt: new Date().toISOString() }); editing = { ...editing, ratios: next }; renderRatios(); render(); }
   catch { $("rt-err").textContent = "Couldn't save. Try again."; }
