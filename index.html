@@ -1812,13 +1812,48 @@ function fileLinks(v) {
 
 /* colour names → swatches */
 const NAMED = { "neon blue": "#1f8fff", "neon yellow": "#e4ff1a", "neon green": "#39ff14", "neon pink": "#ff3fa4", "neon orange": "#ff7a1a", "brownish yellow": "#c9a227", "yellow green": "#9acd32", "turquoise": "#30d5c8" };
+// Plain names for picked colours: a hex code is matched to the closest one. The first shade is the swatch for that name.
+const SHADES = {
+  "white": "#ffffff f7f7f5", "black": "#000000 141414", "grey": "#808080 9a9a9a 6b6b6b", "light grey": "#c8c8c8 dedede", "dark grey": "#404040 2c2c2c 555555",
+  "red": "#ff0000 e01b24 d62828", "dark red": "#8b0000 a01010 6e0f14", "light red": "#ff6b6b fd5858", "coral": "#ff7f50 ff8a70", "maroon": "#800020 5c1a2b",
+  "orange": "#ff8800 ff7a00 f28c28", "light orange": "#ffb866 ffc58a", "dark orange": "#cc5500 b84a00", "peach": "#ffd0b0 ffdcc2", "gold": "#d4a017 c9a227 e0b030",
+  "yellow": "#ffdd00 ffff00 ffd21f", "light yellow": "#fff3a0 fbf2c6 f8ffc7 fff7c2", "mustard": "#b8860b a88410", "cream": "#fffdd8 fdf6e3 f8f0dc", "beige": "#e8d9b8 d9c7a0 e5d3b3",
+  "brown": "#7b4a22 8b5a2b 5e3818", "light brown": "#b5835a c49a6c", "dark brown": "#3e2412 4a2c17",
+  "green": "#1fa030 008000 3d853e 1d870d 2eb84a", "light green": "#90ee90 c0e2bb a8e6a1 7ddc86", "dark green": "#0b4a1c 064420 14532d", "lime green": "#9be015 7fff00 b4f000", "olive green": "#708238 5b6b20", "mint green": "#aaf0d1 98f5d0 c2f5e0", "neon green": "#39ff14",
+  "teal": "#008080 0f766e 1f8a8a", "turquoise": "#30d5c8 40e0d0 1cc5bd", "cyan": "#38e8ff 00ffff 22d3ee", "light cyan": "#c4f7ff b0f2fa",
+  "sky blue": "#5bb8f5 3db5ff 87ceeb 4fb0f0", "light blue": "#a5d0f7 add8e6 75aaff bcdcff", "blue": "#0000ff 1f5fe0 2563eb 3b6fe8 0050d0", "dark blue": "#0b2a6b 1c5a7a 00008b 123a7a 1e3a8a", "navy blue": "#0a1a3c 000050 101b3b",
+  "purple": "#8000c0 800080 7c3aed 6a2fb0", "light purple": "#b794f4 c4a5f5 a98be8", "dark purple": "#3b0a57 2e1065 4a1370", "lavender": "#dccff7 e6e0fa", "magenta": "#ff00ff d61fc0 c026d3",
+  "pink": "#ff8fc0 ff69b4 f77fb0", "light pink": "#ffc9de ffd9e6 ffb6c1", "hot pink": "#ff3fa4 ff1493 f0268c", "dark pink": "#c2185b b0245f",
+};
+const shadeLab = (h) => {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+};
+const SHADE_LABS = Object.entries(SHADES).flatMap(([n, v]) => v.split(" ").map((h) => [n, shadeLab("#" + h.replace("#", ""))]));
+function hexName(hex) {
+  let h = String(hex).toLowerCase(); if (/^#[0-9a-f]{3}$/.test(h)) h = "#" + [...h.slice(1)].map((c) => c + c).join("");
+  if (!/^#[0-9a-f]{6}$/.test(h)) return hex;
+  const p = shadeLab(h); let best = "", d = 9;
+  for (const [n, q] of SHADE_LABS) { const e = (p[0] - q[0]) ** 2 + 2 * ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2); if (e < d) { d = e; best = n; } }
+  return best;
+}
+// "#ff3fa4, white" → "Hot pink, white". Anything typed as words stays as it is.
+function colourNames(text) {
+  const t = String(text || ""); if (!/#[0-9a-f]{3,6}\b/i.test(t)) return t;
+  const seen = new Set(), out = [];
+  for (const p of t.split(",").map(norm).filter(Boolean)) { const n = p.replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi, hexName); if (!seen.has(key(n))) { seen.add(key(n)); out.push(n); } }
+  const x = out.join(", "); return x.charAt(0).toUpperCase() + x.slice(1);
+}
 function colourCss(raw) {
   const s = key(raw).replace(/[()]/g, "").trim();
   if (!s) return null;
   if (/colou?rful/.test(s)) return "conic-gradient(#ff4d6d, #ffbe0b, #3ddc97, #3a86ff, #8338ec, #ff4d6d)";
   if (NAMED[s]) return NAMED[s];
   if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(s)) return s;
+  if (SHADES[s] && s.includes(" ")) return SHADES[s].split(" ")[0];
   const m = s.match(/^(light|dark|neon|pastel)\s+(.+)$/);
+  if (m && m[1] === "pastel" && SHADES["light " + m[2]]) return SHADES["light " + m[2]].split(" ")[0];
   const base = m ? m[2].replace(/\s+/g, "") : s.replace(/\s+/g, "");
   if (!CSS.supports("color", base)) return null;
   if (!m) return base;
@@ -1830,8 +1865,8 @@ function swatches(text, showText = true) {
   const parts = String(text || "").split(/[,/+]|\band\b/).map(norm).filter(Boolean);
   if (!parts.length) return el("span", { class: "missing", text: "—" });
   return el("div", { class: "swatches" }, [
-    ...parts.map((p) => { const c = colourCss(p); return c ? el("span", { class: "sw", title: p, style: `background:${c}` }) : null; }),
-    showText ? el("span", { class: "swtext", text: parts.join(", ") }) : null,
+    ...parts.map((p) => { const c = colourCss(p); return c ? el("span", { class: "sw", title: colourNames(p), style: `background:${c}` }) : null; }),
+    showText ? el("span", { class: "swtext", text: colourNames(parts.join(", ")) }) : null,
   ]);
 }
 
@@ -2190,7 +2225,7 @@ const SEARCH_ALIASES = { pc: "power conference", pf: "power festival", tg: "trib
 const unDot = (t) => String(t || "").toLowerCase().replace(/\b(?:\p{L}\.){2,}(?:\p{L}\b)?/gu, (m) => m.replace(/\./g, ""));
 const searchWords = (q) => unDot(q).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
 function searchHay(v) {
-  return [videoTitle(v), v.title, v.event, v.year, v.night, purposeLabel(v.purpose), CAT[v.category]?.label, CAT[v.category]?.plural, v.category === "lyric" ? lyricKind(v) : "", v.subtype, v.channel, v.platform, editorsText(v), v.colours, v.font]
+  return [videoTitle(v), v.title, v.event, v.year, v.night, purposeLabel(v.purpose), CAT[v.category]?.label, CAT[v.category]?.plural, v.category === "lyric" ? lyricKind(v) : "", v.subtype, v.channel, v.platform, editorsText(v), colourNames(v.colours), v.font]
     .filter(Boolean).map(unDot).join(" ").replace(/[^\p{L}\p{N}\s]/gu, " ");
 }
 function matchesSearch(v, q) {
@@ -2519,7 +2554,7 @@ function ckAction(d, k) {
   }
   if (k === "colours" || k === "font") {
     const inp = el("input", { class: "ckinput", placeholder: k === "colours" ? "e.g. Pink, black, white" : "e.g. Montserrat ExtraBold", maxlength: k === "colours" ? 200 : 120, "aria-label": k === "colours" ? "Colours" : "Font name" });
-    const save = () => { const v = norm(inp.value); if (v) quick({ [k]: v }, k === "colours" ? "Colours saved" : "Font saved"); };
+    const save = () => { const v = k === "colours" ? colourNames(norm(inp.value)) : norm(inp.value); if (v) quick({ [k]: v }, k === "colours" ? "Colours saved" : "Font saved"); };
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } });
     return wrap([inp, el("button", { class: "btn sm line", type: "button", text: "Save", onclick: save })]);
   }
@@ -4131,7 +4166,8 @@ $("f-dupload").addEventListener("change", (e) => uploadInto(e.target, dFiles, re
 function colourPreview() { $("f-colour-preview").replaceChildren(swatches($("f-colours").value, false)); }
 $("f-colours").addEventListener("input", colourPreview);
 $("f-colourful").onclick = () => { const c = norm($("f-colours").value); if (/colou?rful/i.test(c)) return; $("f-colours").value = c ? `${c}, Colourful` : "Colourful"; colourPreview(); };
-$("f-colour-pick").addEventListener("change", (e) => { const c = norm($("f-colours").value); $("f-colours").value = c ? `${c}, ${e.target.value}` : e.target.value; colourPreview(); });
+$("f-colour-pick").addEventListener("change", (e) => { const c = norm($("f-colours").value); const n = hexName(e.target.value); if (!c.split(",").some((x) => key(x) === n)) $("f-colours").value = c ? `${c}, ${n}` : n.charAt(0).toUpperCase() + n.slice(1); colourPreview(); });
+$("f-colours").addEventListener("change", () => { $("f-colours").value = colourNames($("f-colours").value); colourPreview(); });   // a pasted code becomes a name too
 
 function summaryRows(dl, pairs) {
   dl.replaceChildren(...pairs.filter(([, v]) => v != null && v !== "").flatMap(([k, v]) => [el("dt", { text: k }), el("dd", {}, v instanceof Node ? v : String(v))]));
@@ -4193,7 +4229,7 @@ function openDialog(m, v = null) {
   $("bd-wrap").hidden = contributorEdit;
   $("bd-wrap").open = m !== "edit";
   $("bd-sum").textContent = m === "edit" ? [editorsText(d), d.dueDate ? "due " + fmtDate(d.dueDate) : "no due date"].join(" · ") : "";
-  $("f-colours").value = d.colours || "";
+  $("f-colours").value = colourNames(d.colours);
   $("f-font").value = d.font || "";
   $("f-remarks").value = d.remarks || "";
   formEditors = editorsOf(d);
@@ -4326,7 +4362,7 @@ function collect() {
   if (canEditDelivery || mode !== "edit") Object.assign(out, {
     finalLink: $("f-final").value.trim(), projectLink: $("f-project").value.trim(),
     nasBackup: $("f-nas").checked, hddBackup: $("f-hdd").checked,
-    colours: cat === "lyric" || (editing && editing.category === "lyric") ? norm($("f-colours").value) : "",
+    colours: cat === "lyric" || (editing && editing.category === "lyric") ? (editing && norm($("f-colours").value) === colourNames(editing.colours) ? editing.colours || "" : norm($("f-colours").value)) : "",   // untouched: keep the exact shade
     font: cat === "lyric" || (editing && editing.category === "lyric") ? norm($("f-font").value) : "",
     remarks: $("f-remarks").value.trim(),
     deliveryFiles: dFiles.filter((f) => f.id).map(({ id, name, contentType, size }) => ({ id, name, contentType: contentType || "", size: size || 0 })),
@@ -4549,7 +4585,7 @@ async function exportSheet() {
     ["Final video link", (v) => v.finalLink || ""],
     ["Project file link", (v) => v.projectLink || ""],
     ["Reference link", (v) => v.refLink || ""],
-    ["Colours", (v) => v.colours || ""],
+    ["Colours", (v) => colourNames(v.colours)],
     ["Font", (v) => v.font || ""],
     ["ProPresenter screenshots", (v) => (Array.isArray(v.slides) ? v.slides.length : 0)],
     ["Final videos", (v) => (Array.isArray(v.ratios) ? v.ratios.map((r) => [r.ratio, r.label, r.year, r.event].filter(Boolean).join(" · ") + (r.link ? " " + r.link : r.status !== "done" ? " (requested)" : "")).join(" | ") : "")],
