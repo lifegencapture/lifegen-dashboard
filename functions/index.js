@@ -211,12 +211,12 @@ async function rosterReminders(db) {
 }
 
 // Serving reminders (social team), from the Google Sheet: Monday 9am "you're on this week",
-// 7pm the day before "you're on tomorrow". Bell + phone notification (social alerts skip Telegram).
+// Wednesday 9am "reset the group chat" for the directors, 7pm the day before "you're on tomorrow". Bell + phone notification (social alerts skip Telegram).
 const { buildServeReminders } = require("./serve.js");
 async function serveReminders(db, force) {
   const now = new Date(Date.now() + 8 * 3600e3);   // Malaysia time
-  const today = now.toISOString().slice(0, 10), hour = now.getUTCHours(), monday = now.getUTCDay() === 1;
-  const modes = force ? [force] : [...(monday && hour === 9 ? ["week"] : []), ...(hour === 19 ? ["tomorrow"] : [])];
+  const today = now.toISOString().slice(0, 10), hour = now.getUTCHours(), monday = now.getUTCDay() === 1, wednesday = now.getUTCDay() === 3;
+  const modes = force ? [force] : [...(monday && hour === 9 ? ["week"] : []), ...(wednesday && hour === 9 ? ["director"] : []), ...(hour === 19 ? ["tomorrow"] : [])];
   if (!modes.length) return;
   const people = ((await db.doc("settings/social").get()).data() || {}).people || [];
   const logRef = db.doc("settings/serveReminders"), log = ((await logRef.get()).data() || {}).sent || {};

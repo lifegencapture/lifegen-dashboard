@@ -5,6 +5,7 @@
  * Edits in the sheet are picked up automatically, and next year's tab works the same way.
  *
  *   Monday 9am:      "You're serving this week" for everyone on Mon–Sun.
+ *   Wednesday 9am:   the socmed directors serving in the next 7 days: reset the group chat for their team.
  *   Day before, 7pm: "You're serving tomorrow".
  */
 const SHEET_ID = "1gL2nmJuMsi6jqOCmjCTzWYppAPDeNPRqoUG7GsfL158";
@@ -86,10 +87,20 @@ async function buildServeReminders(today, mode, people) {
   const t = new Date(today + "T00:00:00Z");
   let from, to;
   if (mode === "week") { const back = (t.getUTCDay() + 6) % 7; from = new Date(t - back * 864e5); to = new Date(+from + 6 * 864e5); }
+  else if (mode === "director") { from = t; to = new Date(+t + 6 * 864e5); }   // Wed to Tue, so every service is covered once
   else { from = new Date(+t + 864e5); to = from; }
   const a = from.toISOString().slice(0, 10), b = to.toISOString().slice(0, 10);
   const years = [...new Set([a.slice(0, 4), b.slice(0, 4)])].map(Number);
   const events = (await Promise.all(years.map(readYear))).flat().filter((e) => e.date >= a && e.date <= b).sort((x, y) => x.date.localeCompare(y.date));
+  if (mode === "director") {
+    const team = (e) => Object.entries(e.roles).filter(([r]) => r !== "Socmed director").map(([r, l]) => `${r.replace(/ \(.*\)$/, (x) => (/pre-service/.test(x) ? " (pre-service)" : ""))}: ${l.map((n) => canon(n, people).name).join(" & ")}`).join(", ");
+    const by = new Map();
+    for (const e of events) for (const n of e.roles["Socmed director"] || []) { const { name } = canon(n, people); by.set(name, [...(by.get(name) || []), e]); }
+    return [...by.entries()].map(([name, evs]) => ({
+      name, dates: [...new Set(evs.map((e) => e.date))], title: "Reset the group chat",
+      text: `Hi ${(people.find((x) => x.name === name) || {}).short || name}! You're directing ${evs.map((e) => `${e.name} on ${dayText(e.date)}`).join(" and ")}. Please reset the group chat for your team 🙏 ${evs.map((e) => (evs.length > 1 ? dayText(e.date) + " · " : "") + team(e)).filter(Boolean).join(" | ")}`,
+    }));
+  }
   const per = new Map();   // name → [{ e, role, note, with }]
   for (const e of events) for (const [role, list] of Object.entries(e.roles)) {
     const ppl = list.map((n) => canon(n, people));

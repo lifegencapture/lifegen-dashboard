@@ -60,6 +60,9 @@ exports.draftPlayback = onDocumentWritten(
     if (before.id === cut.id && before.redo === cut.redo && before.v === cut.v) return;
     const bucket = admin.storage().bucket();
     const file = bucket.file("assets/" + name), [meta] = await file.getMetadata(), size = Number(meta.size) || 0;
+    // So "Download" saves the original under its real name (players ignore this).
+    const fname = String(cut.name || "draft.mp4").replace(/[\\/"\r\n]+/g, " ");
+    try { await file.setMetadata({ contentDisposition: `attachment; filename="${fname.replace(/[^\x20-\x7e]+/g, "_")}"; filename*=UTF-8''${encodeURIComponent(fname)}` }); } catch (e) { console.warn("name not set", e.message); }
     const web = await serveFile(size, meta.contentType || "video/mp4", (start, end) => file.createReadStream({ start, end, validation: false })), url = web.url;
     const out = path.join(os.tmpdir(), crypto.randomUUID() + ".mp4"), t0 = Date.now();
     try {
