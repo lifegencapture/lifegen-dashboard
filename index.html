@@ -432,7 +432,7 @@ table.cols { table-layout: fixed; min-width: 760px; }
 table.cols td { overflow-wrap: anywhere; }
 table.cols td.nowrap { white-space: normal; }
 td.zero { color: var(--muted); opacity: 0.45; }
-td.top { font-weight: 800; }
+td.top { font-weight: 800; position: static; z-index: auto; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; }
 tr.letter td { font-family: var(--font-display); font-weight: 900; font-size: 1.05rem; padding: 14px 10px 6px; border-bottom: 1px solid var(--ink); }
 .links { display: flex; gap: 12px; flex-wrap: wrap; }
 .vlink { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); white-space: nowrap; }
@@ -781,7 +781,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   body.sspace .wrap { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
   /* Videos | Social media sits at the very bottom, in thumb reach; the social tabs sit right above it. */
   body.hasspace { --sw: calc(52px + env(safe-area-inset-bottom, 0px)); }
-  body.hasspace .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+  body.hasspace header.top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
   body.hasspace .spacebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 42; height: var(--sw); border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)); }
   body.hasspace .spacebar-in { height: 40px; padding: 3px; gap: 3px; border-radius: 999px; background: var(--panel); max-width: 420px; }
   body.hasspace .spacebar a { flex: 1 1 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; font-size: 0.7rem; letter-spacing: 0.08em; }
@@ -794,7 +794,7 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   /* Notifications: fill the phone's width instead of hanging off the left edge. */
   .bellpanel { position: fixed; left: 12px; right: 12px; width: auto; top: var(--bell-top, 110px); max-height: calc(100dvh - var(--bell-top, 110px) - 24px); z-index: 60; }
   body.sspace .top-in { grid-template-areas: "logo right"; }
-  body.sspace .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+  body.sspace header.top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
   #sviewas button { padding: 5px 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -829,6 +829,23 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 /* Pull down to refresh (home-screen app only; browsers have their own). */
 #ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 9998; width: 38px; height: 38px; margin-left: -19px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #161616); border: 1px solid var(--line, #333); color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: translateY(-60px); opacity: 0; pointer-events: none; font-size: 18px; }
 #ptr.go { color: var(--accent, #d49c77); }
+@media (max-width: 900px) { html { overflow-x: hidden; } }
+/* Phones: wide tables become stacked cards, so nothing needs sideways scrolling and the whole page can be swiped. */
+@media (max-width: 640px) {
+  .scroll:has(> table.pcards) { overflow: visible; }
+  table.pcards, table.pcards tbody { display: block; width: 100%; min-width: 0; }
+  table.pcards thead, table.pcards colgroup { display: none; }
+  table.pcards tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  table.pcards tbody tr:last-child { border-bottom: 0; }
+  table.pcards td { display: block; padding: 0; border: 0; min-width: 0; max-width: 100%; text-align: left; overflow-wrap: anywhere; font-size: 0.84rem; }
+  table.pcards td.pct { order: -1; flex: 0 0 100%; font-weight: 700; font-size: 0.98rem; line-height: 1.35; }
+  table.pcards td.pce { display: none; }
+  table.pcards tr.letter { padding: 16px 0 4px; }
+  table.pcards td[data-l]::before { content: attr(data-l) " "; color: var(--muted); font-weight: 400; }
+  table.pcards .links, table.pcards .missing { white-space: normal; }
+  .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .bcol .bnone { display: none; }
+}
 #ptr.spin span { display: inline-block; animation: ptrspin .7s linear infinite; }
 @keyframes ptrspin { to { transform: rotate(360deg); } }
 </style>
@@ -927,7 +944,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <select id="l-status" aria-label="Filter by status"></select>
         </div>
       </div>
-      <div class="scroll"><table id="l-table">
+      <div class="scroll"><table id="l-table" class="pcards">
         <thead><tr><th>Song</th><th>Type</th><th>Editor</th><th>Colours</th><th>Final videos</th><th>Status</th><th>Files</th></tr></thead>
         <tbody id="l-body"></tbody>
       </table></div>
@@ -958,16 +975,16 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
     </div>
     <div class="panel">
       <div class="label" style="margin-bottom:10px">The team</div>
-      <div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Signed in</th><th class="num">Open</th><th class="num">Approved</th></tr></thead><tbody id="t-roster"></tbody></table></div>
+      <div class="scroll"><table class="pcards"><thead><tr><th>Name</th><th>Role</th><th>Signed in</th><th class="num">Open</th><th class="num">Approved</th></tr></thead><tbody id="t-roster"></tbody></table></div>
     </div>
     <div class="panel">
       <div class="label" style="margin-bottom:10px">By video type</div>
-      <div class="scroll"><table><thead id="ed-cat-head"></thead><tbody id="ed-cat-body"></tbody></table></div>
+      <div class="scroll"><table class="pcards"><thead id="ed-cat-head"></thead><tbody id="ed-cat-body"></tbody></table></div>
     </div>
     <div class="panel">
       <div class="label" style="margin-bottom:4px">By year</div>
       <p class="muted small" style="margin:0 0 10px">Uses each video's event year. Lyric videos from the old tracker sheet have no year yet.</p>
-      <div class="scroll"><table><thead id="ed-yr-head"></thead><tbody id="ed-yr-body"></tbody></table></div>
+      <div class="scroll"><table class="pcards"><thead id="ed-yr-head"></thead><tbody id="ed-yr-body"></tbody></table></div>
     </div>
   </section>
 
@@ -1049,7 +1066,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
       <div><div class="eyebrow label">Social media team</div><h2 class="h2">Team</h2><p class="muted" style="margin:8px 0 0">Who's on the social team, their role, whether they've signed in, and what they're working on.</p></div>
       <div class="headactions"><button class="btn" type="button" id="steam-manage">Manage members</button></div>
     </div>
-    <div class="panel"><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Google account</th><th>PIC of</th><th>Campaign teams</th><th class="num">Open</th><th class="num">Posted</th></tr></thead><tbody id="steam-rows"></tbody></table></div></div>
+    <div class="panel"><div class="scroll"><table class="pcards"><thead><tr><th>Name</th><th>Role</th><th>Google account</th><th>PIC of</th><th>Campaign teams</th><th class="num">Open</th><th class="num">Posted</th></tr></thead><tbody id="steam-rows"></tbody></table></div></div>
   </section>
   <section class="view" id="v-scamps" hidden><div id="scamps-out" class="view" style="gap:22px"></div></section>
 </main>
@@ -2000,8 +2017,8 @@ function route() {
   render();
   xmasUpdate();
   // Keep the open social tab in view on the phone's swipeable bottom bar.
-  const cur = document.querySelector('body.sspace nav.main a[aria-current="page"]');
-  if (cur && innerWidth <= 640) cur.scrollIntoView({ block: "nearest", inline: "center" });
+  const cur = document.querySelector('nav.main a[aria-current="page"]');
+  if (cur && innerWidth <= 900) setTimeout(() => { const n = cur.parentElement; n.scrollLeft += cur.getBoundingClientRect().left + cur.offsetWidth / 2 - n.getBoundingClientRect().left - n.clientWidth / 2; }, 0);   // keep the current tab in view, once its side's tabs are showing
 }
 window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
@@ -2104,6 +2121,7 @@ function render() {
   else if (currentView === "scamps") renderSCamps();
   else if (currentView === "steam") renderSTeam();
   else if (currentView === "sroster") renderSRoster();
+  phoneCards();
 }
 
 function weekLabel() {
@@ -2416,6 +2434,17 @@ function renderHome(admin) {
   }
 }
 
+// Phones show these tables as cards: mark the title, the column names for numbers, and the empty cells to leave out.
+function phoneCards() {
+  document.querySelectorAll("main.wrap > section:not([hidden]) table.pcards").forEach((t) => {
+    const heads = [...t.querySelectorAll("thead th")].map((h) => h.textContent), ti = Math.max(0, heads.indexOf("Video"));
+    t.querySelectorAll("tbody tr:not(.letter)").forEach((tr) => [...tr.children].forEach((td, i) => {
+      td.classList.toggle("pct", i === ti);
+      td.classList.toggle("pce", i !== ti && /^[—–-]?$/.test(td.textContent.trim()) && !td.querySelector("select, input, button, img, .sw"));
+      if (td.classList.contains("num") || heads[i] === "Signed in") td.dataset.l = heads[i] || "";
+    }));
+  });
+}
 function renderLyrics(admin) {
   const qe = qeOn(admin);
   const lyrics = videos.filter((v) => v.category === "lyric");
@@ -2486,7 +2515,7 @@ function renderCat(admin) {
   }
   $("c-out").replaceChildren(...yKeys.map((y) => el("div", { class: "panel" }, [
     el("div", { class: "yearhead", text: y }),
-    el("div", { class: "scroll" }, el("table", { class: "cols" }, [
+    el("div", { class: "scroll" }, el("table", { class: "cols pcards" }, [
       el("colgroup", {}, (cat === "other" ? ["30%", "12%", "20%", "16%", "12%", "10%"] : ["20%", "30%", "10%", "16%", "12%", "12%"]).map((w) => el("col", { style: `width:${w}` }))),
       el("thead", {}, el("tr", {}, [cat === "other" ? "Video" : "Event", cat === "other" ? "Kind" : "Video", cat === "other" ? "Account" : qe ? "Year" : cat === "recap" ? "Type" : NIGHT_CATS.includes(cat) ? "Night" : "Year", "Editor", "Status", "Files"].map((h) => el("th", { text: h })))),
       el("tbody", {}, groups.get(y).sort((a, b) => ord(a) - ord(b) || sortTitle(videoTitle(a)).localeCompare(sortTitle(videoTitle(b)))).map((v) => el("tr", qe ? {} : { class: "click", onclick: () => openDialog("edit", v) }, cat === "other" ? [
@@ -5275,7 +5304,7 @@ function renderSPosts() {
     let l = list.filter((p) => col.s.includes(sStatus(p)));
     if (col.t === "Posted") l = l.sort((a, b) => String(b.postedAt || b.postDate || "").localeCompare(String(a.postedAt || a.postDate || ""))).slice(0, 30);
     return el("div", { class: "bcol" }, [el("div", { class: "bhead" }, [el("b", { text: col.t }), el("span", { class: "muted small", text: String(l.length) })]),
-      ...(l.length ? l.map(bCard) : [el("p", { class: "muted small", style: "margin:4px 2px", text: connected ? "Nothing here." : "Loading…" })])]);
+      ...(l.length ? l.map(bCard) : [el("p", { class: "muted small bnone", style: "margin:4px 2px", text: connected ? "Nothing here." : "Loading…" })])]);
   })),
     (() => {   // archived posts: the same people who can see them on the board can still open them
       const old = allPosts.filter((p) => p.archived && (all || sIsMine(p) || sIsPic(p))).sort(sSort);
@@ -6998,40 +7027,72 @@ const isStandalone = () => matchMedia("(display-mode: standalone)").matches || n
   const show = (d) => { const p = Math.min(d, LIMIT * 1.4); ind.style.transform = `translateY(${p * 0.8 - 20}px) rotate(${p * 3}deg)`; ind.style.opacity = String(Math.min(1, p / 40)); ind.classList.toggle("go", d >= LIMIT); };
   const reset = () => { y0 = null; dy = 0; ind.style.transition = "transform .2s, opacity .2s"; ind.style.transform = "translateY(-60px)"; ind.style.opacity = "0"; ind.classList.remove("go"); setTimeout(() => (ind.style.transition = ""), 220); };
   addEventListener("touchstart", (e) => { y0 = e.touches.length === 1 && scrollY <= 0 && !blocked(e.target) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
-  addEventListener("touchmove", (e) => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy <= 0 || scrollY > 0) { if (dy < 0) reset(); return; } show(dy); }, { passive: true });
+  addEventListener("touchmove", (e) => { if (y0 === null) return; if (swiping) { reset(); return; } dy = e.touches[0].clientY - y0; if (dy <= 0 || scrollY > 0) { if (dy < 0) reset(); return; } show(dy); }, { passive: true });
   addEventListener("touchend", () => { if (y0 === null) return; if (dy >= LIMIT) { ind.classList.add("spin"); ind.style.transform = "translateY(24px)"; setTimeout(() => location.reload(), 150); } else reset(); }, { passive: true });
   addEventListener("touchcancel", reset, { passive: true });
 })();
 // Phones: swipe left for the next tab, right for the one before (Videos and Social media each keep to their own tabs).
+// The page follows the finger; a short flick or a longer drag changes tab, anything less springs back.
+let swiping = false;
 (function swipeTabs() {
-  let x0 = null, y0 = 0, t0 = 0, from = null;
-  const EDGE = 24;   // the phone's own "back" swipe starts at the very edge: leave that alone
-  // Something that scrolls sideways (the posts board, the roster table) scrolls first; at its end, the swipe changes tab.
+  const page = document.querySelector("main.wrap"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let st0 = null, busy = false, raf = 0;
+  // Something that scrolls sideways (the roster table) scrolls first; at its end, the swipe changes tab.
   const canScroll = (t, dir) => { for (let n = t; n && n !== document.body; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) { if (dir > 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 2 : n.scrollLeft > 2) return true; } } return false; };
-  let free = { 1: true, "-1": true };
-  const off = () => { x0 = null; };
-  addEventListener("touchstart", (e) => {
-    off();
+  const neighbour = (dir) => { const tabs = [...document.querySelectorAll("nav.main a")].filter((a) => !a.hidden), i = tabs.findIndex((a) => a.dataset.view === currentView); return i < 0 ? null : tabs[i + dir] || null; };
+  const put = (x, ms, ease) => { page.style.transition = ms ? `transform ${ms}ms ${ease || "ease-out"}` : "none"; page.style.transform = x ? `translate3d(${x}px,0,0)` : "translate3d(0,0,0)"; };
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const clear = () => { cancelAnimationFrame(raf); page.style.transition = page.style.transform = page.style.willChange = ""; swiping = false; };
+  async function settle() { cancelAnimationFrame(raf); busy = true; put(0, 200, "cubic-bezier(.2,.8,.2,1)"); await wait(210); clear(); busy = false; }
+  async function go(a, dir) {
+    busy = true; cancelAnimationFrame(raf);
+    const w = innerWidth, quiet = calm.matches;
+    try {
+      if (!quiet) { put(-dir * w, 130, "ease-out"); await wait(130); }
+      const changed = new Promise((ok) => addEventListener("hashchange", ok, { once: true }));
+      if (a.dataset.view === "sposts") boardF.only = "";
+      if (!quiet) put(dir * w, 0);
+      location.hash = a.getAttribute("href");
+      await Promise.race([changed, wait(400)]);
+      if (!quiet) { page.getBoundingClientRect(); put(0, 230, "cubic-bezier(.2,.8,.2,1)"); await wait(240); }
+    } finally { clear(); busy = false; }
+  }
+  document.addEventListener("touchstart", (e) => {
+    if (swiping && st0 && e.touches.length > 1) { st0 = null; settle(); return; }
+    st0 = null;
     const t = e.target, p = e.touches[0];
-    if (e.touches.length !== 1 || innerWidth > 900 || p.clientX < EDGE || p.clientX > innerWidth - EDGE) return;
-    if (!t.closest || !t.closest("main.wrap") || t.closest("input, textarea, select, video, audio, canvas, [contenteditable]") || document.querySelector("dialog[open]") || !$("bellpanel").hidden) return;
-    free = { 1: !canScroll(t, 1), "-1": !canScroll(t, -1) };
-    x0 = p.clientX; y0 = p.clientY; t0 = Date.now(); from = currentView;
+    // The very left edge is the phone's own "back" swipe: leave that alone.
+    if (busy || e.touches.length !== 1 || innerWidth > 900 || p.clientX < 20 || !t.closest) return;
+    if (t.closest("dialog, .bellpanel, nav.main, .spacebar, input[type=range], canvas, .scrub, [contenteditable]") || document.querySelector("dialog[open]") || !$("bellpanel").hidden) return;
+    if (/^(INPUT|TEXTAREA)$/.test(t.tagName) && t === document.activeElement) return;   // moving the cursor while typing
+    st0 = { x: p.clientX, y: p.clientY, t, from: currentView, mode: "", dx: 0, pts: [[performance.now(), p.clientX]] };
   }, { passive: true });
-  addEventListener("touchmove", (e) => { if (e.touches.length !== 1) off(); }, { passive: true });
-  addEventListener("touchcancel", off, { passive: true });
-  addEventListener("touchend", (e) => {
-    if (x0 === null) return;
-    const p = e.changedTouches[0], dx = p.clientX - x0, dy = p.clientY - y0; off();
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - t0 > 800 || from !== currentView || String(getSelection())) return;
-    const dir = dx < 0 ? 1 : -1;
-    if (!free[dir]) return;
-    const tabs = [...document.querySelectorAll("nav.main a")].filter((a) => !a.hidden), i = tabs.findIndex((a) => a.dataset.view === currentView), next = i < 0 ? null : tabs[i + dir];
-    if (!next) return;
-    if (next.dataset.view === "sposts") boardF.only = "";
-    location.hash = next.getAttribute("href");
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("main.wrap").animate([{ transform: `translateX(${dir * 36}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
-  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!st0) return;
+    const p = e.touches[0], dx = p.clientX - st0.x, dy = p.clientY - st0.y;
+    if (!st0.mode) {
+      if (Math.hypot(dx, dy) < 5) return;
+      const dir = dx < 0 ? 1 : -1;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.1 || !e.cancelable || canScroll(st0.t, dir)) { st0 = null; return; }
+      st0.mode = "swipe"; swiping = true; page.style.willChange = "transform";
+    }
+    if (e.cancelable) e.preventDefault();   // keeps the phone from scrolling the page at the same time
+    st0.dx = dx; st0.pts.push([performance.now(), p.clientX]); if (st0.pts.length > 6) st0.pts.shift();
+    if (calm.matches) return;
+    const x = neighbour(dx < 0 ? 1 : -1) ? dx : dx * 0.25;   // no more tabs that way: it only gives a little
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => put(x, 0));
+  }, { passive: false });
+  const end = (e) => {
+    const s = st0; st0 = null;
+    if (!s || !s.mode) return;
+    const dir = s.dx < 0 ? 1 : -1, a = s.pts[0], b = s.pts[s.pts.length - 1];
+    const speed = performance.now() - b[0] < 80 ? (b[1] - a[1]) / Math.max(1, b[0] - a[0]) : 0;   // px per ms, 0 if the finger stopped
+    const far = Math.abs(s.dx) > innerWidth * 0.22 && speed * -dir > -0.2, flick = Math.abs(s.dx) > 20 && speed * -dir > 0.3;
+    const next = e.type === "touchend" && s.from === currentView && (far || flick) ? neighbour(dir) : null;
+    if (next) go(next, dir); else settle();
+  };
+  document.addEventListener("touchend", end, { passive: true });
+  document.addEventListener("touchcancel", end, { passive: true });
 })();
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let swReg = null, pushOn = false;
