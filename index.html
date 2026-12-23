@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
 <title>LifeGen Media</title>
 <link rel="icon" type="image/png" href="favicon.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
@@ -59,6 +59,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
+  margin: 0;
   background-color: var(--bg); color: var(--ink);
   background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 64px 64px;
@@ -829,7 +830,9 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 /* Pull down to refresh (home-screen app only; browsers have their own). */
 #ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 9998; width: 38px; height: 38px; margin-left: -19px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #161616); border: 1px solid var(--line, #333); color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: translateY(-60px); opacity: 0; pointer-events: none; font-size: 18px; }
 #ptr.go { color: var(--accent, #d49c77); }
-@media (max-width: 900px) { html { overflow-x: hidden; } }
+/* The page waiting beside the screen must not count as width, or phones zoom out to fit it. */
+@media (max-width: 900px) { html { overflow-x: hidden; } body { overflow-x: clip; } }
+.swipeold { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; will-change: transform; }
 /* Phones: wide tables become stacked cards, so nothing needs sideways scrolling and the whole page can be swiped. */
 @media (max-width: 640px) {
   .scroll:has(> table.pcards) { overflow: visible; }
@@ -7032,67 +7035,87 @@ const isStandalone = () => matchMedia("(display-mode: standalone)").matches || n
   addEventListener("touchcancel", reset, { passive: true });
 })();
 // Phones: swipe left for the next tab, right for the one before (Videos and Social media each keep to their own tabs).
-// The page follows the finger; a short flick or a longer drag changes tab, anything less springs back.
+// Both pages move together under the finger, side by side. A short flick or a longer drag changes tab, anything less slides back.
 let swiping = false;
 (function swipeTabs() {
   const page = document.querySelector("main.wrap"), calm = matchMedia("(prefers-reduced-motion: reduce)");
-  let st0 = null, busy = false, raf = 0;
+  const EASE = "cubic-bezier(.22,.8,.3,1)";
+  let s = null, busy = false, raf = 0;
   // Something that scrolls sideways (the roster table) scrolls first; at its end, the swipe changes tab.
   const canScroll = (t, dir) => { for (let n = t; n && n !== document.body; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) { if (dir > 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 2 : n.scrollLeft > 2) return true; } } return false; };
   const neighbour = (dir) => { const tabs = [...document.querySelectorAll("nav.main a")].filter((a) => !a.hidden), i = tabs.findIndex((a) => a.dataset.view === currentView); return i < 0 ? null : tabs[i + dir] || null; };
-  const put = (x, ms, ease) => { page.style.transition = ms ? `transform ${ms}ms ${ease || "ease-out"}` : "none"; page.style.transform = x ? `translate3d(${x}px,0,0)` : "translate3d(0,0,0)"; };
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  const clear = () => { cancelAnimationFrame(raf); page.style.transition = page.style.transform = page.style.willChange = ""; swiping = false; };
-  async function settle() { cancelAnimationFrame(raf); busy = true; put(0, 200, "cubic-bezier(.2,.8,.2,1)"); await wait(210); clear(); busy = false; }
-  async function go(a, dir) {
-    busy = true; cancelAnimationFrame(raf);
-    const w = innerWidth, quiet = calm.matches;
-    try {
-      if (!quiet) { put(-dir * w, 130, "ease-out"); await wait(130); }
-      const changed = new Promise((ok) => addEventListener("hashchange", ok, { once: true }));
-      if (a.dataset.view === "sposts") boardF.only = "";
-      if (!quiet) put(dir * w, 0);
-      location.hash = a.getAttribute("href");
-      await Promise.race([changed, wait(400)]);
-      if (!quiet) { page.getBoundingClientRect(); put(0, 230, "cubic-bezier(.2,.8,.2,1)"); await wait(240); }
-    } finally { clear(); busy = false; }
+  const put = (n, x, ms) => { n.style.transition = ms ? `transform ${ms}ms ${EASE}` : "none"; n.style.transform = `translate3d(${x}px,0,0)`; };
+  // x = how far the finger has moved the pair
+  const place = (g, x, ms) => { if (g.old) { put(g.old, x, ms); put(page, g.dir * g.w + x, ms); } else put(page, x, ms); };
+  // A still picture of the page being left slides away while the real next page slides in beside it.
+  function begin(g) {
+    swiping = true; page.style.willChange = "transform";
+    g.next = neighbour(g.dir); g.w = innerWidth;
+    if (!g.next || calm.matches) return;
+    g.url = location.hash || "#home"; g.y = scrollY;
+    const box = document.createElement("div"), copy = page.cloneNode(false), top = page.getBoundingClientRect().top;
+    for (const c of page.children) if (!c.hidden) copy.append(c.cloneNode(true));
+    box.className = "swipeold"; box.setAttribute("aria-hidden", "true"); box.inert = true;
+    copy.style.transform = copy.style.transition = ""; copy.style.marginTop = `${top}px`;
+    box.append(copy); document.body.append(box); g.old = box;
+    if (g.next.dataset.view === "sposts") boardF.only = "";
+    put(page, g.dir * g.w, 0);
+    history.replaceState(null, "", g.next.getAttribute("href")); route(); scrollTo(0, 0);
   }
+  async function finish(g, change) {
+    busy = true; cancelAnimationFrame(raf);
+    try {
+      if (g.next && !g.old) { if (change) location.hash = g.next.getAttribute("href"); return; }   // reduced motion: just change
+      const left = change ? g.w - Math.abs(g.x) : Math.abs(g.x), ms = Math.round(Math.max(140, Math.min(260, left * 0.9)));
+      place(g, change ? -g.dir * g.w : 0, ms); await wait(ms + 20);
+      if (!g.old) return;
+      history.replaceState(null, "", g.url);
+      if (change) history.pushState(null, "", g.next.getAttribute("href"));   // so the phone's back button still works
+      else { route(); page.style.transition = page.style.transform = ""; scrollTo(0, g.y); }
+    } finally {
+      page.style.transition = page.style.transform = page.style.willChange = "";
+      if (g.old) g.old.remove();
+      swiping = false; busy = false;
+    }
+  }
+  const move = (e) => {
+    const g = s; if (!g) return;
+    if (e.touches.length > 1) { drop(); if (g.dir) finish(g, false); return; }
+    const p = e.touches[0], dx = p.clientX - g.x0, dy = p.clientY - g.y0;
+    if (!g.dir) {
+      if (Math.hypot(dx, dy) < 5) return;
+      const dir = dx < 0 ? 1 : -1;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.1 || !e.cancelable || canScroll(g.t, dir)) { drop(); return; }
+      e.preventDefault(); g.dir = dir; begin(g);
+    }
+    if (e.cancelable) e.preventDefault();   // keeps the phone from scrolling the page at the same time
+    g.x = g.dir > 0 ? Math.min(0, dx) : Math.max(0, dx);
+    if (!g.next) g.x *= 0.25;   // no more tabs that way: it only gives a little
+    g.pts.push([performance.now(), p.clientX]); if (g.pts.length > 6) g.pts.shift();
+    if (calm.matches) return;
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => place(g, g.x, 0));
+  };
+  const end = (e) => {
+    const g = s; drop();
+    if (!g || !g.dir) return;
+    const a = g.pts[0], b = g.pts[g.pts.length - 1];
+    const speed = performance.now() - b[0] < 80 ? -g.dir * (b[1] - a[1]) / Math.max(1, b[0] - a[0]) : 0;   // px per ms the way it's going, 0 if the finger stopped
+    const far = Math.abs(g.x) > g.w * 0.22 && speed > -0.2, flick = Math.abs(g.x) > 20 && speed > 0.3;
+    finish(g, e.type === "touchend" && !!g.next && (far || flick));
+  };
+  // Listen on what was touched, not the page: the lists redraw underneath, and a removed item still gets its own touches.
+  function drop() { if (!s) return; const t = s.t; s = null; t.removeEventListener("touchmove", move); t.removeEventListener("touchend", end); t.removeEventListener("touchcancel", end); }
   document.addEventListener("touchstart", (e) => {
-    if (swiping && st0 && e.touches.length > 1) { st0 = null; settle(); return; }
-    st0 = null;
+    if (s) return;   // a second finger: move() ends the swipe
     const t = e.target, p = e.touches[0];
     // The very left edge is the phone's own "back" swipe: leave that alone.
     if (busy || e.touches.length !== 1 || innerWidth > 900 || p.clientX < 20 || !t.closest) return;
     if (t.closest("dialog, .bellpanel, nav.main, .spacebar, input[type=range], canvas, .scrub, [contenteditable]") || document.querySelector("dialog[open]") || !$("bellpanel").hidden) return;
     if (/^(INPUT|TEXTAREA)$/.test(t.tagName) && t === document.activeElement) return;   // moving the cursor while typing
-    st0 = { x: p.clientX, y: p.clientY, t, from: currentView, mode: "", dx: 0, pts: [[performance.now(), p.clientX]] };
+    s = { x0: p.clientX, y0: p.clientY, x: 0, t, dir: 0, pts: [[performance.now(), p.clientX]] };
+    t.addEventListener("touchmove", move, { passive: false }); t.addEventListener("touchend", end); t.addEventListener("touchcancel", end);
   }, { passive: true });
-  document.addEventListener("touchmove", (e) => {
-    if (!st0) return;
-    const p = e.touches[0], dx = p.clientX - st0.x, dy = p.clientY - st0.y;
-    if (!st0.mode) {
-      if (Math.hypot(dx, dy) < 5) return;
-      const dir = dx < 0 ? 1 : -1;
-      if (Math.abs(dx) <= Math.abs(dy) * 1.1 || !e.cancelable || canScroll(st0.t, dir)) { st0 = null; return; }
-      st0.mode = "swipe"; swiping = true; page.style.willChange = "transform";
-    }
-    if (e.cancelable) e.preventDefault();   // keeps the phone from scrolling the page at the same time
-    st0.dx = dx; st0.pts.push([performance.now(), p.clientX]); if (st0.pts.length > 6) st0.pts.shift();
-    if (calm.matches) return;
-    const x = neighbour(dx < 0 ? 1 : -1) ? dx : dx * 0.25;   // no more tabs that way: it only gives a little
-    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => put(x, 0));
-  }, { passive: false });
-  const end = (e) => {
-    const s = st0; st0 = null;
-    if (!s || !s.mode) return;
-    const dir = s.dx < 0 ? 1 : -1, a = s.pts[0], b = s.pts[s.pts.length - 1];
-    const speed = performance.now() - b[0] < 80 ? (b[1] - a[1]) / Math.max(1, b[0] - a[0]) : 0;   // px per ms, 0 if the finger stopped
-    const far = Math.abs(s.dx) > innerWidth * 0.22 && speed * -dir > -0.2, flick = Math.abs(s.dx) > 20 && speed * -dir > 0.3;
-    const next = e.type === "touchend" && s.from === currentView && (far || flick) ? neighbour(dir) : null;
-    if (next) go(next, dir); else settle();
-  };
-  document.addEventListener("touchend", end, { passive: true });
-  document.addEventListener("touchcancel", end, { passive: true });
 })();
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let swReg = null, pushOn = false;
