@@ -80,8 +80,9 @@ exports.telegramAlert = onDocumentCreated(
     const pushed = new Set();
     (await db.collection("push").get()).forEach((p) => { const d = p.data() || {}; if ((d.subs || []).length) pushed.add(key(d.name)); });
     // tgToo: a reminder the heads asked to go out on both Telegram and the phone (e.g. deadline nudges).
+    const hello = n.type === "greeting";   // a message to everyone named, whatever their notification settings
     const gc = ALWAYS_GC.includes(n.type);
-    let to = (n.to || []).filter((name) => gc || (!TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name)))));
+    let to = (n.to || []).filter((name) => hello || gc || (!TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name)))));
     // Review activity (Maxine, Dec 2026): when a head (Maxine, Li Jin, Mie Chelle) acts on a member's video,
     // tag the member(s) only; when a member acts, tag the head in charge only (Mie Chelle since 23 Dec 2026, before that Maxine).
     if (gc) {
@@ -105,7 +106,8 @@ exports.telegramAlert = onDocumentCreated(
     const due = n.due ? dueLine(n.due, count) : null;
     const link = `👉 <a href="${LINK.value()}">Open LifeGen Media</a>`;
     let lines;
-    if (n.type === "files" && count) lines = [
+    if (hello) lines = [greet, "", esc(n.text)];
+    else if (n.type === "files" && count) lines = [
       greet, "",
       `You have <b>${vids}</b> to hand in 🎬`,
       `Please add the <b>final video link</b> (or the <b>server backup</b> for lyric videos), the <b>colours</b>, and for worship songs the <b>font</b> and <b>ProPresenter screenshots</b>.`,
@@ -240,9 +242,23 @@ async function serveReminders(db, force) {
 
 exports.draftPlayback = require("./playback.js").draftPlayback;
 
+// One-off messages lined up ahead of time: scheduled/{id} = { sendAt, note }. Sent once, by the first hourly run after sendAt.
+async function sendScheduled(db) {
+  const now = new Date().toISOString();
+  for (const d of (await db.collection("scheduled").where("sentAt", "==", "").get()).docs) {
+    if (!(d.data().sendAt <= now)) continue;
+    await db.runTransaction(async (tx) => {
+      const s = await tx.get(d.ref), x = s.data();
+      if (!x || x.sentAt) return;
+      tx.set(db.collection("notify").doc(), { ...x.note, at: now, sent: false });
+      tx.update(d.ref, { sentAt: now });
+    });
+  }
+}
 exports.storageUsage = onSchedule({ schedule: "every 60 minutes", region: "asia-southeast1", timeZone: "Asia/Kuala_Lumpur" }, async () => {
   const db = admin.firestore();
   await removeApprovedDrafts(db);
+  try { await sendScheduled(db); } catch (e) { console.warn("scheduled messages failed", e.message); }
   try { await rosterReminders(db); } catch (e) { console.warn("roster reminders failed", e.message); }
   try { await serveReminders(db); } catch (e) { console.warn("serving reminders failed", e.message); }
   const [files] = await admin.storage().bucket().getFiles({ autoPaginate: true });
@@ -295,7 +311,7 @@ exports.pushAlert = onDocumentCreated(
     if (!snap) return;
     const n = snap.data() || {};
     const names = new Set((n.to || []).map(key));
-    if (!names.size || PAUSED.includes(n.type)) return;
+    if (!names.size || PAUSED.includes(n.type) || (n.type === "greeting" && !n.social)) return;   // the editors' greeting goes to their Telegram group
     const db = admin.firestore();
     if (n.videoId) { const vd = await db.doc("videos/" + n.videoId).get(); if (vd.exists && vd.data().demo) return; }
     const webpush = require("web-push");

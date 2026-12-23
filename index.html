@@ -755,6 +755,8 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
 .bcard { font: inherit; text-align: left; cursor: pointer; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--sc, var(--idle)); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .bcard:hover { border-color: var(--ink); border-left-color: var(--sc, var(--idle)); }
 .bcard .pill { justify-self: start; margin-top: 2px; }
+.cyear { display: grid; gap: 10px; }
+.oldbox > summary { cursor: pointer; padding: 6px 0; }
 .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .ccard { font: inherit; text-align: left; cursor: pointer; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 6px; min-width: 0; }
 .ccard:hover { border-color: var(--ink); }
@@ -777,6 +779,18 @@ label small, .lbl small { font-weight: 400; color: var(--muted); }
   body.sspace nav.main a span { white-space: nowrap; }
   body.sspace .nico { display: block; width: 25px; height: 25px; }
   body.sspace .wrap { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+  /* Videos | Social media sits at the very bottom, in thumb reach; the social tabs sit right above it. */
+  body.hasspace { --sw: calc(52px + env(safe-area-inset-bottom, 0px)); }
+  body.hasspace .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+  body.hasspace .spacebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 42; height: var(--sw); border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  body.hasspace .spacebar-in { height: 40px; padding: 3px; gap: 3px; border-radius: 999px; background: var(--panel); max-width: 420px; }
+  body.hasspace .spacebar a { flex: 1 1 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; font-size: 0.7rem; letter-spacing: 0.08em; }
+  body.hasspace .spacebar a[aria-current="true"] { background: var(--ink); color: var(--bg); }
+  body.hasspace.sspace nav.main { bottom: var(--sw); padding-bottom: 6px; }
+  body.hasspace .wrap { padding-bottom: calc(40px + var(--sw)); }
+  body.hasspace.sspace .wrap { padding-bottom: calc(112px + var(--sw)); }
+  body.hasspace .toast { bottom: calc(20px + var(--sw)); }
+  body.hasspace.sspace .toast { bottom: calc(98px + var(--sw)); }
   /* Notifications: fill the phone's width instead of hanging off the left edge. */
   .bellpanel { position: fixed; left: 12px; right: 12px; width: auto; top: var(--bell-top, 110px); max-height: calc(100dvh - var(--bell-top, 110px) - 24px); z-index: 60; }
   body.sspace .top-in { grid-template-areas: "logo right"; }
@@ -832,10 +846,10 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
       <a href="#overtures" data-view="overtures">Overtures</a>
       <a href="#others" data-view="others">Social &amp; YouTube</a>
       <a href="#shome" data-view="shome" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'/></svg><span>Home</span></a>
+      <a href="#sroster" data-view="sroster" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3'/></svg><span>Roster</span></a>
       <a href="#scal" data-view="scal" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4'/></svg><span>Content calendar</span></a>
       <a href="#sposts" data-view="sposts" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='4' width='5' height='16' rx='1'/><rect x='10' y='4' width='5' height='11' rx='1'/><rect x='17' y='4' width='4' height='7' rx='1'/></svg><span>Posts</span></a>
       <a href="#scamps" data-view="scamps" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 21V4M4 4h13l-2 4 2 4H4'/></svg><span>Campaigns</span></a>
-      <a href="#sroster" data-view="sroster" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3'/></svg><span>Roster</span></a>
       <a href="#steam" data-view="steam" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.8 2.5 3.1 5.2"/></svg><span>Team</span></a>
       <a href="#sbrand" data-view="sbrand" data-space="social" hidden><svg class="nico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'/></svg><span>Brand &amp; SOP</span></a>
       <a href="#team" data-view="team">Team</a>
@@ -1611,7 +1625,7 @@ let uid = null, me = null, isOwner = false, canWrite = true, writeAccess = true,
 let videos = [], allVideos = [], members = {}, settings = { team: DEFAULT_TEAM, driveFolder: "" }, sop = null, brand = { files: [] };
 let viewAs = "admin";
 // Social media team: people signed in with the "social" role only see the Social content tab and Brand & SOP.
-let socialOnly = false, sposts = [], scamps = [], socialCfg = { people: [] }, sopSocial = null, sopWhich = "sop";
+let socialOnly = false, allPosts = [], sposts = [], scamps = [], socialCfg = { people: [] }, sopSocial = null, sopWhich = "sop";
 try { viewAs = localStorage.getItem("lg-viewas") || "admin"; } catch {}
 // Demo mode (admins only): the dashboard shows just the practice DEMO videos. Otherwise they're hidden.
 let demoMode = false;
@@ -2039,6 +2053,7 @@ function render() {
   const sv = isSocialView(currentView);
   document.body.classList.toggle("sspace", sv);
   $("spacebar").hidden = socialOnly || !(realAdmin() || socialAlso());
+  document.body.classList.toggle("hasspace", !$("spacebar").hidden);
   document.querySelectorAll("#spacebar a").forEach((a) => a.setAttribute("aria-current", String((a.dataset.space === "social") === sv)));
   $("sviewas").hidden = !sv || socialOnly || !realAdmin();
   document.querySelectorAll("#sviewas button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.as === (sPreview() ? sViewAs : "head"))));
@@ -4947,8 +4962,10 @@ const cCanSee = (c) => sApprover() || cIsPic(c) || cCount(c, "Approved") > 0;
 const cCanTalk = (c) => !!sMe() && (sApprover() || cIsPic(c));
 const cCanBrief = (c) => !!sMe() && (sApprover() || cIsPic(c));
 const sCanBrief = () => !!sMe() && (sApprover() || scamps.some((c) => !c.archived && cCanBrief(c)));
+const campYear = (c) => String(c.start || c.end || c.createdAt || "").slice(0, 4) || "No dates yet";
+const campOver = (c) => !!c.end && c.end < todayISO();
 const liveCamps = () => scamps.filter((c) => !c.archived).sort((a, b) => String(a.start || "9").localeCompare(String(b.start || "9")) || String(a.name).localeCompare(String(b.name)));
-const itemBriefed = (it) => !!it.postId && sposts.some((p) => p.id === it.postId);
+const itemBriefed = (it) => !!it.postId && allPosts.some((p) => p.id === it.postId);
 function plannedItems() {
   const out = [];
   // Planned posts (not approved yet) show on the calendar for the heads/cores and the campaign's PICs. Approved ones are briefs, which everyone sees.
@@ -5259,7 +5276,11 @@ function renderSPosts() {
     if (col.t === "Posted") l = l.sort((a, b) => String(b.postedAt || b.postDate || "").localeCompare(String(a.postedAt || a.postDate || ""))).slice(0, 30);
     return el("div", { class: "bcol" }, [el("div", { class: "bhead" }, [el("b", { text: col.t }), el("span", { class: "muted small", text: String(l.length) })]),
       ...(l.length ? l.map(bCard) : [el("p", { class: "muted small", style: "margin:4px 2px", text: connected ? "Nothing here." : "Loading…" })])]);
-  })));
+  })),
+    (() => {   // archived posts: the same people who can see them on the board can still open them
+      const old = allPosts.filter((p) => p.archived && (all || sIsMine(p) || sIsPic(p))).sort(sSort);
+      return old.length ? el("details", { class: "oldbox", style: "margin-top:20px" }, [el("summary", { class: "small muted", text: `Archived posts (${old.length})` }), el("div", { class: "boxlist", style: "margin-top:12px" }, old.map(bCard))]) : "";
+    })());
 }
 $("spb-q").addEventListener("input", (e) => { boardF.q = e.target.value.trim().toLowerCase(); render(); });
 $("spb-camp").addEventListener("change", (e) => { boardF.camp = e.target.value; render(); });
@@ -5282,20 +5303,25 @@ function renderSCamps() {
         el("span", { class: "small muted", text: "🔒 The PICs are still planning this. You'll see the posts once they're approved." }),
       ]);
       return el("button", { class: "ccard", type: "button", onclick: () => campLink(c) }, [
-        el("div", { class: "filters", style: "justify-content:space-between" }, [el("b", { text: c.name }), cCanPlan(c) ? campPill(c) : null]),
+        el("div", { class: "filters", style: "justify-content:space-between" }, [el("b", { text: c.name }), c.archived ? el("span", { class: "pill p-idle", text: "Archived" }) : campOver(c) ? el("span", { class: "pill p-ok", text: "Finished" }) : cCanPlan(c) ? campPill(c) : null]),
         el("span", { class: "muted small", text: c.start || c.end ? `${fmtDate(c.start, false) || "?"} – ${fmtDate(c.end) || "?"}` : "No dates yet" }),
         el("span", { class: "small", text: `PICs: ${(c.pics || []).join(", ") || "none yet"}` }),
         el("span", { class: "small muted", text: cCanPlan(c) ? `${plural(items.length, "planned post")} · ${plural(n, "brief")}` : plural(n, "brief") }),
       ]);
     };
     const live = liveCamps(), old = scamps.filter((c) => c.archived);
+    // Newest year first; inside a year, in date order.
+    const byYear = (list) => [...new Set(list.map(campYear))].sort((a, b) => b.localeCompare(a)).map((y) => {
+      const l = list.filter((c) => campYear(c) === y).sort((a, b) => String(a.start || "9").localeCompare(String(b.start || "9")));
+      return el("section", { class: "cyear" }, [el("div", { class: "sechead" }, [el("h3", { text: y }), el("span", { class: "count muted", text: String(l.length) })]), el("div", { class: "cgrid" }, l.map(card))]);
+    });
     $("scamps-out").replaceChildren(
       el("div", { class: "pagehead" }, [
         el("div", {}, [el("div", { class: "eyebrow label", text: "Social media team" }), el("h2", { class: "h2", text: "Campaigns" }), el("p", { class: "muted", style: "margin:8px 0 0", text: "Each campaign starts with the PICs' brief and planned posts. Each post is approved on its own, and then becomes a brief for its team." })]),
         el("div", { class: "headactions" }, [sApprover() ? el("button", { class: "btn", type: "button", text: "+ New campaign", onclick: () => openCampEdit({}) }) : null]),
       ]),
-      live.length ? el("div", { class: "cgrid" }, live.map(card)) : el("p", { class: "emptyline", text: connected ? "No campaigns yet." : "Loading…" }),
-      old.length ? el("details", {}, [el("summary", { class: "small muted", text: `Archived (${old.length})` }), el("div", { class: "cgrid", style: "margin-top:12px" }, old.map(card))]) : "",
+      ...(live.length ? byYear(live) : [el("p", { class: "emptyline", text: connected ? "No campaigns yet." : "Loading…" })]),
+      old.length ? el("details", { class: "oldbox" }, [el("summary", { class: "small muted", text: `Archived campaigns (${old.length})` }), el("div", { style: "display:grid; gap:20px; margin-top:12px" }, byYear(old))]) : "",
     );
     return;
   }
@@ -5314,7 +5340,8 @@ function renderSCamps() {
     el("div", { class: "headactions" }, [
       liveKits().find((k) => k.campaignId === c.id) ? el("button", { class: "btn line", type: "button", text: "✨ Brand kit", onclick: () => openKit(liveKits().find((k) => k.campaignId === c.id).id) }) : null,
       sApprover() ? el("button", { class: "btn line", type: "button", text: "Edit details", onclick: () => openCampEdit(c) }) : null,
-      cCanBrief(c) ? el("button", { class: "btn", type: "button", text: "+ New post", onclick: () => openPost(null, false, { campaignId: c.id }) }) : null,
+      sApprover() ? el("button", { class: "btn line", type: "button", text: c.archived ? "Bring back" : "Archive", title: c.archived ? "Put it back with the current campaigns" : "Done with it? It moves to Archived campaigns. Nothing is deleted", onclick: () => campArchive(c) }) : null,
+      cCanBrief(c) && !c.archived ? el("button", { class: "btn", type: "button", text: "+ New post", onclick: () => openPost(null, false, { campaignId: c.id }) }) : null,
     ]),
   ]));
   kids.push(el("div", { class: "grid2" }, [
@@ -5353,8 +5380,8 @@ function renderSCamps() {
   ])];
   postKids.push(el("p", { class: "muted small", style: "margin:0", text: cCanPlan(c) ? "Each post is approved on its own. Once it's approved, it becomes a brief for its team and shows up in their To do." : "These posts are approved. Open one to see its brief." }));
   postKids.push(items.length ? el("div", { class: "pllist" }, items.map((it) => {
-    const s = iStatus(c, it), post = it.postId && sposts.find((p) => p.id === it.postId);
-    const right = post ? el("button", { class: "btn sm line", type: "button", text: `${S_LABEL[sStatus(post)]} ›`, onclick: () => openPost(post) })
+    const s = iStatus(c, it), post = it.postId && allPosts.find((p) => p.id === it.postId);
+    const right = post ? el("button", { class: "btn sm line", type: "button", text: `${post.archived ? "Archived" : S_LABEL[sStatus(post)]} ›`, onclick: () => openPost(post) })
       : s === "Approved" && cCanBrief(c) ? el("button", { class: "btn sm", type: "button", text: "Make brief", onclick: () => openPost(null, false, { campaignId: c.id, title: (it.title || "").trim() || ideaShort(it), brief: it.idea || "", refs: it.ref ? [it.ref] : [], format: it.format, account: it.account, platforms: it.platform ? [it.platform] : ["Instagram"], postDate: it.date || "", postTime: it.time || "", assignees: [...(it.team || [])], fromItem: it.id }) })
       : el("span", { class: `pill ${I_PILL[s]}`, text: I_LABEL[s] });
     const notes = cms.filter((m) => m.itemId === it.id && (m.text || m.kind === "approved" || m.kind === "changes"));
@@ -5407,6 +5434,10 @@ function renderSCamps() {
   const posts = sposts.filter((p) => p.campaignId === c.id).sort(sSort);
   kids.push(sSection("Briefs in this campaign", posts.map((p) => sRow(p, "")), "No briefs yet. Each planned post becomes a brief once it's approved."));
   $("scamps-out").replaceChildren(...kids);
+}
+async function campArchive(c) {
+  if (!c.archived && !campOver(c) && !confirm(`${c.name} ${c.end ? `runs until ${fmtDate(c.end)}` : "has no end date"}. Archive it anyway? You can bring it back any time.`)) return;
+  if (await campUpdate(c, { archived: !c.archived }, c.archived ? "Campaign is back" : "Campaign archived")) { scOpen = null; location.hash = "#scamps"; render(); }
 }
 async function campUpdate(c, fields, msg) {
   if (sBlock()) return false;
@@ -5608,7 +5639,7 @@ spdlg.addEventListener("close", () => { setPostAddress(null); spPost = null; });
 let spLoaded = false;
 function openPendingPost() {
   if (!pendingPost) return;
-  const p = sposts.find((x) => x.id === pendingPost);
+  const p = allPosts.find((x) => x.id === pendingPost);
   if (p) { pendingPost = null; openPost(p); }
   else if (spLoaded) { pendingPost = null; toast("That post isn't on the dashboard any more."); }
 }
@@ -5796,7 +5827,7 @@ function drawPost() {
   $("sp-eyebrow").textContent = [c ? c.name : "Social post", p.format].filter(Boolean).join(" · ");
   $("sp-title").textContent = sTitle(p);
   $("sp-pills").replaceChildren(
-    el("span", { class: `pill ${late ? "p-late" : S_PILL[s]}`, text: late ? "Draft overdue" : S_LABEL[s] }),
+    p.archived ? el("span", { class: "pill p-idle", text: "Archived" }) : el("span", { class: `pill ${late ? "p-late" : S_PILL[s]}`, text: late ? "Draft overdue" : S_LABEL[s] }),
     p.postDate ? el("span", { class: "pill p-due", text: `Posts ${fmtDate(p.postDate)}${p.postTime ? " · " + p.postTime : ""}` }) : null,
     el("button", { class: "pc", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(postLink(p)); toast("Link copied"); } catch { prompt("Copy this link:", postLink(p)); } } }),
   );
@@ -5871,7 +5902,7 @@ function drawPost() {
     const tag = m.kind === "approved" ? "Approved" : m.kind === "changes" ? "Sent back for changes" : "";
     fb.push(el("div", { class: "scomment" + (m.kind === "approved" ? " ok" : m.kind === "changes" ? " chg" : "") }, [
       el("div", { class: "who" }, [el("b", { text: m.by || "Someone" }), tag ? el("span", { class: "strong", text: tag }) : null, m.v ? el("span", { class: "chipt", text: `V${m.v}` }) : null, m.slide ? el("span", { class: "chipt", text: `Slide ${m.slide}` }) : null, el("span", { text: fmtDate(m.at) })]),
-      ...cmBody(m, () => { const pp = sposts.find((x) => x.id === p.id) || p; return Array.isArray(pp.comments) ? pp.comments : []; }, (list, msg) => spUpdate({ comments: list }, msg)),
+      ...cmBody(m, () => { const pp = allPosts.find((x) => x.id === p.id) || p; return Array.isArray(pp.comments) ? pp.comments : []; }, (list, msg) => spUpdate({ comments: list }, msg)),
     ]));
   }
   if (sMe()) {
@@ -5929,13 +5960,17 @@ function drawPost() {
   let armed = false;
   const canDelete = sApprover() || sIsPic(p);   // PICs can delete any post in their campaign, posted ones too
   foot.replaceChildren(
-    canDelete ? el("button", { class: "btn quiet", type: "button", text: "Delete post", onclick: async (e) => {
+    canDelete ? el("div", { class: "inline", style: "flex-wrap:wrap" }, [
+    el("button", { class: "btn line", type: "button", text: p.archived ? "Bring back" : "Archive", title: p.archived ? "Put it back on the Posts tab" : "Not doing this one? It's kept, but off everyone's lists", onclick: async () => {
+      if (await spUpdate(p.archived ? { archived: false } : { archived: true, archivedAt: new Date().toISOString(), archivedBy: sMe() }, p.archived ? "Post is back" : "Post archived")) spdlg.close();
+    } }),
+    el("button", { class: "btn quiet", type: "button", text: "Delete post", onclick: async (e) => {
       if (sBlock()) return;
       if (!armed) { armed = true; e.target.textContent = "Click again to delete"; setTimeout(() => { armed = false; if (e.target.isConnected) e.target.textContent = "Delete post"; }, 4000); return; }
       const ids = [...sVersions(p).flatMap((v) => (v.files || []).map((f) => f.id)), ...(p.briefFiles || []).map((f) => f.id)];
       try { await db.doc("socialPosts/" + p.id).delete(); spdlg.close(); toast("Post deleted"); for (const id of ids) { try { await assets.delete(id); } catch {} } }
       catch { $("sp-err").textContent = "Couldn't delete. Try again."; }
-    } }) : el("span"),
+    } })]) : el("span"),
     el("button", { class: "btn", type: "button", text: "Close", onclick: () => spdlg.close() }),
   );
 }
@@ -6032,7 +6067,7 @@ function drawCampEdit() {
     el("div", { class: "field" }, [el("label", { for: "sc-notes", text: "Notes" }), notesI]),
   );
   foot.replaceChildren(
-    full && c.id ? el("button", { class: "btn quiet", type: "button", text: c.archived ? "Unarchive" : "Archive", onclick: async () => { try { await db.doc("socialCampaigns/" + c.id).update({ archived: !c.archived }); scdlg.close(); } catch { $("sc-err").textContent = "Couldn't save. Try again."; } } }) : el("span"),
+    el("span"),
     el("div", { class: "inline" }, [
       el("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => scdlg.close() }),
       el("button", { class: "btn", type: "button", text: "Save", onclick: () => saveCampaign(c) }),
@@ -7052,7 +7087,7 @@ function renderBell() {
   $("bell").setAttribute("aria-label", unread ? `Notifications, ${unread} new` : "Notifications");
   $("bell-list").replaceChildren(...(mine.length ? mine.slice(0, 30).map((n) => el("button", {
     class: "nitem" + (String(n.at) > seen ? " unread" : ""), type: "button",
-    onclick: () => { $("bellpanel").hidden = true; if (n.social) { if (n.rosterId) { rQid = n.rosterId; location.hash = "#sroster"; return; } if (n.campId) { scOpen = n.campId; location.hash = "#camp/" + n.campId; return; } if (!n.postId) { location.hash = "#shome"; return; } const p = sposts.find((x) => x.id === n.postId); if (p) openPost(p); else toast("That post has been removed."); return; } if (!n.videoId) { location.hash = "#home"; return; } const v = videos.find((x) => x.id === n.videoId); if (v) openDialog("edit", v); else toast("That video has been removed."); },
+    onclick: () => { $("bellpanel").hidden = true; if (n.social) { if (n.rosterId) { rQid = n.rosterId; location.hash = "#sroster"; return; } if (n.campId) { scOpen = n.campId; location.hash = "#camp/" + n.campId; return; } if (!n.postId) { location.hash = "#shome"; return; } const p = allPosts.find((x) => x.id === n.postId); if (p) openPost(p); else toast("That post has been removed."); return; } if (!n.videoId) { location.hash = "#home"; return; } const v = videos.find((x) => x.id === n.videoId); if (v) openDialog("edit", v); else toast("That video has been removed."); },
   }, [el("span", { class: "nt", text: n.text }), el("span", { class: "nw", text: `${n.by ? n.by + " · " : ""}${fmtDate(n.at)}` })])) : [el("p", { class: "hint", text: myName() ? "Nothing yet. You'll see new briefs, drafts and feedback here." : "Choose your name (top right) to see your notifications." })]));
 }
 $("bell").onclick = (e) => {
@@ -7151,9 +7186,9 @@ async function checkFinalReminders() {
   db.collection("socialCampaigns").onSnapshot((snap) => { scamps = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (spdlg.open && spPost && !spForm) drawPost(); render(); }, () => {});
   db.collection("socialPosts").limit(2000).onSnapshot((snap) => {
     if (socialOnly && !snap.metadata.fromCache && !connected) { connected = true; clearTimeout(timer); notice(""); }
-    sposts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    allPosts = snap.docs.map((d) => ({ id: d.id, ...d.data() })); sposts = allPosts.filter((p) => !p.archived);   // archived posts only show under Posts › Archived
     if (!snap.metadata.fromCache) spLoaded = true;
-    if (spdlg.open && spPost && spPost.id) { const fresh = sposts.find((x) => x.id === spPost.id); if (fresh) { spPost = fresh; if (!spForm) drawPost(); } }
+    if (spdlg.open && spPost && spPost.id) { const fresh = allPosts.find((x) => x.id === spPost.id); if (fresh) { spPost = fresh; if (!spForm) drawPost(); } }
     render();
     openPendingPost();
   }, () => {});
