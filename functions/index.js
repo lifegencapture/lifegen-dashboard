@@ -72,8 +72,9 @@ exports.telegramAlert = onDocumentCreated(
     if (!(sw.exists && sw.data().on === true)) { await snap.ref.update({ held: true }); return; }
 
     // Left out of Telegram for now (they still see everything in the dashboard bell).
-    // The media heads get their updates in the bell only; Maxine is in charge for now.
+    // The media heads get their updates in the bell only; GC_HEAD (below) is the one tagged for review activity.
     // Remove a name here to include them again.
+    const GC_HEAD = "Mie Chelle";
     const TG_SKIP = ["maxine", "li jin", "lijin", "mie chelle", "chelle", "michelle"];
     // People who turned on phone notifications get those instead of a Telegram tag (less spam in the group).
     const pushed = new Set();
@@ -82,7 +83,7 @@ exports.telegramAlert = onDocumentCreated(
     const gc = ALWAYS_GC.includes(n.type);
     let to = (n.to || []).filter((name) => gc || (!TG_SKIP.includes(key(name)) && (n.tgToo || !pushed.has(key(name)))));
     // Review activity (Maxine, Dec 2026): when a head (Maxine, Li Jin, Mie Chelle) acts on a member's video,
-    // tag the member(s) only; when a member acts, tag Maxine only. Li Jin and Mie Chelle aren't tagged on Telegram.
+    // tag the member(s) only; when a member acts, tag the head in charge only (Mie Chelle since 23 Dec 2026, before that Maxine).
     if (gc) {
       const isHead = (name) => TG_SKIP.includes(key(name));
       if (isHead(n.by)) {
@@ -92,7 +93,7 @@ exports.telegramAlert = onDocumentCreated(
           eds = ((vd.exists && vd.data().editors) || []).filter((name) => name && !isHead(name) && key(name) !== key(n.by));
         }
         to = eds;
-      } else to = ["Maxine"];
+      } else to = [GC_HEAD];
     }
     if ((n.to || []).length && !to.length) { await snap.ref.update({ skipped: "only for people left out of Telegram or on phone notifications" }); return; }
     const people = to.map((name) => {
