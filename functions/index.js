@@ -218,12 +218,13 @@ async function rosterReminders(db) {
 }
 
 // Serving reminders (social team), from the Google Sheet: Monday 9am "you're on this week",
-// Wednesday 9am "reset the group chat" for the directors, 7pm the day before "you're on tomorrow". Bell + phone notification (social alerts skip Telegram).
+// Wednesday 9am "reset the group chat" for the directors, Wed/Fri 9am + Sun 8am for the writers, 7pm the day before "you're on tomorrow". Bell + phone notification (social alerts skip Telegram).
 const { buildServeReminders } = require("./serve.js");
 async function serveReminders(db, force) {
   const now = new Date(Date.now() + 8 * 3600e3);   // Malaysia time
-  const today = now.toISOString().slice(0, 10), hour = now.getUTCHours(), monday = now.getUTCDay() === 1, wednesday = now.getUTCDay() === 3;
-  const modes = force ? [force] : [...(monday && hour === 9 ? ["week"] : []), ...(wednesday && hour === 9 ? ["director"] : []), ...(hour === 19 ? ["tomorrow"] : [])];
+  const today = now.toISOString().slice(0, 10), hour = now.getUTCHours(), day = now.getUTCDay(), monday = day === 1, wednesday = day === 3;
+  const writer = ((day === 3 || day === 5) && hour === 9) || (day === 0 && hour === 8);
+  const modes = force ? [force] : [...(monday && hour === 9 ? ["week"] : []), ...(wednesday && hour === 9 ? ["director"] : []), ...(writer ? ["writer"] : []), ...(hour === 19 ? ["tomorrow"] : [])];
   if (!modes.length) return;
   const people = ((await db.doc("settings/social").get()).data() || {}).people || [];
   const logRef = db.doc("settings/serveReminders"), log = ((await logRef.get()).data() || {}).sent || {};
@@ -231,7 +232,7 @@ async function serveReminders(db, force) {
   for (const k of Object.keys(log)) if ((k.split("|")[1] || "") < old) delete log[k];
   for (const mode of modes) {
     for (const r of await buildServeReminders(today, mode, people)) {
-      const id = `${mode}|${r.dates[0]}|${r.dates.join(",")}|${r.name}`;
+      const id = `${mode === "writer" ? `writer ${today}` : mode}|${r.dates[0]}|${r.dates.join(",")}|${r.name}`;
       if (log[id]) continue;
       await db.collection("notify").add({ type: "serve", social: true, postId: "", campId: "", videoId: "", title: r.title, text: r.text, to: [r.name], by: "LifeGen Media", at: new Date().toISOString(), sent: false });
       log[id] = new Date().toISOString();

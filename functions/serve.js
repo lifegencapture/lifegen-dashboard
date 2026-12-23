@@ -7,6 +7,7 @@
  *   Monday 9am:      "You're serving this week" for everyone on Mon–Sun.
  *   Wednesday 9am:   the socmed directors serving in the next 7 days: reset the group chat for their team.
  *   Day before, 7pm: "You're serving tomorrow".
+ *   Wednesday and Friday 9am, Sunday 8am: the week's writers (tele + live chat) get another nudge. Their Monday one is the 9am one above.
  */
 const SHEET_ID = "1gL2nmJuMsi6jqOCmjCTzWYppAPDeNPRqoUG7GsfL158";
 const ROLES = [
@@ -16,6 +17,7 @@ const ROLES = [
   { rows: ["DESIGNER (SERVICE)", "SLIDES"], label: "Designer (service: slides + sermon quote)" },
   { rows: ["TELE + LIVE CHAT PIC", "TELE + LIVE CHAT", "LIVE CHAT"], label: "Tele + live chat PIC" },
 ];
+const WRITER = "Tele + live chat PIC";
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const key = (s) => String(s || "").trim().toLowerCase();
 
@@ -88,6 +90,7 @@ async function buildServeReminders(today, mode, people) {
   let from, to;
   if (mode === "week") { const back = (t.getUTCDay() + 6) % 7; from = new Date(t - back * 864e5); to = new Date(+from + 6 * 864e5); }
   else if (mode === "director") { from = t; to = new Date(+t + 6 * 864e5); }   // Wed to Tue, so every service is covered once
+  else if (mode === "writer") { from = t; to = new Date(+t + ((7 - t.getUTCDay()) % 7) * 864e5); }   // today to this Sunday
   else { from = new Date(+t + 864e5); to = from; }
   const a = from.toISOString().slice(0, 10), b = to.toISOString().slice(0, 10);
   const years = [...new Set([a.slice(0, 4), b.slice(0, 4)])].map(Number);
@@ -100,6 +103,18 @@ async function buildServeReminders(today, mode, people) {
       name, dates: [...new Set(evs.map((e) => e.date))], title: "Reset the group chat",
       text: `Hi ${(people.find((x) => x.name === name) || {}).short || name}! You're directing ${evs.map((e) => `${e.name} on ${dayText(e.date)}`).join(" and ")}. Please reset the group chat for your team 🙏 ${evs.map((e) => (evs.length > 1 ? dayText(e.date) + " · " : "") + team(e)).filter(Boolean).join(" | ")}`,
     }));
+  }
+  if (mode === "writer") {
+    const by = new Map();
+    for (const e of events) for (const n of e.roles[WRITER] || []) { const { name } = canon(n, people); by.set(name, [...(by.get(name) || []), e]); }
+    return [...by.entries()].map(([name, evs]) => {
+      const nm = (people.find((x) => x.name === name) || {}).short || name, now = evs.every((e) => e.date === today);
+      return {
+        name, dates: [...new Set(evs.map((e) => e.date))], title: now ? "You're the writer today" : "You're the writer this week",
+        text: now ? `Hi ${nm}! You're on for the Telegram post and live chat today: ${evs.map((e) => e.name).join(" and ")}. Thank you for serving 🙌`
+          : `Hi ${nm}! Reminder that you're on for the Telegram post and live chat this week: ${evs.map((e) => `${e.name} on ${dayText(e.date)}`).join(" and ")} 🙏`,
+      };
+    });
   }
   const per = new Map();   // name → [{ e, role, note, with }]
   for (const e of events) for (const [role, list] of Object.entries(e.roles)) {
