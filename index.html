@@ -7002,6 +7002,37 @@ const isStandalone = () => matchMedia("(display-mode: standalone)").matches || n
   addEventListener("touchend", () => { if (y0 === null) return; if (dy >= LIMIT) { ind.classList.add("spin"); ind.style.transform = "translateY(24px)"; setTimeout(() => location.reload(), 150); } else reset(); }, { passive: true });
   addEventListener("touchcancel", reset, { passive: true });
 })();
+// Phones: swipe left for the next tab, right for the one before (Videos and Social media each keep to their own tabs).
+(function swipeTabs() {
+  let x0 = null, y0 = 0, t0 = 0, from = null;
+  const EDGE = 24;   // the phone's own "back" swipe starts at the very edge: leave that alone
+  // Something that scrolls sideways (the posts board, the roster table) scrolls first; at its end, the swipe changes tab.
+  const canScroll = (t, dir) => { for (let n = t; n && n !== document.body; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) { if (dir > 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 2 : n.scrollLeft > 2) return true; } } return false; };
+  let free = { 1: true, "-1": true };
+  const off = () => { x0 = null; };
+  addEventListener("touchstart", (e) => {
+    off();
+    const t = e.target, p = e.touches[0];
+    if (e.touches.length !== 1 || innerWidth > 900 || p.clientX < EDGE || p.clientX > innerWidth - EDGE) return;
+    if (!t.closest || !t.closest("main.wrap") || t.closest("input, textarea, select, video, audio, canvas, [contenteditable]") || document.querySelector("dialog[open]") || !$("bellpanel").hidden) return;
+    free = { 1: !canScroll(t, 1), "-1": !canScroll(t, -1) };
+    x0 = p.clientX; y0 = p.clientY; t0 = Date.now(); from = currentView;
+  }, { passive: true });
+  addEventListener("touchmove", (e) => { if (e.touches.length !== 1) off(); }, { passive: true });
+  addEventListener("touchcancel", off, { passive: true });
+  addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const p = e.changedTouches[0], dx = p.clientX - x0, dy = p.clientY - y0; off();
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - t0 > 800 || from !== currentView || String(getSelection())) return;
+    const dir = dx < 0 ? 1 : -1;
+    if (!free[dir]) return;
+    const tabs = [...document.querySelectorAll("nav.main a")].filter((a) => !a.hidden), i = tabs.findIndex((a) => a.dataset.view === currentView), next = i < 0 ? null : tabs[i + dir];
+    if (!next) return;
+    if (next.dataset.view === "sposts") boardF.only = "";
+    location.hash = next.getAttribute("href");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("main.wrap").animate([{ transform: `translateX(${dir * 36}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
+  }, { passive: true });
+})();
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let swReg = null, pushOn = false;
 // A tab left open for days keeps running the old dashboard. Check now and then for a newer one and offer a refresh.
