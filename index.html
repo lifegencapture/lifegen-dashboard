@@ -260,6 +260,7 @@ button.uprow:hover { background: var(--surface); }
 .rx .r-director { background: #ede4ff; color: #5b34b5; }
 .rx .r-stories { background: #ffe4ef; color: #b0245e; }
 .rx .r-slides { background: #dff3ff; color: #126b9c; }
+.rxweek { display: block; width: fit-content; font-size: 0.7rem; font-weight: 600; line-height: 1.3; color: var(--ok); white-space: nowrap; }
 .rxhint { display: block; font-size: 0.66rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); margin-top: 2px; white-space: normal; }
 .rx .r-pre { background: #fff1d6; color: #9a5b00; }
 .rx .r-chat { background: #e3f6e6; color: #22773a; }
@@ -6137,7 +6138,7 @@ const R_ROLES = [
   { k: "stories", label: "IG stories", dept: "socmed", sheet: "SOCMED" },
   { k: "pre", label: "Designer (pre-service)", dept: "design", sheet: "DESIGNER (PRE SERVICE)", alias: ["DESIGNER (PRE-SERVICE)"], hint: "Speaker story + YouTube cover" },
   { k: "slides", label: "Designer (service)", dept: "design", sheet: "DESIGNER (SERVICE)", alias: ["SLIDES"], hint: "Slides + sermon quote" },
-  { k: "chat", label: "Tele + live chat PIC", dept: "writer", sheet: "TELE + LIVE CHAT PIC", alias: ["LIVE CHAT", "TELE + LIVE CHAT"], hint: "Telegram post + live chat" },
+  { k: "chat", label: "Tele + live chat PIC", dept: "writer", sheet: "TELE + LIVE CHAT PIC", alias: ["LIVE CHAT", "TELE + LIVE CHAT"], hint: "Telegram all week (Mon–Sun) + live chat at the service" },
 ];
 const R_DEPTS = [["socmed", "Social media"], ["design", "Design"], ["writer", "Writers"]];
 const R_KINDS = {
@@ -6189,6 +6190,9 @@ const rSees = (r, ev) => !ev.coresOnly || sApprover() || (!!sMe() && R_ROLES.som
 let rView = (() => { try { return localStorage.getItem("lg-rview") || "across"; } catch { return "across"; } })();
 const wday = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" });
 const evText = (e) => (e.to && e.to !== e.date ? `${dayText(e.date)} – ${fmtDate(e.to, false)}` : dayText(e.date));
+// Whoever has tele + live chat on a Sunday is the Tele PIC for that whole week, Monday to that Sunday. Other days: that event only.
+const teleWeek = (e, ro) => (ro.k === "chat" && new Date(e.date + "T00:00:00Z").getUTCDay() === 0 ? { from: isoAdd(e.date, -6), to: e.date } : null);
+const weekText = (w) => { const a = fmtDate(w.from, false), b = fmtDate(w.to, false); return a.split(" ")[1] === b.split(" ")[1] ? `${a.split(" ")[0]}–${b}` : `${a} – ${b}`; };
 const dayText = (iso) => `${wday(iso)} ${fmtDate(iso, false)}`;
 const rangeText = (x) => (x.to && x.to !== x.from ? `${fmtDate(x.from, false)} – ${fmtDate(x.to, false)}` : dayText(x.from));
 function qRange(y, q) { const m = (q - 1) * 3; return [new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), new Date(Date.UTC(y, m + 3, 0)).toISOString().slice(0, 10)]; }
@@ -6404,8 +6408,8 @@ function rMineBox(r, me) {
   return el("div", { class: "sbox" }, [
     el("span", { class: "label", style: "color:var(--ink)", text: `You're serving · ${mine.length}` }),
     mine.length ? el("div", { class: "files" }, mine.map(([e, ro]) => el("div", { class: "file" + (e.date < todayISO() ? " past" : "") }, [
-      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: evText(e) }), el("div", { class: "muted small", text: e.name })]),
-      el("span", { class: "pill p-prog", text: ro.label + (rShadow(r, e, me) ? " (shadow)" : "") }),
+      el("div", { style: "min-width:0" }, [el("div", { class: "strong small", text: teleWeek(e, ro) ? `All week, ${weekText(teleWeek(e, ro))}` : evText(e) }), el("div", { class: "muted small", text: teleWeek(e, ro) ? `Every Telegram post that week, plus live chat at ${e.name} on ${evText(e)}` : e.name })]),
+      el("span", { class: "pill p-prog", text: (teleWeek(e, ro) ? "Tele PIC" : ro.label) + (rShadow(r, e, me) ? " (shadow)" : "") }),
     ]))) : el("p", { class: "hint", style: "margin:0", text: "You're not on this quarter's roster." }),
     up.length ? null : mine.length ? el("p", { class: "hint", style: "margin:0", text: "All done for this quarter. Thank you!" }) : null,
     rBad(r.id, me).length ? el("p", { class: "muted small", style: "margin:0", text: `Your bad dates: ${rBad(r.id, me).map(rangeText).join(", ")}` }) : null,
@@ -6456,11 +6460,11 @@ function rGridBox(r) {
   const rows = evs.map((e) => {
     const inEvent = R_ROLES.flatMap((ro) => rPicks(r, e, ro.k)).filter(Boolean);
     return el("div", { class: "rrow" + (rType(e) ? " rt-" + rType(e) : "") + (e.date < todayISO() ? " past" : "") + (me && inEvent.some((n) => key(n) === key(me)) ? " mine" : "") }, [
-      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), rNameEl(r, e, edit, "muted small"), e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null, edit ? el("button", { class: "rxadd rxdel", type: "button", text: "Remove date", onclick: () => rRemoveEvent(r, e) }) : null]),
+      el("div", { class: "rdate" }, [el("b", { text: evText(e) }), rNameEl(r, e, edit, "muted small"), edit && e.note ? el("span", { class: "muted small", style: "font-style:italic", text: e.note }) : null, edit ? el("button", { class: "rxadd rxdel", type: "button", text: "Remove date", onclick: () => rRemoveEvent(r, e) }) : null]),
       ...R_ROLES.map((ro) => {
         const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k);
         if (!need && !picks.length) return el("div", { class: "rcell none" + (edit ? " editable" : "") }, [el("span", { class: "rlab", text: ro.label }), ...(edit ? rSlots(r, e, ro, false) : [el("span", { class: "muted small", text: "–" })])]);
-        if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n + (rShadow(r, e, n) ? " (shadow)" : "") })) : [el("span", { class: "muted small", text: "Not filled" })])]);
+        if (!edit) return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), el("span", { class: "rnames" }, picks.filter(Boolean).length ? picks.filter(Boolean).map((n) => el("span", { class: "rname" + (me && key(n) === key(me) ? " me" : ""), text: n + (rShadow(r, e, n) ? " (shadow)" : "") })).concat(teleWeek(e, ro) ? [el("span", { class: "rxweek", text: `All week · ${weekText(teleWeek(e, ro))}` })] : []) : [el("span", { class: "muted small", text: "Not filled" })])]);
         return el("div", { class: "rcell" }, [el("span", { class: "rlab", text: ro.label }), ...rSlots(r, e, ro, false)]);
       }),
     ]);
@@ -6596,10 +6600,10 @@ function rAcross(r, evs, edit) {
   const body = R_ROLES.map((ro) => el("tr", {}, [el("td", { class: "rxl" }, [ro.label, ro.hint ? el("span", { class: "rxhint", text: ro.hint }) : null]), ...evs.map((e) => {
     const need = Number((e.need || {})[ro.k]) || 0, picks = rPicks(r, e, ro.k).filter(Boolean);
     if (edit) return el("td", { class: cls(e) }, [el("div", { class: "rxc rxedit-cell" }, rSlots(r, e, ro, true))]);
-    return el("td", { class: cls(e) }, [picks.length ? el("div", { class: "rxc" }, picks.map((n) => el("span", { class: "rxn" + (me && key(n) === key(me) ? " me" : "") + (rShadow(r, e, n) ? " sh" : ""), text: rShort(n) + (rShadow(r, e, n) ? " (shadow)" : "") })))
+    return el("td", { class: cls(e) }, [picks.length ? el("div", { class: "rxc" }, picks.map((n) => el("span", { class: "rxn" + (me && key(n) === key(me) ? " me" : "") + (rShadow(r, e, n) ? " sh" : ""), text: rShort(n) + (rShadow(r, e, n) ? " (shadow)" : "") })).concat(teleWeek(e, ro) ? [el("span", { class: "rxweek", text: `All week · ${weekText(teleWeek(e, ro))}` })] : []))
       : el("span", { class: "rxnone", text: need ? "Not filled" : "–" })]);
   })]));
-  const notes = evs.filter((e) => e.note && !e.coresOnly);
+  const notes = edit ? evs.filter((e) => e.note && !e.coresOnly) : [];   // internal planning notes: only while editing the roster (Maxine)
   return el("div", { style: "display:grid; gap:8px" }, [
     el("div", { class: "rx" }, [el("table", {}, [el("thead", {}, head), el("tbody", {}, body)])]),
     rTypeKey(evs),
@@ -6612,7 +6616,7 @@ function rByPerson(r, evs, counts) {
   const short = { director: "D", stories: "IG", pre: "PRE", slides: "SVC", chat: "TLC" };
   const groups = [["Directors", (p) => R_ROLES[0].dept && p.depts.includes("socmed") && (p.role === "core" || p.role === "head")], ["IG stories", (p) => p.depts.includes("socmed") && p.role !== "core" && p.role !== "head"], ["Designers", (p) => p.depts.includes("design")], ["Tele + live chat", (p) => p.depts.includes("writer")]];
   const ppl = rRostered();
-  const head = el("tr", {}, [el("th", { class: "rxl", text: "Person" }), ...evs.map((e) => el("th", { class: "rxp1" + (e.date < t ? " past" : "") + (rType(e) ? " rt-" + rType(e) : ""), title: `${dayText(e.date)} · ${e.name}${e.note ? " · " + e.note : ""}` }, [rDayShort(e.date), el("span", { text: wday(e.date) })])), el("th", { class: "rxp1", text: "Turns" })]);
+  const head = el("tr", {}, [el("th", { class: "rxl", text: "Person" }), ...evs.map((e) => el("th", { class: "rxp1" + (e.date < t ? " past" : "") + (rType(e) ? " rt-" + rType(e) : ""), title: `${dayText(e.date)} · ${e.name}` }, [rDayShort(e.date), el("span", { text: wday(e.date) })])), el("th", { class: "rxp1", text: "Turns" })]);
   const rows = [];
   for (const [g, f] of groups) {
     const list = ppl.filter(f).sort((a, b) => a.name.localeCompare(b.name));
@@ -6632,7 +6636,7 @@ function rByPerson(r, evs, counts) {
   return el("div", { style: "display:grid; gap:8px" }, [
     el("div", { class: "rx rxp" }, [el("table", {}, [el("thead", {}, [head]), el("tbody", {}, rows)])]),
     rTypeKey(evs),
-    el("div", { class: "rxkey rx" }, [el("span", { class: "rxr r-director", text: "D" }), "Director", el("span", { class: "rxr r-stories", text: "IG" }), "IG stories", el("span", { class: "rxr r-pre", text: "PRE" }), "Designer (pre-service)", el("span", { class: "rxr r-slides", text: "SVC" }), "Designer (service)", el("span", { class: "rxr r-chat", text: "TLC" }), "Tele + live chat PIC", el("span", { class: "rxr r-shadow", text: "SH" }), "Shadowing", el("span", { class: "rxr rxbad", text: "\u00a0\u00a0" }), "Bad date"]),
+    el("div", { class: "rxkey rx" }, [el("span", { class: "rxr r-director", text: "D" }), "Director", el("span", { class: "rxr r-stories", text: "IG" }), "IG stories", el("span", { class: "rxr r-pre", text: "PRE" }), "Designer (pre-service)", el("span", { class: "rxr r-slides", text: "SVC" }), "Designer (service)", el("span", { class: "rxr r-chat", text: "TLC" }), "Tele PIC (all week) + live chat", el("span", { class: "rxr r-shadow", text: "SH" }), "Shadowing", el("span", { class: "rxr rxbad", text: "\u00a0\u00a0" }), "Bad date"]),
   ]);
 }
 async function rUpdate(r, fields, msg) {
@@ -6678,7 +6682,7 @@ async function rPublish(r) {
   if (!confirm(`Publish the ${r.label} roster?${empty ? ` ${plural(empty, "spot")} still empty.` : ""} Everyone on it gets a notification with their dates.`)) return;
   if (!(await rUpdate(r, { status: "published", publishedAt: new Date().toISOString(), publishedBy: sMe() || "" }, "Roster published"))) return;
   const per = {};
-  for (const e of evs) for (const ro of R_ROLES) for (const n of rPicks(r, e, ro.k)) if (n) (per[n] = per[n] || []).push(`${fmtDate(e.date, false)} (${ro.label})`);
+  for (const e of evs) for (const ro of R_ROLES) for (const n of rPicks(r, e, ro.k)) if (n) (per[n] = per[n] || []).push(teleWeek(e, ro) ? `${weekText(teleWeek(e, ro))} (Tele PIC all week + live chat on the Sunday)` : `${fmtDate(e.date, false)} (${ro.label})`);
   for (const [n, list] of Object.entries(per)) rNotify(r, [n], `The ${r.label} roster is out. You're serving: ${list.join(", ")}.`);
 }
 
@@ -6883,8 +6887,8 @@ const KD_KINDS = { event: "Event", rehearsal: "Rehearsal", mockrun: "Mock run", 
 const KD_PILL = { event: "p-prog", rehearsal: "p-review", mockrun: "p-review", deadline: "p-soon" };
 const kdFor = (space, days = 35) => { const t = todayISO(), end = isoAdd(t, days); return keyDates.filter((k) => k.date && (k.to || k.date) >= t && k.date <= end && (k.space === "both" || k.space === space)).sort((a, b) => a.date.localeCompare(b.date)); };
 const whenText = (iso) => { const n = Math.round((Date.parse(iso) - Date.parse(todayISO())) / 864e5); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 0 ? `${-n} day${n === -1 ? "" : "s"} ago` : n < 7 ? `In ${n} days` : ""; };
-function upRow({ date, to, title, sub, pill, cls, go }) {
-  const w = whenText(date);
+function upRow({ date, to, title, sub, pill, cls, go, when }) {
+  const w = when || whenText(date);
   return el(go ? "button" : "div", { class: "uprow", type: go ? "button" : null, onclick: go || null, "data-d": date }, [
     el("div", { class: "update" }, [el("b", { text: fmtDate(date, false) + (to && to !== date ? ` – ${fmtDate(to, false)}` : "") }), el("span", { class: "muted small", text: w || wday(date) })]),
     el("div", { style: "min-width:0" }, [el("div", { class: "strong", text: title }), sub ? el("div", { class: "muted small", text: sub }) : null]),
@@ -6914,7 +6918,7 @@ function renderSocialUpnext() {
   const rows = [], me = sMe(), t = todayISO();
   if (me && rOnRoster(me)) { const q = rBadQ(); if (badLoaded && !badDates[rKey(q.id, me)]) { const late = t > q.deadline; rows.push(upRow({ date: q.deadline, title: `Send your bad dates for ${q.label}`, sub: `Every day you can't serve, ${fmtDate(q.start, false)} – ${fmtDate(q.end)}`, pill: late ? "Overdue" : "To do", cls: late ? "p-late" : "p-soon", go: openBadDates })); } }
   if (me && rOnRoster(me)) for (const r of rSorted().filter((x) => x.end >= t && x.status === "published")) {
-    for (const e of rEvents(r)) if ((e.to || e.date) >= t) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) rows.push(upRow({ date: e.date, to: e.to, title: `You're serving: ${ro.label}`, sub: e.name, pill: "Serving", cls: "p-ok", go: () => (location.hash = "#sroster") }));
+    for (const e of rEvents(r)) if ((e.to || e.date) >= t) for (const ro of R_ROLES) if (inList(rPicks(r, e, ro.k), me)) if (teleWeek(e, ro)) { const w = teleWeek(e, ro); rows.push(upRow({ date: w.from, to: w.to, when: w.from <= t ? "All this week" : "", title: "You're the Tele PIC all week", sub: `Every Telegram post, Monday to Sunday, plus live chat at ${e.name} on ${dayText(e.date)}`, pill: "Serving", cls: "p-ok", go: () => (location.hash = "#sroster") })); } else rows.push(upRow({ date: e.date, to: e.to, title: `You're serving: ${ro.label}`, sub: e.name, pill: "Serving", cls: "p-ok", go: () => (location.hash = "#sroster") }));
   }
   // Your next post drafts due.
   if (me) for (const p of sposts.filter((p) => sIsMine(p) && S_OPEN.includes(sStatus(p)) && p.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3)) {

@@ -104,15 +104,25 @@ async function buildServeReminders(today, mode, people) {
       text: `Hi ${(people.find((x) => x.name === name) || {}).short || name}! You're directing ${evs.map((e) => `${e.name} on ${dayText(e.date)}`).join(" and ")}. Please reset the group chat for your team 🙏 ${evs.map((e) => (evs.length > 1 ? dayText(e.date) + " · " : "") + team(e)).filter(Boolean).join(" | ")}`,
     }));
   }
+  // Sunday's tele + live chat person is the Tele PIC for the whole week, Monday to that Sunday. On another day it's that event only.
+  const sunday = (e) => new Date(e.date + "T00:00:00Z").getUTCDay() === 0;
+  const weekOf = (e) => `${dayText(new Date(Date.parse(e.date) - 6 * 864e5).toISOString().slice(0, 10))} to ${dayText(e.date)}`;
+  const covers = (name) => {   // someone else has tele for an event in the same week, e.g. New Year's Eve
+    const o = events.filter((e) => !sunday(e) && (e.roles[WRITER] || []).length && !e.roles[WRITER].some((n) => canon(n, people).name === name));
+    return o.length ? ` (${o.map((e) => `${e.roles[WRITER].map((n) => canon(n, people).name).join(" & ")} ${e.roles[WRITER].length > 1 ? "have" : "has"} ${e.name} on ${dayText(e.date)}`).join(", ")})` : "";
+  };
+  const teleLine = (e, name) => `You're the Tele PIC for the WHOLE week, ${weekOf(e)}: every Telegram post this week${covers(name)}, plus live chat at ${e.name} on ${dayText(e.date)}`;
   if (mode === "writer") {
     const by = new Map();
     for (const e of events) for (const n of e.roles[WRITER] || []) { const { name } = canon(n, people); by.set(name, [...(by.get(name) || []), e]); }
     return [...by.entries()].map(([name, evs]) => {
-      const nm = (people.find((x) => x.name === name) || {}).short || name, now = evs.every((e) => e.date === today);
+      const nm = (people.find((x) => x.name === name) || {}).short || name, sun = evs.find(sunday), now = evs.every((e) => e.date === today);
+      const rest = evs.filter((e) => e !== sun).map((e) => `Telegram post and live chat for ${e.name} ${e.date === today ? "today" : `on ${dayText(e.date)}`}`).join(" and ");
       return {
-        name, dates: [...new Set(evs.map((e) => e.date))], title: now ? "You're the writer today" : "You're the writer this week",
-        text: now ? `Hi ${nm}! You're on for the Telegram post and live chat today: ${evs.map((e) => e.name).join(" and ")}. Thank you for serving 🙌`
-          : `Hi ${nm}! Reminder that you're on for the Telegram post and live chat this week: ${evs.map((e) => `${e.name} on ${dayText(e.date)}`).join(" and ")} 🙏`,
+        name, dates: [...new Set(evs.map((e) => e.date))], title: sun ? (now ? "Last day of your Tele PIC week" : "You're the Tele PIC all week") : now ? "You're the Tele PIC today" : "You're the Tele PIC this week",
+        text: sun && now ? `Hi ${nm}! Last day of your Tele PIC week: Telegram post and live chat at ${sun.name} today. Thank you for serving 🙌`
+          : sun ? `Hi ${nm}! ${teleLine(sun, name)}.${rest ? ` Also: ${rest}.` : ""} Thank you 🙏`
+          : `Hi ${nm}! You're on for the ${rest} 🙏`,
       };
     });
   }
@@ -126,11 +136,15 @@ async function buildServeReminders(today, mode, people) {
   }
   const line = (s) => `${dayText(s.e.date)}, ${s.e.name}: ${s.role}${s.note ? ` (${s.note})` : ""}${s.with.length ? ` with ${s.with.join(" & ")}` : ""}`;
   const hi = (name) => { const p = people.find((x) => x.name === name); return (p && p.short) || name; };
+  const weekLines = (name, slots) => {
+    const tele = slots.find((x) => x.role === WRITER && sunday(x.e)), rest = slots.filter((x) => x !== tele).map(line).join(" · ");
+    return [tele ? teleLine(tele.e, name) : "", rest ? `${tele ? "Also serving" : "You're serving this week:"} ${rest}` : ""].filter(Boolean).join(". ");
+  };
   return [...per.entries()].map(([name, slots]) => ({
     name, dates: [...new Set(slots.map((s) => s.e.date))],
-    title: mode === "week" ? "You're serving this week" : "You're serving tomorrow",
+    title: mode === "week" ? (slots.some((x) => x.role === WRITER && sunday(x.e)) ? "You're the Tele PIC all week" : "You're serving this week") : "You're serving tomorrow",
     text: mode === "week"
-      ? `Hi ${hi(name)}! You're serving this week 🙌 ${slots.map(line).join(" · ")}. Thank you for serving!`
+      ? `Hi ${hi(name)}! ${weekLines(name, slots)}. Thank you for serving 🙌`
       : `Reminder: you're serving tomorrow, ${slots.map(line).join(" · ")}. See you there! 🙏`,
   }));
 }
