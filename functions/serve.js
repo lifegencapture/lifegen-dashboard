@@ -18,6 +18,8 @@ const ROLES = [
   { rows: ["TELE + LIVE CHAT PIC", "TELE + LIVE CHAT", "LIVE CHAT"], label: "Tele + live chat PIC" },
 ];
 const WRITER = "Tele + live chat PIC";
+// Dates with no tele + live chat PIC even if the sheet still has a name there (Maxine, 29 Dec 2026: none for the NYE countdown).
+const NO_WRITER = ["2026-12-31"];
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const key = (s) => String(s || "").trim().toLowerCase();
 
@@ -64,7 +66,7 @@ async function readTab(year, tab) {
     const name = raw ? raw.replace(/\b[A-Z][A-Z']+\b/g, (w) => (/^(LGY|LG|NYE|PFC|YA)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())) : wd === 0 ? "Sunday service" : "Service";
     const roles = {};
     for (const ro of roleRows) {
-      if (ro.i < 0) continue;
+      if (ro.i < 0 || (ro.label === WRITER && NO_WRITER.includes(date))) continue;
       const names = String((rows[ro.i] || [])[c] || "").split(/[\n\/,&]+/).map((s) => s.trim()).filter(Boolean);
       if (names.length) roles[ro.label] = names;
     }

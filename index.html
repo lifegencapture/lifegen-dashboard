@@ -3901,8 +3901,12 @@ function ccFooter(show) {
   save.dataset.cc = sending ? "1" : "";
   if (sending) {
     save.textContent = s === "Changes needed" ? `Send concept v${((d.concept || {}).v || 0) + 1}` : "Send concept for review";
-    save.hidden = false; save.disabled = ccBusy; save2.hidden = true;
+    save.hidden = false; save.disabled = ccBusy;
+    // A head who's also the assigned editor can still change the brief before sending a concept.
+    const both = asAdmin() && canEditBrief;
+    save2.hidden = !both; save2.dataset.plain = both ? "1" : ""; save2.textContent = both ? "Save changes" : "Save progress";
   } else {
+    save2.dataset.plain = ""; save2.textContent = "Save progress";
     save.textContent = save.dataset.base; save.hidden = waiting || save.dataset.baseHidden === "1"; save.disabled = false;
     save2.hidden = waiting || save2.dataset.baseHidden !== "0";
   }
@@ -4474,6 +4478,17 @@ $("vform").addEventListener("submit", async (e) => {
 });
 $("f-save2").onclick = async () => {
   const s = st(editing);
+  if ($("f-save2").dataset.plain === "1") {   // just the brief, plus any half-written concept (kept as a draft, not sent)
+    const extra = {}, w = ccW;
+    if (w && (w.text.trim() || w.files.length || w.refs.some((x) => x.trim()))) {
+      const refs = w.refs.map((x) => x.trim()).filter(Boolean);
+      if (refs.some((x) => !validUrl(x))) { $("f-err").textContent = "A reference link in the concept isn't a full link. It should start with https://"; return; }
+      if (w.files.some((f) => !f.id)) { $("f-err").textContent = "Wait for the screenshots to finish uploading."; return; }
+      extra.concept = { ...(editing.concept || {}), text: w.text.trim(), refs, files: w.files.map(({ id, name, contentType, size }) => ({ id, name: name || "", contentType: contentType || "", size: size || 0 })), status: cStatus(editing), savedAt: new Date().toISOString() };
+    }
+    if (await saveVideo($("f-status").value, extra)) toast("Changes saved");
+    return;
+  }
   if (await saveVideo(s === "Not started" || s === "Needs changes" ? "In progress" : undefined)) toast(s === "Not started" ? "Marked as in progress" : "Progress saved");
 };
 async function review(kind) {
