@@ -1119,6 +1119,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
           <div class="label" id="cut-label">Your cut</div>
           <span class="inline"><span class="vtag" id="cut-ver"></span><button class="btn line sm" type="button" id="cut-dl" hidden>Download ↓</button></span>
         </div>
+        <div class="inline" id="cut-dlmenu" style="flex-wrap:wrap; gap:8px; margin:8px 0" hidden></div>
         <div class="cutsum" id="cut-sum" hidden></div>
         <div class="stagewrap" id="stagewrap">
           <div class="stage" id="stage">
@@ -1590,7 +1591,7 @@ body.xmas input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="firebase-config.js?v=2"></script>
-<script src="bridge.js?v=5"></script>
+<script src="bridge.js?v=6"></script>
 <script>
 /* ================= constants ================= */
 const UPLOAD_MAX = 3 * 1024 * 1024 * 1024;   // Firebase Storage (storage.rules has the same cap): files up to 3 GB upload straight away, no shrinking
@@ -3350,7 +3351,8 @@ function renderPlayer() {
   const vw = isViewer() && !!editing;
   $("vw-draft").hidden = !(vw && c);
   $("cut-dl").hidden = vw || !c || !src;
-  if (c && !$("cut-dl").dataset.busy) { $("cut-dl").textContent = `Download${c.size ? " " + fmtMB(c.size) : ""} ↓`; delete $("cut-dl").dataset.label; }
+  if ($("cut-dlmenu").dataset.for !== ((c && c.id) || "")) { $("cut-dlmenu").dataset.for = (c && c.id) || ""; $("cut-dlmenu").hidden = true; }
+  if (c && !$("cut-dl").dataset.busy) { const l = `Download${c.size ? " " + fmtMB(c.size) : ""} ↓`; $("cut-dl").dataset.label = l; $("cut-dl").textContent = onPhone() && spSaved[c.id] ? SAVE_READY : l; }
   if (vw && c) {
     // View-only (lights & projection): the latest draft is for rehearsals until the final is in.
     $("cut-label").textContent = "Latest draft · for rehearsals";
@@ -3445,11 +3447,26 @@ function renderQ() {
 $("pc-q").onclick = () => { renderQ(); $("qmenu").hidden = !$("qmenu").hidden; };
 // Download the draft exactly as the editor uploaded it. Phones get the share sheet (Save Video) for normal sizes;
 // bigger ones, and computers, download straight from storage so nothing has to fit in memory.
-$("cut-dl").onclick = () => {
-  const c = currentCut(), url = c && blobUrl(c.id); if (!url) return;
-  if (onPhone() && (c.size || 0) <= SAVE_MAX) { saveToDevice([{ id: c.id, name: c.name || "draft.mp4", contentType: c.contentType, size: c.size }], $("cut-dl")); return; }
-  const a = el("a", { href: url, target: "_blank", rel: "noopener noreferrer", download: c.name || "draft.mp4" }); document.body.append(a); a.click(); a.remove();
-  toast("Downloading the draft…");
+$("cut-dl").onclick = async () => {
+  const c = currentCut(), url = c && blobUrl(c.id), b = $("cut-dl"), menu = $("cut-dlmenu"); if (!url || b.dataset.busy) return;
+  if (onPhone()) {
+    const name = c.name || "draft.mp4";
+    if ((c.size || 0) <= SAVE_MAX) { saveToDevice([{ id: c.id, name, contentType: c.contentType, size: c.size }], b); return; }
+    // Too big to hold in a phone's memory: offer the light copy for Photos, or the original through the browser.
+    if (!menu.hidden) { menu.hidden = true; return; }
+    const p = c.play && c.play.id && (c.play.size || 0) <= SAVE_MAX ? c.play : null;
+    menu.replaceChildren(...[
+      p ? el("button", { class: "btn sm", type: "button", text: `Save to phone · ${p.h || 720}p ${fmtMB(p.size)} ↓`, onclick: (e) => saveToDevice([{ id: p.id, name: name.replace(/\.[^.]+$/, "") + ` ${p.h || 720}p.mp4`, contentType: "video/mp4", size: p.size }], e.currentTarget) }) : null,
+      el("a", { class: "btn line sm", href: url, target: "_blank", rel: "noopener noreferrer", text: `Original · ${fmtMB(c.size)} ↗` }),
+      el("span", { class: "small muted", text: "The original is very big for a phone. It's best downloaded on a computer." }),
+    ].filter(Boolean));
+    menu.hidden = false; return;
+  }
+  // Computers: stay on this page, since a new tab can be blocked or left blank. Drafts are stored as "save this file";
+  // only one uploaded in the last few minutes from an old tab might not be marked yet, so that one opens beside us.
+  const fresh = !c.saves && Date.now() - Date.parse(c.uploadedAt || 0) < 15 * 60000;
+  const a = el("a", { href: url, download: c.name || "draft.mp4", ...(fresh ? { target: "_blank", rel: "noopener noreferrer" } : {}) }); document.body.append(a); a.click(); a.remove();
+  toast(`Downloading${c.size ? " " + fmtMB(c.size) : ""}. Check your browser's downloads.`);
 };
 $("vw-draft-dl").onclick = async () => {
   const c = currentCut(); if (!c || !editing || !blobUrl(c.id)) return;
@@ -4098,7 +4115,7 @@ async function uploadCut(file, meta = {}) {
   const here = () => cutFor() === id && $("dlg").open;
   cutUp = { id, v, pct: 0, big: file.size > 100 * 1048576 }; renderCutUpload();
   let r;
-  try { r = await assets.upload(file, (pct) => { if (cutUp && cutUp.pct !== pct) { cutUp.pct = pct; renderCutUpload(); } }); }
+  try { r = await assets.upload(file, (pct) => { if (cutUp && cutUp.pct !== pct) { cutUp.pct = pct; renderCutUpload(); } }, null, true); }
   catch (ex) {
     const code = ex && (ex.code || ex.name);
     cutUp = null;
@@ -4107,7 +4124,7 @@ async function uploadCut(file, meta = {}) {
     if (!here()) toast(`v${v} of ${target ? videoTitle(target) : "your video"} didn't upload. Open it and try again.`);
     return false;
   }
-  const cut = { id: r.id, name: file.name, contentType: r.contentType || file.type || "", size: r.sizeBytes || file.size, w: meta.w || 0, h: meta.h || 0, v, uploadedAt: new Date().toISOString(), by: myName() || "" };
+  const cut = { id: r.id, name: file.name, contentType: r.contentType || file.type || "", size: r.sizeBytes || file.size, w: meta.w || 0, h: meta.h || 0, v, uploadedAt: new Date().toISOString(), by: myName() || "", saves: true };
   let saved = null;
   if (target) {
     let now = allVideos.concat(videos).find((x) => x.id === target.id) || target;
@@ -5808,7 +5825,7 @@ function mediaGrid(files) {
 }
 // Heads and cores save the post's files straight to their phone (Photos), ready to post. On phones this opens the
 // share sheet (Save Image / Save Video, or straight to Instagram); on computers the files download.
-const spSaved = {};
+const spSaved = {}, SAVE_READY = "Ready: tap again to save";
 function saveName(p, f, i, n) {
   const ext = (String(f.name || "").match(/\.[A-Za-z0-9]+$/) || [/^video\//.test(f.contentType || "") ? ".mp4" : ".jpg"])[0];
   return `${sTitle(p)}${n > 1 ? " " + (i + 1) : ""}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) + ext;
@@ -5836,9 +5853,13 @@ async function saveFiles(files, btn) {
     let got = spSaved[key];
     if (!got) {
       btn.disabled = true; btn.textContent = "Getting files…";
+      for (const k in spSaved) delete spSaved[k];   // only keep the latest, so phones don't run out of memory
+      const total = files.reduce((n, f) => n + (f.size || 0), 0); let had = 0;
       got = await Promise.all(files.map(async (f, i) => {
         const r = await fetch(blobUrl(f.id)); if (!r.ok) throw new Error(r.status);
-        const b = await r.blob();
+        const rd = r.body.getReader(), parts = [];
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); had += value.length; if (total) btn.textContent = `Getting files… ${Math.min(100, Math.floor((had / total) * 100))}%`; }
+        const b = new Blob(parts, { type: r.headers.get("content-type") || "" });
         return new File([b], f.name || "file", { type: f.contentType || b.type });
       }));
       spSaved[key] = got;
@@ -5849,7 +5870,7 @@ async function saveFiles(files, btn) {
       catch (e) {
         if (e && e.name === "AbortError") { btn.textContent = label; return; }
         // Safari needs a fresh tap after a slow download. The files are ready now, so one more tap opens the share sheet.
-        if (e && e.name === "NotAllowedError") { btn.textContent = "Files ready, tap to save"; return; }
+        if (e && e.name === "NotAllowedError") { btn.textContent = SAVE_READY; toast("It's ready. Tap the button once more to save it."); return; }
       }
     }
     for (const f of got) { await downloads.save({ filename: f.name, data: f }); await new Promise((r) => setTimeout(r, 400)); }
